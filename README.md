@@ -19,7 +19,7 @@
 
 当前处于独立工程初始化及资产精选迁移阶段。
 
-本仓尚未包含可运行的业务代码，不代表上述功能已经实现或通过验收。
+本仓已包含 R1 核心科技金融情报工作流及其合成样例离线测试。其他计划功能与真实模型的金融内容质量验收均待完成。
 
 后续演示将使用经审查的公开资料或合成样例，不连接真实银行生产系统。
 
@@ -31,6 +31,6 @@ The planned workflow emphasizes evidence-grounded analysis, human review, and re
 
 ## Development Status
 
-This repository is in its initial setup and selective asset migration stage. Runnable business modules and their evaluation results have not yet been included.
+This repository includes the R1 core financial intelligence workflow and offline tests using synthetic fixtures. Other planned modules and real-model content quality evaluation are pending.
 
 The planned demonstration does not connect to real banking production systems.
