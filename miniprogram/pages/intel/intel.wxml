@@ -1,0 +1,235 @@
+<page-meta page-style="{{showDetail ? 'overflow:hidden' : ''}}"/>
+<view class="page-container">
+    <view class="page-header" style="padding-top:{{capsuleBottom}}px">
+      <view class="header-inner">
+        <view class="header-left">
+          <view class="header-logo offline-mark"></view>
+          <text class="header-title">{{title}}</text>
+          <text class="header-date">{{todayDate}}</text>
+        </view>
+        <view class="header-right">
+          <text class="city-btn" bindtap="onCityTap">{{currentCity}} ▾</text>
+          <text class="role-btn" bindtap="onRoleTap">{{currentRole}} ▾</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="freeze-zone freeze-fixed" style="top:{{headerHeight}}px" hidden="{{!filterFixed}}">
+      <view class="search-bar">
+        <view class="search-input-wrap">
+          <text class="search-icon">🔍</text>
+          <input class="search-input" placeholder="搜索情报..." value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search"/>
+        </view>
+      </view>
+      <view class="filter-bar">
+        <view class="filter-track">
+          <view
+            class="filter-chip {{activeCategory === item && !activeTheme ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
+            wx:for="{{categories}}" wx:key="*this"
+            data-cat="{{item}}" bindtap="onCategoryTap">{{item}}</view>
+          <view
+            class="filter-chip chip-theme {{activeTheme === t ? 'chip-active' : ''}}"
+            wx:for="{{themeIndustries}}" wx:for-item="t" wx:key="*this"
+            data-theme="{{t}}" bindtap="onThemeTap">{{t}}</view>
+        </view>
+      </view>
+    </view>
+
+    <scroll-view
+      scroll-y="{{!showDetail}}"
+      enhanced show-scrollbar="{{false}}"
+      class="main-scroll" style="top:{{headerHeight}}px;height:{{scrollHeight}}px"
+      refresher-enabled refresher-triggered="{{refreshing}}"
+      bindrefresherrefresh="onRefresh"
+      bindscroll="onMainScroll">
+
+      <view class="top-zone">
+        <block wx:if="{{!isCollapsed}}">
+          <view class="sloganbar"><text class="slogan-ic">•</text><text>本地合成演示</text></view>
+          <view class="brief-card" wx:if="{{briefVM}}" bindtap="onBriefTap">
+            <view class="brief-bg"></view>
+            <view class="brief-shade"></view>
+            <view class="brief-content">
+              <view class="brief-kicker">DAILY BRIEF · 合成样例 · {{briefVM.dateLabel}}</view>
+              <view class="brief-title">多角色每日简报</view>
+              <view class="brief-bullet" wx:for="{{briefVM.bullets}}" wx:key="cat">
+                <text class="brief-tag brief-tag-{{item.cls}}">{{item.cat}}</text>
+                <text class="brief-btxt">{{item.text}}</text>
+              </view>
+              <view class="brief-foot">
+                <view class="brief-foot-left">样例收录 <text class="brief-foot-num">{{briefVM.total}}</text> 条<view class="brief-bar"><view class="brief-seg brief-seg-{{item.cls}}" style="width:{{item.width}}%" wx:for="{{briefVM.segs}}" wx:key="cls"></view></view></view>
+                <view class="brief-more">查看完整简报 ›</view>
+              </view>
+            </view>
+          </view>
+        </block>
+        <view class="collapse-toggle" bindtap="toggleCollapse">
+          <text>{{isCollapsed ? '展开 ▾' : '收起 ▴'}}</text>
+        </view>
+      </view>
+
+      <view class="freeze-zone">
+      <view class="search-bar">
+        <view class="search-input-wrap">
+          <text class="search-icon">🔍</text>
+          <input class="search-input" placeholder="搜索情报..." value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search"/>
+        </view>
+      </view>
+
+      <view class="filter-bar">
+        <view class="filter-track">
+          <view
+            class="filter-chip {{activeCategory === item && !activeTheme ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
+            wx:for="{{categories}}" wx:key="*this"
+            data-cat="{{item}}" bindtap="onCategoryTap">{{item}}</view>
+          <view
+            class="filter-chip chip-theme {{activeTheme === t ? 'chip-active' : ''}}"
+            wx:for="{{themeIndustries}}" wx:for-item="t" wx:key="*this"
+            data-theme="{{t}}" bindtap="onThemeTap">{{t}}</view>
+        </view>
+      </view>
+      </view>
+      <view class="intel-list">
+        <view
+          class="intel-card {{item.isRead ? 'card-read' : ''}} {{item.importance === 'important' ? 'card-important' : ''}}"
+          wx:for="{{intelList}}" wx:key="_id"
+          data-id="{{item._id}}" bindtap="onIntelTap">
+
+          <view class="bar {{item.importance === 'important' ? 'bar-red' : 'bar-blue'}}"></view>
+          <view class="card-body">
+            <view class="card-top">
+              <view class="dot {{item.importance === 'important' ? 'dot-red' : 'dot-blue'}}"></view>
+              <view class="tag {{item.categoryStyle}}">{{item.category}}</view>
+              <text wx:if="{{item.isNational}}" class="geo-tag">全国</text>
+            </view>
+            <view class="card-title">{{item.title}}</view>
+            <view class="card-summary">{{item.summary}}</view>
+
+            <view class="card-bottom">
+              <view class="meta">
+                <text class="meta-source">{{item.source}}</text>
+                <text class="meta-time">{{item.timeText}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{!intelList.length}}" class="empty-state">
+        <view class="empty-dolphin offline-orb"></view>
+        <view class="empty-text">未找到符合条件的合成情报</view>
+      </view>
+      <view wx:if="{{intelList.length > 0 && totalPages > 1}}" class="pagination">
+        <view class="pg-btn {{currentPage <= 1 ? 'pg-disabled' : ''}}" bindtap="onPrevPage"><text>＜</text></view>
+        <block wx:if="{{totalPages <= 5}}">
+          <view wx:for="{{totalPages}}" wx:key="*this" class="pg-num {{currentPage === index + 1 ? 'pg-active' : ''}}" data-p="{{index + 1}}" bindtap="onPageTap"><text>{{index + 1}}</text></view>
+        </block>
+        <block wx:else>
+          <view class="pg-num {{currentPage === 1 ? 'pg-active' : ''}}" data-p="1" bindtap="onPageTap"><text>1</text></view>
+          <text wx:if="{{currentPage > 3}}" class="pg-dots">...</text>
+          <view wx:if="{{currentPage > 2}}" class="pg-num" data-p="{{currentPage - 1}}" bindtap="onPageTap"><text>{{currentPage - 1}}</text></view>
+          <view wx:if="{{currentPage !== 1 && currentPage !== totalPages}}" class="pg-num pg-active"><text>{{currentPage}}</text></view>
+          <view wx:if="{{currentPage < totalPages - 1}}" class="pg-num" data-p="{{currentPage + 1}}" bindtap="onPageTap"><text>{{currentPage + 1}}</text></view>
+          <text wx:if="{{currentPage < totalPages - 2}}" class="pg-dots">...</text>
+          <view class="pg-num {{currentPage === totalPages ? 'pg-active' : ''}}" data-p="{{totalPages}}" bindtap="onPageTap"><text>{{totalPages}}</text></view>
+        </block>
+        <view class="pg-btn {{currentPage >= totalPages ? 'pg-disabled' : ''}}" bindtap="onNextPage"><text>＞</text></view>
+        <view class="pg-jump">
+          <input class="pg-jump-input" type="number" placeholder="页" value="{{jumpPage}}" bindinput="onPageJumpInput" bindconfirm="onPageJump"/>
+          <view class="pg-jump-btn" bindtap="onPageJump"><text>跳转</text></view>
+        </view>
+      </view>
+
+      <view class="disclaimer">本页为本地合成样例，重启后恢复初始数据。</view>
+    </scroll-view>
+    <view wx:if="{{showCityPicker}}" class="mask" bindtap="closeCityPicker">
+      <view class="sheet" catchtap="stopPropagation">
+        <text class="sheet-title">选择城市</text>
+        <view class="grid-options">
+          <view class="grid-item {{currentCity === item ? 'grid-active' : ''}}"
+            wx:for="{{cities}}" wx:key="*this"
+            data-city="{{item}}" bindtap="onCitySelect">{{item}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{showRolePicker}}" class="mask" bindtap="closeRolePicker">
+      <view class="sheet" catchtap="stopPropagation">
+        <text class="sheet-title">选择角色</text>
+        <view class="list-options">
+          <view class="list-opt {{currentRole === item ? 'list-opt-active' : ''}} {{item === '所有角色' ? 'list-opt-bold' : ''}}"
+            wx:for="{{roles}}" wx:key="*this"
+            data-role="{{item}}" bindtap="onRoleSelect">{{item}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{showDetail}}" class="detail-mask" bindtap="closeDetail" catchtouchmove="preventTouchMove"></view>
+    <view wx:if="{{showDetail}}" class="detail-panel {{detailAnimClass}}">
+      <view class="detail-header">
+        <view class="detail-back" bindtap="closeDetail"><text>←</text></view>
+      </view>
+      <scroll-view scroll-y class="detail-scroll panel-outer">
+        <view class="panel-inner">
+          <view class="detail-tag {{detailItem.categoryStyle}}">{{detailItem.category}}</view>
+          <text class="detail-title">{{detailItem.title}}</text>
+          <text class="detail-time">{{detailItem.source}} · {{detailItem.timeText}}</text>
+          <view class="detail-content detail-md" user-select>
+            <block wx:if="{{detailParts.length > 0}}">
+              <block wx:for="{{detailParts}}" wx:for-item="part" wx:key="idx">
+                <text wx:if="{{part.type === 'text'}}" class="md-text {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
+                <text wx:elif="{{part.type === 'bold'}}" class="md-bold {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
+                <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
+                <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item"><text class="md-bullet">{{part.prefix}}</text><view class="md-list-text"><block wx:for="{{part.inlines}}" wx:for-item="seg" wx:for-index="segIdx" wx:key="segIdx"><text class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text></block></view></view>
+                <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
+                <text wx:elif="{{part.type === 'break'}}">\n</text>
+                <view wx:elif="{{part.type === 'table'}}" class="md-table">
+                  <view class="md-thead">
+                    <view class="md-tr">
+                      <text class="md-th" wx:for="{{part.headers}}" wx:for-item="h" wx:key="*this">{{h}}</text>
+                    </view>
+                  </view>
+                  <view class="md-tbody">
+                    <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
+                      <text class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
+                    </view>
+                  </view>
+                </view>
+                <text wx:else>{{part.text}}</text>
+              </block>
+            </block>
+            <text wx:else class="detail-text">{{detailItem.detail || detailItem.summary}}</text>
+          </view>
+          <view wx:if="{{detailAiParts.length > 0}}" class="ai-analysis-block">
+            <view class="ai-analysis-header">
+              <text class="ai-analysis-badge">样例分析</text>
+              <text class="ai-analysis-note">仅供参考</text>
+            </view>
+            <view class="ai-analysis-body">
+              <block wx:for="{{detailAiParts}}" wx:for-item="part" wx:key="idx">
+                <text wx:if="{{part.type === 'text'}}" class="md-text {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
+                <text wx:elif="{{part.type === 'bold'}}" class="md-bold {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
+                <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
+                <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item"><text class="md-bullet">{{part.prefix}}</text><view class="md-list-text"><block wx:for="{{part.inlines}}" wx:for-item="seg" wx:for-index="segIdx" wx:key="segIdx"><text class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text></block></view></view>
+                <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
+                <text wx:elif="{{part.type === 'break'}}">\n</text>
+                <view wx:elif="{{part.type === 'table'}}" class="md-table">
+                  <view class="md-thead">
+                    <view class="md-tr">
+                      <text class="md-th" wx:for="{{part.headers}}" wx:for-item="h" wx:key="*this">{{h}}</text>
+                    </view>
+                  </view>
+                  <view class="md-tbody">
+                    <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
+                      <text class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
+                    </view>
+                  </view>
+                </view>
+                <text wx:else>{{part.text}}</text>
+              </block>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+</view>
