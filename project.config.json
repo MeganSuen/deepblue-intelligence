@@ -1,0 +1,10 @@
+{
+  "description": "本地合成演示",
+  "projectname": "tech-finance-intelligence-agent",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "setting": {
+    "es6": true
+  }
+}

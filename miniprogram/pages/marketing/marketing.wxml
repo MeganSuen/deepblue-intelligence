@@ -1,0 +1,154 @@
+<view class="page-container">
+    <view class="page-header" style="padding-top:{{capsuleBottom}}px">
+      <view class="header-inner">
+        <view class="header-left">
+          <view class="header-logo offline-mark"></view>
+          <text class="header-title">营销助手</text>
+        </view>
+        <view wx:if="{{activeTab === 'todos'}}" class="header-right" bindtap="onNewTodo"><text class="add-btn">+ 新建</text></view>
+      </view>
+      <view class="offline-note">本地合成样例 · R4 工作流尚未接入</view>
+      <view class="sub-tabs">
+        <view class="sub-tab {{activeTab === 'leads' ? 'stab-active' : ''}}" data-tab="leads" bindtap="onTabSwitch">营销线索</view>
+        <view class="sub-tab {{activeTab === 'todos' ? 'stab-active' : ''}}" data-tab="todos" bindtap="onTabSwitch">营销待办</view>
+      </view>
+    </view>
+
+    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh" class="main-scroll" style="padding-top:{{headerHeight+66}}px">
+
+      <block wx:if="{{activeTab === 'leads'}}">
+        <view class="search-bar">
+          <view class="search-input-wrap">
+            <text class="search-icon">🔍</text>
+            <input class="search-input" placeholder="搜索线索..." value="{{leadSearchText}}" bindinput="onLeadSearchInput" bindconfirm="onLeadSearchConfirm" confirm-type="search" placeholder-style="color:#7f97b4"/>
+          </view>
+        </view>
+        <view wx:if="{{displayLeads.length === 0}}" class="empty-state">
+          <view class="empty-dolphin offline-orb"></view>
+          <view class="empty-text">未找到可处理的本地商机样例</view>
+        </view>
+        <view wx:else class="lead-list">
+          <view class="lead-card {{item.urgency === 'urgent' ? 'lead-card-jade' : ''}}" wx:for="{{displayLeads}}" wx:key="_id">
+            <view class="lc-top-row">
+              <view class="urgency {{item.urgency === 'urgent' ? 'urg-h' : item.urgency === 'normal' ? 'urg-m' : 'urg-l'}}">
+                {{item.urgency === 'urgent' ? '紧急' : item.urgency === 'normal' ? '关注' : '参考'}}
+              </view>
+            </view>
+            <view class="lc-title">{{item.title}}</view>
+            <view wx:if="{{item.hasChain || item.hasSasac || item.park}}" class="lc-tags">
+              <text wx:if="{{item.hasChain}}" class="lc-tag">链主</text>
+              <text wx:if="{{item.hasSasac}}" class="lc-tag">国资线索</text>
+              <text wx:if="{{item.park}}" class="lc-tag">📍{{item.park}}</text>
+            </view>
+            <view class="lc-desc">{{item.description}}</view>
+            <view wx:if="{{item.products.length}}" class="lc-products">
+              <text class="prod-tag" wx:for="{{item.products}}" wx:for-item="p" wx:key="*this" data-name="{{p}}" catchtap="onProductTap">{{p}}</text>
+            </view>
+            <view wx:if="{{item.intelTitle || item.infoDate}}" class="lc-srcrow">
+              <text class="lc-srcdate">{{item.infoDate}}</text>
+              <text wx:if="{{item.intelTitle}}" class="lc-srclink" data-id="{{item.sourceIntelId}}" catchtap="onSourceTap">情报：{{item.intelTitle}}</text>
+            </view>
+            <view class="lc-actions">
+              <view class="btn-adopt" data-id="{{item._id}}" bindtap="onAdoptLead">采纳为待办</view>
+              <view class="btn-sub" data-id="{{item._id}}" bindtap="onEditLead">我要修改</view>
+              <view class="btn-sub" data-id="{{item._id}}" bindtap="onIgnoreLead">忽略</view>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <block wx:if="{{activeTab === 'todos'}}">
+        <view class="search-bar">
+          <view class="search-input-wrap">
+            <text class="search-icon">🔍</text>
+            <input class="search-input" placeholder="搜索待办标题或对象..." value="{{todoSearchText}}" bindinput="onTodoSearchInput" bindconfirm="onTodoSearchConfirm" confirm-type="search" placeholder-style="color:#7f97b4"/>
+          </view>
+        </view>
+        <view wx:if="{{sortedTodos.length === 0}}" class="empty-state">
+          <view class="empty-dolphin offline-orb"></view>
+          <view class="empty-text"><text>还没有待办事项</text><text>\n</text><text>可以从营销线索中采纳，或点右上角 + 新建</text></view>
+        </view>
+        <block wx:else>
+          <view class="todo-list">
+            <view class="todo-card {{item.isExpired ? 'todo-expired' : ''}}" wx:for="{{pagedTodos}}" wx:key="_id">
+              <view class="tc-title">{{item.title}}</view>
+              <view wx:if="{{item.targetDisplay}}" class="tc-field">对象：{{item.targetDisplay}}</view>
+              <view class="tc-field" wx:if="{{item.deadline}}">
+                <text>截止：{{item.deadline}}</text>
+                <text wx:if="{{item.countdownText}}" class="tc-todo-status"> {{item.countdownText}}</text>
+              </view>
+              <view wx:if="{{item.location}}" class="tc-field">地点：{{item.location}}</view>
+              <view wx:if="{{item.remark}}" class="tc-field">备注：{{item.remark}}</view>
+              <view wx:if="{{item.products.length}}" class="tc-products">
+                <text class="prod-tag" wx:for="{{item.products}}" wx:for-item="p" wx:key="*this">{{p}}</text>
+              </view>
+              <view class="tc-bottom">
+                <text class="tc-date">{{item.createdDateText}}</text>
+                <text wx:if="{{item.sourceTitle}}" class="tc-source" data-id="{{item.sourceIntelId}}" catchtap="onSourceTap">情报：{{item.sourceTitle}}</text>
+                <view class="tc-btns">
+                  <view class="tc-btn" data-id="{{item._id}}" bindtap="onToggleTodo">{{item.completed ? '重新打开' : '完成'}}</view>
+                  <view class="tc-btn" data-id="{{item._id}}" bindtap="onEditTodo">修改</view>
+                  <view class="tc-btn" data-id="{{item._id}}" bindtap="onDeleteTodo">删除</view>
+                </view>
+              </view>
+            </view>
+          </view>
+          <view wx:if="{{todoTotalPages > 1}}" class="pagination">
+            <view class="page-btn {{todoPage <= 1 ? 'page-btn-disabled' : ''}}" bindtap="onTodoPrev"><text>＜</text></view>
+            <text class="page-info">第{{todoPage}}/{{todoTotalPages}}页</text>
+            <view class="page-btn {{todoPage >= todoTotalPages ? 'page-btn-disabled' : ''}}" bindtap="onTodoNext"><text>＞</text></view>
+          </view>
+        </block>
+      </block>
+
+      <view class="safe-bottom"></view>
+    </scroll-view>
+
+    <view wx:if="{{showTodoForm}}" class="mask" catchtap="onCancelForm">
+      <view class="todo-form" catchtap="stopPropagation">
+        <text class="sheet-title">{{editTodoId ? '修改待办' : '新建待办'}}</text>
+        <view class="fi"><text class="fl">标题 *</text><input class="finput" placeholder="输入待办标题" maxlength="100" value="{{todoForm.title}}" data-f="title" bindinput="onFormInput"/></view>
+        <view class="fi"><text class="fl">对象</text><input class="finput" placeholder="输入合成对象" maxlength="80" value="{{todoForm.targetOrg}}" data-f="targetOrg" bindinput="onFormInput"/></view>
+        <view class="fi"><text class="fl">截止日期（可不填）</text><picker mode="date" value="{{todoForm.deadline}}" bindchange="onDateChange"><view class="finput fpick">{{todoForm.deadline || '选择日期'}}</view></picker></view>
+        <view class="fi"><text class="fl">地点</text><input class="finput" placeholder="手动填写合成地点" maxlength="80" value="{{todoForm.location}}" data-f="location" bindinput="onFormInput"/></view>
+        <view class="fi"><text class="fl">备注</text><input class="finput" placeholder="填写合成备注" maxlength="300" value="{{todoForm.remark}}" data-f="remark" bindinput="onFormInput"/></view>
+        <view class="form-btns">
+          <view class="fbtn-cancel" bindtap="onCancelForm">取消</view>
+          <view class="fbtn-save" bindtap="onSaveTodo">保存</view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{showEditForm}}" class="mask" catchtap="onCancelEdit">
+      <view class="todo-form" catchtap="stopPropagation">
+        <text class="sheet-title">修改线索</text>
+        <view class="fi"><text class="fl">标题 *</text><input class="finput" placeholder="线索标题" maxlength="80" value="{{editForm.title}}" data-f="title" bindinput="onEditFormInput"/></view>
+        <view class="fi"><text class="fl">描述</text><textarea class="finput edit-textarea" placeholder="线索描述" value="{{editForm.description}}" data-f="description" bindinput="onEditFormInput" maxlength="500"/></view>
+        <view class="fi">
+          <text class="fl">紧急度</text>
+          <view class="urg-picker">
+            <view class="urg-opt {{editForm.urgency === 'urgent' ? 'urg-opt-active urg-opt-h' : ''}}" data-u="urgent" bindtap="onEditUrgency">紧急</view>
+            <view class="urg-opt {{editForm.urgency === 'normal' ? 'urg-opt-active urg-opt-m' : ''}}" data-u="normal" bindtap="onEditUrgency">关注</view>
+            <view class="urg-opt {{editForm.urgency === 'watch' ? 'urg-opt-active urg-opt-l' : ''}}" data-u="watch" bindtap="onEditUrgency">参考</view>
+          </view>
+        </view>
+        <view class="fi">
+          <text class="fl">通用服务方向</text>
+          <view class="edit-products">
+            <view class="edit-prod-tag {{editProductMap[item] ? 'ept-active' : ''}}" wx:for="{{serviceOptions}}" wx:key="*this" data-p="{{item}}" bindtap="onEditProductToggle">{{item}}</view>
+          </view>
+        </view>
+        <view class="form-btns">
+          <view class="fbtn-cancel" bindtap="onCancelEdit">取消</view>
+          <view class="fbtn-save" bindtap="onSaveEdit">保存</view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{showProductInfo}}" class="mask" catchtap="onCloseProductInfo">
+      <view class="product-info-popup" catchtap="stopPropagation">
+        <text class="pip-name">{{productInfo.name}}</text>
+        <text class="pip-desc">{{productInfo.desc}}</text>
+      </view>
+    </view>
+</view>

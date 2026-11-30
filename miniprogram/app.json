@@ -1,0 +1,43 @@
+{
+  "pages": [
+    "pages/intel/intel",
+    "pages/brief/brief",
+    "pages/source/source",
+    "pages/marketing/marketing",
+    "pages/profile/profile"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#F5F6FA",
+    "backgroundTextStyle": "dark",
+    "navigationBarTitleText": "科技金融情报智能体"
+  },
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#0F2A4A",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/intel/intel",
+        "text": "情报",
+        "iconPath": "images/tab-intel.png",
+        "selectedIconPath": "images/tab-intel-active.png"
+      },
+      {
+        "pagePath": "pages/marketing/marketing",
+        "text": "营销",
+        "iconPath": "images/tab-marketing.png",
+        "selectedIconPath": "images/tab-marketing-active.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的",
+        "iconPath": "images/tab-profile.png",
+        "selectedIconPath": "images/tab-profile-active.png"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}
