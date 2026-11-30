@@ -1,0 +1,17 @@
+# Local temporary files
+tmp/
+.DS_Store
+
+# Local dependencies and generated output
+node_modules/
+coverage/
+dist/
+build/
+
+# Local credentials and private configuration
+.env
+.env.*
+*.pem
+*.key
+project.private.config.json
+recovery-local.private.js
