@@ -4,16 +4,27 @@ const api = require('../../utils/api');
 const config = require('../../utils/config');
 const util = require('../../utils/util');
 
+function sourceCategory(value) {
+  if (typeof value !== 'string') return null;
+  try {
+    const category = decodeURIComponent(value);
+    return config.categories.includes(category) ? category : null;
+  } catch {
+    return null;
+  }
+}
+
 Page({
   data: {
     statusBarHeight: 20, barHeight: 44, cat: '', list: [], sourceError: '',
     showDetail: false, detailAnimClass: '', detailItem: null, detailParts: [], detailAiParts: []
   },
 
-  onLoad({ cat } = {}) {
+  onLoad(options) {
     const { statusBarHeight, capsuleBottom } = util.metrics();
     this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight });
-    if (!config.categories.includes(cat)) {
+    const cat = sourceCategory(options?.cat);
+    if (cat === null) {
       this.setData({ sourceError: '此分类没有本地来源样例' });
       return;
     }
