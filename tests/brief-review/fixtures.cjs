@@ -58,7 +58,16 @@ class SyntheticAtomicStore {
 function rig(subject='admin-A',rows=records(),options={}) {
   const security=fixture(subject);security.setTime(NOW);const semantic=new FakeSemantic(),store=new SyntheticAtomicStore(rows,security);
   const ports={...security.ports,store,semantic,hash:hashPort,dictionary:createSyntheticDictionary(dict)};
-  return {security,ports,store,semantic,brief:require('../../server/crawl-recovery/brief/engine.cjs').createBriefService(ports,options)};
+  return {security,ports,store,semantic,
+    brief:require('../../server/crawl-recovery/brief/engine.cjs').createBriefService(ports,options),
+    review:require('../../server/cloudbase-recovery/management/review.cjs').createReviewService(ports),
+    management:require('../../server/cloudbase-recovery/management/intel.cjs').createManagementService(ports,options)
+  };
 }
 async function seeded(options={}){const r=rig('admin-A',records(),options),out=await r.brief.generate({requestId:'seed'});check(out.ok,'SEED_FAILED');await r.store.simulate(out.plan);r.semantic.calls=[];return r;}
-module.exports={NOW,records,hashPort,FakeSemantic,SyntheticAtomicStore,rig,seeded};
+function managementInput(r,extra={}){
+  const brief=r.store.briefs[0];
+  const id=brief.document.featured.政策[0],row=r.store.rows.find(row=>row._id===id);
+  return {requestId:'manage',date:brief._id,category:'政策',target:id,expectedVersion:row.version,expectedBriefVersion:brief.version,...extra};
+}
+module.exports={NOW,records,hashPort,FakeSemantic,SyntheticAtomicStore,rig,seeded,managementInput};
