@@ -8,6 +8,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '../..');
 const mini = path.join(root, 'miniprogram');
+const activeDataset = path.join(mini, 'demo-data/active-dataset.js');
 const names = ['intel', 'brief', 'source', 'marketing', 'profile'];
 const routes = names.map(name => 'pages/' + name + '/' + name);
 const read = rel => fs.readFileSync(path.join(mini, rel), 'utf8');
@@ -24,7 +25,7 @@ function modulePath(parent, request) {
   const candidate = path.resolve(path.dirname(parent), request);
   const file = candidate.endsWith('.js') ? candidate : candidate + '.js';
   assert(file.startsWith(mini + path.sep), 'Module escaped the mini program');
-  assert(fs.statSync(file).isFile(), 'Missing local module ' + request);
+  assert(file === activeDataset || fs.statSync(file).isFile(), 'Missing local module ' + request);
   return file;
 }
 
@@ -83,8 +84,9 @@ function harness(historicalDataset) {
 
   function load(file) {
     if (modules.has(file)) return modules.get(file).exports;
-    const source = historicalDataset && file === path.join(mini, 'demo-data/dataset.js')
-      ? 'module.exports = ' + JSON.stringify(historicalDataset)
+    const source = file === activeDataset
+      ? historicalDataset ? 'module.exports = ' + JSON.stringify(historicalDataset)
+        : "module.exports = { ...require('./fixtures'), mode: 'SYNTHETIC' };"
       : fs.readFileSync(file, 'utf8');
     const module = { exports: {} };
     modules.set(file, module);
@@ -445,7 +447,8 @@ test('adapter rejects unconnected workflow operations and any unregistered or ma
 test('workspace code contains only the allowlisted local native calls and removes sensitive routes and configuration', () => {
   const forbidden = /\b(?:https?|wss?):\/\/|\bwx[a-f\d]{16}\b|REAL_INTEL_READONLY|INTEL_CLOUD_ENV|recovery-(?:transport|session)|\b(?:wsToken|wsUrl|envId|apiKey|secretId|cloudfunctionRoot)\b|上海银行|上银|Bank of Shanghai|bosc\.(?:cn|com)|本行|我行|行内|深蓝|内部体验|申请体验|科创投联贷|选择权贷款|远期共赢利息贷款|安企贷|孵化贷|@import\s+['"]https?/i;
   const unconnected = /\/pages\/(?:agent|review|monitor|approval|webview|feedback|favorites|welcome|about)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply|onFavoriteTap)\b|管理员|真实模型配额|重算简报|生成新商机/;
-  const code = fs.readdirSync(mini, { recursive: true }).filter(rel => /\.(?:js|json|wxml|wxss)$/.test(rel));
+  const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
+    path.join(mini, rel) !== activeDataset && /\.(?:js|json|wxml|wxss)$/.test(rel));
   assert.equal(code.length, 30);
   assert(code.includes('demo-data/dataset.js'));
   for (const rel of code) {
@@ -476,7 +479,7 @@ test('historical pages retain original statistics and roles, reject inaccessible
   const { prepare } = require('../../scripts/history/transform.cjs');
   const { fixture } = require('../history-preview/fixtures.cjs');
   const input = fixture();
-  const { dataset } = prepare(input.intel, [input.brief], input.review, input.sources, input.date);
+  const { dataset } = prepare(input.intel, [input.brief], input.sources);
   dataset.intel.push({ ...input.intel.find(row => row._id === 'rejected') });
   const h = harness(dataset);
   assert.equal(h.app.globalData.runMode, 'HISTORICAL');
@@ -487,20 +490,20 @@ test('historical pages retain original statistics and roles, reject inaccessible
   assert(h.api.listIntel(h.input({})).some(row => row._id === 'excluded-theme'));
   assert(h.api.listIntel(h.input({})).some(row => row._id === 'demoted'));
   assert(!h.api.listIntel(h.input({ industry: '养老科技' })).some(row => row._id === 'excluded-theme'));
-  for (const id of ['rejected', 'ambiguous', 'hidden', 'unreviewed', 'intel-policy-1']) {
+  for (const id of ['rejected', 'ambiguous', 'hidden', 'intel-policy-1']) {
     assert.equal(h.api.listIntel(h.input({ search: id })).length, 0);
     assert.throws(() => h.api.intelDetail(id), /不存在/);
     assert.throws(() => h.api.navigate('intel', id), /不存在/);
   }
   assert.equal(h.api.briefSources('行业').length, 0);
-  assert.throws(() => h.api.navigate('source', '行业'), /暂不可展示/);
-  assert(h.page('source', { cat: '行业' }).data.sourceError);
+  assert.throws(() => h.api.navigate('source', '行业', input.date), /暂不可展示/);
+  assert(h.page('source', { cat: '行业', date: input.date }).data.sourceError);
   intel.onBriefTap();
   const brief = h.page('brief');
   assert.deepEqual(brief.data.vm.cards.map(card => card.cat), ['政策']);
   brief.onOpenSource(tap({ cat: '政策' }));
-  const cat = lastCall(h, 'browse').url.split('cat=')[1];
-  const source = h.page('source', { cat });
+  const query = lastCall(h, 'browse').url.split('?')[1].split('&').map(entry => entry.split('='));
+  const source = h.page('source', Object.fromEntries(query));
   assert.deepEqual(source.data.list.map(row => row._id), ['policy-two', 'policy-one']);
   source.onIntelTap(tap({ id: 'rejected' }));
   assert.equal(source.data.showDetail, false);
@@ -519,4 +522,46 @@ test('historical pages retain original statistics and roles, reject inaccessible
   assert.deepEqual(marketing.data.pagedTodos, []);
   assert.throws(() => h.api.saveTodo(h.input({ title: '不会写入' })), /尚未接入/);
   assert.deepEqual(h.forbidden, []);
+});
+
+
+test('brief selection navigates with explicit date and never reuses another date’s sources', () => {
+  const { prepare } = require('../../scripts/history/transform.cjs');
+  const { multiDateFixture } = require('../history-preview/fixtures.cjs');
+  const archive = multiDateFixture();
+  const { dataset } = prepare(archive.intel, archive.briefs, archive.sources);
+  const h = harness(dataset);
+  h.page('intel').onBriefTap();
+  const page = h.page('brief');
+  assert.equal(page.data.dateIndex, 2);
+  page.onRoleChange(input('1'));
+  const cases = [['2026-06-08', ['previous-policy-0']], ['2026-06-22', ['previous-policy-1']],
+    ['2026-07-20', ['policy-two', 'policy-one']]];
+  for (const [i, [date, ids]] of cases.entries()) {
+    page.onSynthTap(tap({ cat: '政策' }));
+    assert(page.data.showDetail);
+    page.onDateChange(input(String(i)));
+    assert(!page.data.showDetail);
+    assert.equal(page.data.vm.dateLabel, date);
+    assert.equal(page.data.role, '研究员');
+    page.onOpenSource(tap({ cat: '政策' }));
+    const url = lastCall(h, 'browse').url;
+    assert.equal(url, '/pages/source/source?cat=' + encodeURIComponent('政策') + '&date=' + date);
+    const source = h.page('source', { cat: encodeURIComponent('政策'), date });
+    assert.equal(source.data.sourceDate, date);
+    assert.deepEqual(source.data.list.map(row => row._id), ids);
+    source.onIntelTap(tap({ id: ids[0] }));
+    assert.equal(source.data.detailItem._id, ids[0]);
+    assert.deepEqual(source.data.list.map(row => row._id), ids);
+    source.onBack();
+  }
+  for (const date of [undefined, '2026-07-21', '__proto__']) {
+    const source = h.page('source', { cat: '政策', date });
+    assert.equal(source.data.list.length, 0);
+    assert(source.data.sourceError);
+  }
+  assert.equal(h.api.briefSources('行业', '2026-06-08').length, 0);
+  const conflict = h.page('source', { cat: '行业', date: '2026-06-08' });
+  assert.equal(conflict.data.list.length, 0);
+  assert(conflict.data.sourceError);
 });

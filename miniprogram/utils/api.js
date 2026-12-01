@@ -4,14 +4,14 @@ const local = require('./restore-demo-adapter');
 
 module.exports = Object.freeze({
   startDemo: local.start, navigate: local.navigate, back: local.back, date: local.date,
-  mode: local.mode, historical: local.historical, industryTags: local.industryTags,
+  mode: local.mode, historical: local.historical, industryTags: local.industryTags, briefDates: local.briefDates,
   settings: () => local.request('settings'),
   saveSettings: patch => local.request('saveSettings', patch),
   listIntel: filters => local.request('listIntel', filters),
   intelDetail: id => local.request('intelDetail', { id }),
   consumeIntelSelection: () => local.request('consumeIntelSelection'),
-  brief: () => local.request('brief'),
-  briefSources: category => local.request('briefSources', { category }),
+  brief: date => local.request('brief', { date }),
+  briefSources: (category, date) => local.request('briefSources', { category, date }),
   listLeads: () => local.request('listLeads'),
   getLead: id => local.request('getLead', { id }),
   editLead: input => local.request('editLead', input),

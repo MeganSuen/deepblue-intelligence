@@ -7,16 +7,29 @@ const util = require('../../utils/util');
 Page({
   data: {
     historical: api.historical, statusBarHeight: 20, barHeight: 44, vm: null, role: config.roles[0], roles: config.roles, roleIndex: 0,
+    dates: api.briefDates, dateIndex: api.briefDates.indexOf(api.date),
     showDetail: false, detailAnimClass: '', dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: ''
   },
 
   onLoad() {
     const { statusBarHeight, capsuleBottom } = util.metrics();
-    this.brief = api.brief();
-    const sources = {};
-    for (const category of config.categories) sources[category] = api.briefSources(category);
-    this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight, vm: util.briefView(this.brief, sources, api.historical) });
+    this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight });
+    this.showDate(api.date);
     this.syncRole();
+  },
+
+  showDate(date) {
+    this.brief = api.brief(date);
+    const sources = Object.fromEntries(config.categories.map(category => [category, api.briefSources(category, date)]));
+    this.setData({ dateIndex: this.data.dates.indexOf(date), vm: util.briefView(this.brief, sources, api.historical) });
+  },
+
+  onDateChange(event) {
+    const index = Number(event.detail.value);
+    const date = this.data.dates[index];
+    if (!api.historical || !date || date === this.brief.date) return;
+    this.closeDetail();
+    this.showDate(date);
   },
 
   onShow() { this.syncRole(); },
@@ -44,8 +57,7 @@ Page({
     const role = this.data.role;
     this.setData({ showDetail: true, detailAnimClass: 'dp-slide-in',
       dpTitle: card.title, dpParts: util.parts(card.detail), dpAiParts: util.parts(card.aiAnalysis[role]),
-      dpRoleNote: role + (api.historical ?
-        (card.editedRoles.includes(role) ? ' · 历史 AI 分析（通识化）' : ' · 历史 AI 分析') : ' · 合成样例视角') });
+      dpRoleNote: role + (api.historical ? ' · 历史 AI 分析' : ' · 合成样例视角') });
   },
   closeDetail() {
     this.detailCategory = null;
@@ -53,6 +65,6 @@ Page({
   },
   preventTouchMove() {},
   onOpenSource(event) {
-    util.action(() => api.navigate('source', event.currentTarget.dataset.cat));
+    util.action(() => api.navigate('source', event.currentTarget.dataset.cat, api.historical ? this.brief.date : undefined));
   }
 });

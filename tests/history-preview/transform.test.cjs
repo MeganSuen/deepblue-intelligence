@@ -2,25 +2,25 @@
 
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { archiveDate, inspect, jsonLines, prepare, splitAnalysis } = require('../../scripts/history/transform.cjs');
-const { fixture } = require('./fixtures.cjs');
+const { archiveDate, hash, inspect, jsonLines, prepare, splitAnalysis } = require('../../scripts/history/transform.cjs');
+const { fixture, multiDateFixture } = require('./fixtures.cjs');
 
 function transform(input) {
-  return prepare(input.intel, [input.brief], input.review, input.sources, input.date);
+  return prepare(input.intel, input.briefs ?? [input.brief], input.sources);
 }
 
-test('history rejects published rejects, hidden records and unknown review states before manual admission', () => {
+test('history rejects published rejects, hidden records and unknown review states from the recovered archive', () => {
   const input = fixture();
   const { dataset, manifest } = transform(input);
   assert.equal(dataset.mode, 'HISTORICAL');
-  assert.deepEqual(dataset.intel.map(row => row._id), ['policy-two', 'policy-one', 'excluded-theme', 'demoted']);
+  assert.deepEqual(dataset.intel.map(row => row._id), ['policy-one', 'policy-two', 'pending-pool', 'excluded-theme', 'demoted', 'unreviewed']);
   assert(!dataset.intel.some(row => row.dataClass || row.contentPassed || row.reviewStatus));
   const result = Object.fromEntries(manifest.decisions.map(row => [row.id, row.result]));
   assert.equal(result.rejected, 'REJECTED_OR_HIDDEN');
   assert.equal(result.hidden, 'REJECTED_OR_HIDDEN');
   assert.equal(result.ambiguous, 'AMBIGUOUS_STATUS');
-  assert.equal(result.unreviewed, 'NOT_REVIEWED');
-  assert.equal(result['pending-pool'], 'NOT_REVIEWED');
+  assert.equal(result.unreviewed, 'APPROVED_PRIVATE');
+  assert.equal(result['pending-pool'], 'APPROVED_PRIVATE');
   assert(dataset.intel.find(row => row._id === 'excluded-theme').themeExcluded);
   assert(dataset.intel.find(row => row._id === 'demoted').briefDemoted);
   input.intel[0].isHidden = 'false';
@@ -50,19 +50,23 @@ test('historical AI sections split both observed delimiters and reject ambiguous
 test('brief preserves archive date, stats, ordered featured and distinct original roles', () => {
   const input = fixture();
   const { dataset, manifest } = transform(input);
-  assert.equal(dataset.brief.date, input.date);
-  assert.deepEqual(dataset.brief.stats, input.brief.stats);
-  assert.deepEqual(dataset.brief.featured.政策, ['policy-two', 'policy-one']);
-  assert.equal(dataset.brief.pool.政策, null);
-  assert.deepEqual(manifest.cards.政策.pool, ['policy-two', 'policy-one', 'pending-pool']);
-  assert.deepEqual(dataset.brief.synthCards.政策.aiAnalysis, input.brief.synthCards.政策.aiAnalysis);
-  assert.equal(dataset.brief.synthCards.同业, null);
-  assert.equal(manifest.cards.同业.result, 'EMPTY_ARCHIVE_CATEGORY');
-  assert.deepEqual(dataset.brief.unavailable, ['行业']);
-  assert.equal(dataset.brief.synthCards.行业, null);
-  assert.equal(dataset.brief.briefBullets.行业, '');
-  assert.deepEqual(dataset.brief.featured.行业, []);
-  assert.equal(manifest.cards.行业.result, 'REFERENCE_CONFLICT');
+  assert.equal(dataset.briefs[input.date].date, input.date);
+  assert.deepEqual(dataset.briefs[input.date].stats, input.brief.stats);
+  assert.deepEqual(dataset.briefs[input.date].featured.政策, ['policy-two', 'policy-one']);
+  assert.deepEqual(dataset.briefs[input.date].pool.政策, input.brief.pool.政策);
+  const standby = input.intel.find(row => row._id === 'pending-pool');
+  standby.detail += '\n仅限内部';
+  assert.equal(transform(input).dataset.briefs[input.date].pool.政策, null);
+  assert.deepEqual(transform(input).dataset.briefs[input.date].featured.政策, input.brief.featured.政策);
+  assert.deepEqual(dataset.briefs[input.date].synthCards.政策.aiAnalysis, input.brief.synthCards.政策.aiAnalysis);
+  assert.equal(dataset.briefs[input.date].synthCards.同业, null);
+  assert.deepEqual(dataset.briefs[input.date].pool.同业, []);
+  assert.equal(manifest.cards[input.date].同业.result, 'EMPTY_ARCHIVE_CATEGORY');
+  assert.deepEqual(dataset.briefs[input.date].unavailable, ['行业']);
+  assert.equal(dataset.briefs[input.date].synthCards.行业, null);
+  assert.equal(dataset.briefs[input.date].briefBullets.行业, '');
+  assert.deepEqual(dataset.briefs[input.date].featured.行业, []);
+  assert.equal(manifest.cards[input.date].行业.result, 'REFERENCE_CONFLICT');
 });
 
 test('brief fails closed on missing, cross-category and demoted references without substitution', () => {
@@ -75,27 +79,30 @@ test('brief fails closed on missing, cross-category and demoted references witho
     const input = fixture();
     mutate(input);
     const { dataset, manifest } = transform(input);
-    assert.equal(manifest.cards.政策.result, 'REFERENCE_CONFLICT');
-    assert.deepEqual(dataset.brief.featured.政策, []);
-    assert.notEqual(dataset.brief.stats.total, dataset.intel.length);
+    assert.equal(manifest.cards[input.date].政策.result, 'REFERENCE_CONFLICT');
+    assert.deepEqual(dataset.briefs[input.date].featured.政策, []);
+    assert.notEqual(dataset.briefs[input.date].stats.total, dataset.intel.length);
   }
 });
 
-test('private decisions bind to inputs and a safe text projection, never package excluded data or raw URL', () => {
+test('keeps institutional wording and original analyses but excludes proven sensitive data and raw URLs', () => {
   const input = fixture();
-  input.intel[0].detail = input.intel[0].detail.replace('虚构的长期融资需求。', '本行历史观察。');
-  assert(inspect(input.intel[0]).institutionView);
-  assert.equal(transform(input).manifest.decisions[0].result, 'TEXT_REVIEW_REQUIRED');
-  input.review.intel['policy-one'].analysis = '保持长期资金需求的观察逻辑。';
+  const original = '本行可参考上海银行公开产品，进一步优化内部审批流程。';
+  input.intel[0].detail = input.intel[0].detail.replace('虚构的长期融资需求。', original);
+  input.brief.synthCards.政策.aiAnalysis.研究员 = original;
+  assert(!inspect(input.intel[0]).sensitive);
   const { dataset, manifest } = transform(input);
-  assert(dataset.intel.find(row => row._id === 'policy-one').analysisEdited);
+  assert.equal(dataset.intel.find(row => row._id === 'policy-one').analysis, '### 观察\n' + original);
+  assert.equal(dataset.briefs[input.date].synthCards.政策.aiAnalysis.研究员, original);
   assert(!JSON.stringify(dataset).includes('example.invalid'));
-  assert(!JSON.stringify(dataset).includes('pending-pool'));
   assert(!JSON.stringify(dataset).includes('隔离行业'));
-  assert(!JSON.stringify(manifest).includes('长期资金需求'));
+  assert(!JSON.stringify(manifest).includes(original));
   assert.match(dataset.version, /^sha256:[a-f0-9]{64}$/);
-  input.review.sources = { ...input.sources, intel: 'f'.repeat(64) };
-  assert.throws(() => transform(input), /DOES_NOT_MATCH_INPUTS/);
+  input.intel[0].detail += '\n个人手机号：13800000000';
+  const blocked = transform(input);
+  assert.equal(blocked.manifest.decisions[0].result, 'SENSITIVE_CONTENT');
+  assert(!blocked.dataset.intel.some(row => row._id === 'policy-one'));
+  assert.equal(blocked.dataset.briefs[input.date].synthCards.政策, null);
 });
 
 test('JSON lines refuse malformed records and duplicate IDs cannot enter the archive index', () => {
@@ -106,16 +113,37 @@ test('JSON lines refuse malformed records and duplicate IDs cannot enter the arc
   assert.throws(() => transform(input), /DUPLICATE_ID/);
 });
 
-test('preview generation rejects tracked output and Git ignores private payloads and configuration', () => {
+test('initializer fingerprints its inputs and Git ignores only the exact active dataset module', () => {
   const { execFileSync } = require('node:child_process');
+  const { build, verifiedInput } = require('../../scripts/prepare-history-preview.cjs');
   const path = require('node:path');
-  const { build } = require('../../scripts/prepare-history-preview.cjs');
-  assert.throws(() => build({ intel: 'unused', brief: 'unused', review: 'unused', date: '2026-07-20',
-    output: 'miniprogram/demo-data' }), /OUTSIDE_PRIVATE_PREVIEW_ROOT/);
+  const fs = require('node:fs');
+  assert.throws(() => build({ synthetic: true, intel: 'unused' }), /SELECT_SYNTHETIC_OR_COMPLETE_HISTORICAL_INPUTS/);
+  const bytes = fs.readFileSync(__filename);
+  assert.deepEqual(verifiedInput(__filename, hash(bytes)), bytes);
+  assert.throws(() => verifiedInput(__filename, 'f'.repeat(64)), /FINGERPRINT_MISMATCH/);
   const cwd = path.resolve(__dirname, '../..');
-  const privatePaths = ['project.private.config.json',
-    'tmp/B02-05-DATA-03A/contract-case/admission-manifest.json',
-    'tmp/B02-05-DATA-03A/contract-case/private-preview/miniprogram/demo-data/dataset.js'];
+  const privatePaths = ['project.private.config.json', 'miniprogram/demo-data/active-dataset.js'];
   assert.deepEqual(execFileSync('git', ['check-ignore', '--', ...privatePaths], { cwd, encoding: 'utf8' })
     .trim().split('\n'), privatePaths);
+  assert.throws(() => execFileSync('git', ['check-ignore', '--', 'miniprogram/demo-data/another-dataset.js'], { cwd }),
+    { status: 1 });
+  assert.equal(execFileSync('git', ['ls-files', '--', ...privatePaths], { cwd, encoding: 'utf8' }), '');
+});
+
+test('multiple briefs retain archive statistics and reject an otherwise valid reference from another date', () => {
+  const input = multiDateFixture();
+  const { dataset, manifest } = transform(input);
+  assert.deepEqual(Object.keys(dataset.briefs), ['2026-06-08', '2026-06-22', '2026-07-20']);
+  assert.equal(dataset.date, '2026-07-20');
+  assert.equal(dataset.briefs['2026-06-22'].stats.total, 11);
+  assert.equal(manifest.cards['2026-06-08'].行业.result, 'REFERENCE_CONFLICT');
+  assert.deepEqual(dataset.briefs['2026-06-22'].featured.政策, ['previous-policy-1']);
+  const later = input.briefs.find(brief => brief.date === '2026-06-22');
+  later.featured.政策 = ['previous-policy-0'];
+  later.pool.政策 = ['previous-policy-0'];
+  const result = transform(input);
+  assert.equal(result.manifest.cards['2026-06-22'].政策.result, 'REFERENCE_CONFLICT');
+  assert.equal(result.dataset.briefs['2026-06-22'].briefBullets.政策, '');
+  assert.deepEqual(result.dataset.briefs['2026-06-22'].featured.政策, []);
 });

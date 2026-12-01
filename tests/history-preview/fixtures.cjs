@@ -35,11 +35,34 @@ function fixture() {
     synthCards: { 政策: card, 同业: null, 行业: { ...card, title: '隔离行业文本' } },
     briefBullets: { 政策: '虚构要点', 同业: '', 行业: '隔离行业要点' }
   };
-  const approvals = ['policy-one', 'policy-two', 'excluded-theme', 'demoted', 'rejected', 'ambiguous', 'hidden'];
-  const review = { schema: 1, date, sources, intel: Object.fromEntries(approvals.map(id =>
-    [id, { decision: 'APPROVED_PRIVATE' }])),
-  cards: { 政策: { decision: 'APPROVED_PRIVATE' }, 行业: { decision: 'APPROVED_PRIVATE' } } };
-  return { intel, brief, review, sources, date };
+  return { intel, brief, sources, date };
 }
 
-module.exports = { fixture };
+function multiDateFixture() {
+  const input = fixture();
+  const older = ['2026-06-08', '2026-06-22'].map((date, i) => {
+    const id = 'previous-policy-' + i;
+    input.intel.push(item(id, '政策', { createdAt: date, publishTime: date }));
+    const brief = structuredClone(input.brief);
+    brief.date = date;
+    brief.stats.total = 10 + i;
+    brief.stats.byCategory = { 政策: 10 + i, 同业: 0, 行业: 0 };
+    brief.featured.政策 = [id];
+    brief.pool.政策 = [id];
+    brief.synthCards.政策.title = '归档日期 ' + date;
+    if (i === 1) {
+      brief.featured.行业 = [];
+      brief.pool.行业 = [];
+      brief.synthCards.行业 = null;
+      brief.briefBullets.行业 = '';
+    }
+    return brief;
+  });
+  input.brief.featured.行业 = [];
+  input.brief.pool.行业 = [];
+  input.brief.synthCards.行业 = null;
+  input.brief.briefBullets.行业 = '';
+  return { ...input, briefs: [input.brief, ...older] };
+}
+
+module.exports = { fixture, multiDateFixture };

@@ -12,7 +12,10 @@
       </view>
       <view class="bf-head-r2">
         <text class="bf-h1">多角色每日简报</text>
-        <text class="bf-date">{{vm.dateLabel}}</text>
+        <picker wx:if="{{historical}}" mode="selector" range="{{dates}}" value="{{dateIndex}}" bindchange="onDateChange">
+          <text class="bf-date">{{vm.dateLabel}} ▾</text>
+        </picker>
+        <text wx:else class="bf-date">{{vm.dateLabel}}</text>
       </view>
       <picker mode="selector" range="{{roles}}" value="{{roleIndex}}" bindchange="onRoleChange">
         <view class="bf-readonly">分析视角 · {{role}} ▾</view>
