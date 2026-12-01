@@ -273,6 +273,63 @@ test('brief source links open only the selected category and source detail', () 
   assert(h.page('source', { cat: '其他' }).data.sourceError);
 });
 
+test('brief source navigation handles the raw encoded query for every category', () => {
+  const h = harness();
+  h.page('intel').onBriefTap();
+  const brief = h.page('brief');
+  const featured = plain(h.api.brief().featured);
+  const prefix = '/pages/source/source?cat=';
+
+  for (const category of ['政策', '同业', '行业']) {
+    const expected = featured[category];
+    brief.onOpenSource(tap({ cat: category }));
+    const { url } = lastCall(h, 'browse');
+    assert.equal(url, prefix + encodeURIComponent(category));
+    // WeChat passes the raw percent-encoded option to onLoad.
+    const source = h.page('source', { cat: url.slice(prefix.length) });
+    assert.equal(source.data.cat, category);
+    assert.equal(source.data.sourceError, '');
+    assert.equal(source.data.list.length, brief.data.vm.cards.find(card => card.cat === category).count);
+    assert.deepEqual(source.data.list.map(item => item._id), expected);
+
+    const otherCategory = Object.keys(featured).find(name => name !== category);
+    source.onIntelTap(tap({ id: featured[otherCategory][0] }));
+    assert.equal(source.data.showDetail, false);
+    assert.equal(source.data.detailItem, null);
+    source.onIntelTap(tap({ id: expected[0] }));
+    assert.equal(source.data.showDetail, true);
+    assert.equal(source.data.detailItem._id, expected[0]);
+    assert.equal(source.data.detailItem.category, category);
+    source.closeDetail();
+    assert.equal(source.data.showDetail, false);
+    source.onBack();
+    assert.equal(lastCall(h, 'back').url, '/pages/brief/brief');
+
+    const direct = h.page('source', { cat: category });
+    assert.equal(direct.data.cat, category);
+    assert.deepEqual(direct.data.list.map(item => item._id), expected);
+  }
+});
+
+test('brief source navigation rejects missing, invalid and multiply encoded options', () => {
+  const h = harness();
+  const invalid = [
+    undefined, null, {}, { cat: '' }, { cat: '其他' }, { cat: encodeURIComponent('其他') },
+    { cat: encodeURIComponent(encodeURIComponent('政策')) },
+    { cat: '%E6%94' }, { cat: '%ZZ' }, { cat: '政策 ' },
+    { cat: null }, { cat: 1 }, { cat: ['政策'] }, { cat: { value: '政策' } }
+  ];
+  for (const options of invalid) {
+    const source = h.page('source', options);
+    assert(source.data.sourceError);
+    assert.equal(source.data.cat, '');
+    assert.deepEqual(source.data.list, []);
+    source.onIntelTap(tap({ id: 'intel-policy-1' }));
+    assert.equal(source.data.showDetail, false);
+    assert.equal(source.data.detailItem, null);
+  }
+});
+
 test('profile persists only in-memory city, industries and role across the five pages', () => {
   const h = harness();
   const page = h.page('profile');
