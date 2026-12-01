@@ -40,7 +40,10 @@ Page({
   loadLists() {
     const leadQuery = this.data.leadSearchText.trim().toLowerCase();
     const todoQuery = this.data.todoSearchText.trim().toLowerCase();
-    const displayLeads = api.listLeads().filter(item =>
+    const leads = api.listLeads();
+    const { leadId } = this.data.productInfo;
+    if (leadId && !leads.some(lead => lead._id === leadId)) this.onCloseProductInfo();
+    const displayLeads = leads.filter(item =>
       [item.title, item.subjectCompany, item.description, ...item.products].join(' ').toLowerCase().includes(leadQuery))
       .map(item => !this.data.historical ? item : { ...item,
         pendingText: evidenceText([...new Set(item.matches.filter(match => match.status === 'verify').flatMap(match => match.pending))].slice(0, 4)) });
@@ -89,14 +92,13 @@ Page({
 
   onProductTap(event) {
     const { name, leadId, matchId } = event.currentTarget.dataset;
-    if (this.data.historical) {
-      const lead = this.data.displayLeads.find(item => item._id === leadId);
-      const match = lead?.matches.find(item => item.id === matchId);
-      if (!match) return;
+    if (this.data.historical) return util.action(() => {
+      this.onCloseProductInfo();
+      const { lead, match } = api.leadMatch(leadId, matchId);
       const group = lead.groups.find(item => item.candidateIds.includes(match.id));
       const describe = items => items.map(item => item.name + (statusLabel(item.status) ? '（' + statusLabel(item.status) + '）' : '')).join('、');
       this.setData({ showProductInfo: true, productInfo: {
-        ...match, statusText: statusLabel(match.status) || '待核',
+        ...match, leadId, statusText: statusLabel(match.status) || '待核',
         partner: match.channel === 'partner_consultation', sourceIntelId: lead.sourceIntelId,
         version: lead.knowledgeVersion, assessedAt: lead.assessedAt, evidence: evidenceText(match.pending),
         commonEvidence: evidenceText(match.commonPending), ruleText: match.ruleIds.join('、'), sourcesText: match.sourceIds.join('、'),
@@ -108,12 +110,11 @@ Page({
         relationsText: match.relations.map(item => item.kind + ' · ' + item.name).join('、'),
         groupText: group ? groupLabels[group.lane] : '', groupSize: group?.candidateIds.length
       } });
-      return;
-    }
+    });
     if (config.serviceOptions.includes(name)) this.setData({ showProductInfo: true,
       productInfo: { name, desc: '此标签示意通用服务方向，用于本地演示。' } });
   },
-  onCloseProductInfo() { this.setData({ showProductInfo: false }); },
+  onCloseProductInfo() { this.setData({ showProductInfo: false, productInfo: {} }); },
 
   onEditLead(event) {
     util.action(() => {

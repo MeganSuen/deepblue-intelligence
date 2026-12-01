@@ -43,6 +43,7 @@ function briefView(brief, sources = {}, historical = false) {
   const legend = config.categories.map(cat => ({ cat, cls: config.categoryTone[cat], n: byCategory[cat] }));
   return {
     total, dateLabel: brief.date, legend, unavailable: (brief.unavailable || []).join('、'),
+    reviewWithheld: (brief.reviewWithheld || []).join('、'),
     segs: legend.map(({ cls, n }) => ({ cls, width: total ? 100 * n / total : 0 })),
     bullets: config.categories.filter(cat => brief.briefBullets[cat])
       .map(cat => ({ cat, cls: config.categoryTone[cat], text: brief.briefBullets[cat] })),

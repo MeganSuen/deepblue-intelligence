@@ -27,6 +27,8 @@ Page({
 
   onShow() {
     this.syncPreferences();
+    this.setData({ briefVM: util.briefView(api.brief(), {}, api.historical) });
+    if (this.data.detailItem && !api.intelAvailable(this.data.detailItem._id)) this.closeDetail();
     const pending = api.consumeIntelSelection();
     if (pending) this.openIntel(pending);
   },
@@ -105,6 +107,9 @@ Page({
   },
 
   onBriefTap() { api.navigate('brief'); },
+  onReviewIntel() {
+    if (this.data.detailItem) util.action(() => api.navigate('review', this.data.detailItem._id));
+  },
   onIntelTap(event) { this.openIntel(event.currentTarget.dataset.id); },
   openIntel(id) {
     util.action(() => {
