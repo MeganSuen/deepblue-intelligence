@@ -21,7 +21,7 @@
 
 本仓已包含 R1 核心科技金融情报、R3 多角色 Daily Brief、R4 商机判断与行动任务，以及人工情报复核和简报局部更新的离线工作流，均使用合成样例通过离线测试。
 
-五页原生微信小程序演示使用内存合成数据，已通过 Node.js 离线测试。微信开发者工具验收与工作流接线待完成。其他计划功能与真实模型的金融内容质量验收均待完成。
+五页原生微信小程序默认使用内存合成数据。另提供离线转换程序，可基于显式审查清单从私有备份生成独立历史情报和简报预览。历史数据与运行副本留在本地，实时工作流接线及模型金融内容质量验收待完成。
 
 后续演示将使用经审查的公开资料或合成样例，不连接真实银行生产系统。
 
@@ -35,6 +35,6 @@ The planned workflow emphasizes evidence-grounded analysis, human review, and re
 
 This repository includes the R1 financial intelligence workflow, the R3 multi-role Daily Brief, R4 opportunity assessment and follow-up tasks, and human intelligence review with partial brief updates. These workflows have passed offline tests using synthetic fixtures.
 
-The five-page native WeChat Mini Program preview uses in-memory synthetic data and has passed its Node.js offline tests. WeChat DevTools verification and workflow wiring are pending. Other planned modules and real-model content quality evaluation are pending.
+The five-page native WeChat Mini Program defaults to in-memory synthetic data. An offline converter can build a separate historical intelligence and Daily Brief preview from private exports and explicit admission decisions. Historical data and generated previews stay local. Live workflow integration and model content quality evaluation are pending.
 
 The planned demonstration does not connect to real banking production systems.

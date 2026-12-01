@@ -6,7 +6,7 @@ const util = require('../../utils/util');
 
 Page({
   data: {
-    statusBarHeight: 20, barHeight: 44, vm: null, role: config.roles[0], roles: config.roles, roleIndex: 0,
+    historical: api.historical, statusBarHeight: 20, barHeight: 44, vm: null, role: config.roles[0], roles: config.roles, roleIndex: 0,
     showDetail: false, detailAnimClass: '', dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: ''
   },
 
@@ -15,7 +15,7 @@ Page({
     this.brief = api.brief();
     const sources = {};
     for (const category of config.categories) sources[category] = api.briefSources(category);
-    this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight, vm: util.briefView(this.brief, sources) });
+    this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight, vm: util.briefView(this.brief, sources, api.historical) });
     this.syncRole();
   },
 
@@ -44,7 +44,8 @@ Page({
     const role = this.data.role;
     this.setData({ showDetail: true, detailAnimClass: 'dp-slide-in',
       dpTitle: card.title, dpParts: util.parts(card.detail), dpAiParts: util.parts(card.aiAnalysis[role]),
-      dpRoleNote: role + ' · 合成样例视角' });
+      dpRoleNote: role + (api.historical ?
+        (card.editedRoles.includes(role) ? ' · 历史 AI 分析（通识化）' : ' · 历史 AI 分析') : ' · 合成样例视角') });
   },
   closeDetail() {
     this.detailCategory = null;

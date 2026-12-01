@@ -5,16 +5,16 @@
           <view class="header-logo offline-mark"></view>
           <text class="header-title">营销助手</text>
         </view>
-        <view wx:if="{{activeTab === 'todos'}}" class="header-right" bindtap="onNewTodo"><text class="add-btn">+ 新建</text></view>
+        <view wx:if="{{!historical && activeTab === 'todos'}}" class="header-right" bindtap="onNewTodo"><text class="add-btn">+ 新建</text></view>
       </view>
-      <view class="offline-note">本地合成样例 · R4 工作流尚未接入</view>
-      <view class="sub-tabs">
+      <view class="offline-note">{{historical ? '历史商机与待办工作流尚未接入' : '本地合成样例 · R4 工作流尚未接入'}}</view>
+      <view wx:if="{{!historical}}" class="sub-tabs">
         <view class="sub-tab {{activeTab === 'leads' ? 'stab-active' : ''}}" data-tab="leads" bindtap="onTabSwitch">营销线索</view>
         <view class="sub-tab {{activeTab === 'todos' ? 'stab-active' : ''}}" data-tab="todos" bindtap="onTabSwitch">营销待办</view>
       </view>
     </view>
 
-    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh" class="main-scroll" style="padding-top:{{headerHeight+66}}px">
+    <scroll-view wx:if="{{!historical}}" scroll-y enhanced show-scrollbar="{{false}}" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh" class="main-scroll" style="padding-top:{{headerHeight+66}}px">
 
       <block wx:if="{{activeTab === 'leads'}}">
         <view class="search-bar">
@@ -104,7 +104,7 @@
       <view class="safe-bottom"></view>
     </scroll-view>
 
-    <view wx:if="{{showTodoForm}}" class="mask" catchtap="onCancelForm">
+    <view wx:if="{{!historical && showTodoForm}}" class="mask" catchtap="onCancelForm">
       <view class="todo-form" catchtap="stopPropagation">
         <text class="sheet-title">{{editTodoId ? '修改待办' : '新建待办'}}</text>
         <view class="fi"><text class="fl">标题 *</text><input class="finput" placeholder="输入待办标题" maxlength="100" value="{{todoForm.title}}" data-f="title" bindinput="onFormInput"/></view>
@@ -119,7 +119,7 @@
       </view>
     </view>
 
-    <view wx:if="{{showEditForm}}" class="mask" catchtap="onCancelEdit">
+    <view wx:if="{{!historical && showEditForm}}" class="mask" catchtap="onCancelEdit">
       <view class="todo-form" catchtap="stopPropagation">
         <text class="sheet-title">修改线索</text>
         <view class="fi"><text class="fl">标题 *</text><input class="finput" placeholder="线索标题" maxlength="80" value="{{editForm.title}}" data-f="title" bindinput="onEditFormInput"/></view>
@@ -145,7 +145,7 @@
       </view>
     </view>
 
-    <view wx:if="{{showProductInfo}}" class="mask" catchtap="onCloseProductInfo">
+    <view wx:if="{{!historical && showProductInfo}}" class="mask" catchtap="onCloseProductInfo">
       <view class="product-info-popup" catchtap="stopPropagation">
         <text class="pip-name">{{productInfo.name}}</text>
         <text class="pip-desc">{{productInfo.desc}}</text>

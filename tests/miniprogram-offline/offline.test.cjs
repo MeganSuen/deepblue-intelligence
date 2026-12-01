@@ -28,7 +28,7 @@ function modulePath(parent, request) {
   return file;
 }
 
-function harness() {
+function harness(historicalDataset) {
   const modules = new Map();
   const definitions = new Map();
   const calls = [];
@@ -83,7 +83,9 @@ function harness() {
 
   function load(file) {
     if (modules.has(file)) return modules.get(file).exports;
-    const source = fs.readFileSync(file, 'utf8');
+    const source = historicalDataset && file === path.join(mini, 'demo-data/dataset.js')
+      ? 'module.exports = ' + JSON.stringify(historicalDataset)
+      : fs.readFileSync(file, 'utf8');
     const module = { exports: {} };
     modules.set(file, module);
     const factory = new vm.Script('(function(require,module,exports){\n' + source + '\n})', { filename: file }).runInContext(context);
@@ -444,7 +446,8 @@ test('workspace code contains only the allowlisted local native calls and remove
   const forbidden = /\b(?:https?|wss?):\/\/|\bwx[a-f\d]{16}\b|REAL_INTEL_READONLY|INTEL_CLOUD_ENV|recovery-(?:transport|session)|\b(?:wsToken|wsUrl|envId|apiKey|secretId|cloudfunctionRoot)\b|上海银行|上银|Bank of Shanghai|bosc\.(?:cn|com)|本行|我行|行内|深蓝|内部体验|申请体验|科创投联贷|选择权贷款|远期共赢利息贷款|安企贷|孵化贷|@import\s+['"]https?/i;
   const unconnected = /\/pages\/(?:agent|review|monitor|approval|webview|feedback|favorites|welcome|about)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply|onFavoriteTap)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel => /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 29);
+  assert.equal(code.length, 30);
+  assert(code.includes('demo-data/dataset.js'));
   for (const rel of code) {
     const value = read(rel);
     assert.doesNotMatch(value, forbidden, rel);
@@ -467,4 +470,53 @@ test('runtime negative controls deny network, cloud, identity, storage and locat
   }
   assert.equal(h.forbidden.length, 12);
   assert.deepEqual(h.calls, []);
+});
+
+test('historical pages retain original statistics and roles, reject inaccessible IDs and disable synthetic marketing', () => {
+  const { prepare } = require('../../scripts/history/transform.cjs');
+  const { fixture } = require('../history-preview/fixtures.cjs');
+  const input = fixture();
+  const { dataset } = prepare(input.intel, [input.brief], input.review, input.sources, input.date);
+  dataset.intel.push({ ...input.intel.find(row => row._id === 'rejected') });
+  const h = harness(dataset);
+  assert.equal(h.app.globalData.runMode, 'HISTORICAL');
+  const intel = h.page('intel');
+  assert.equal(intel.data.todayDate, input.date);
+  assert.equal(intel.data.briefVM.total, 30);
+  assert(intel.data.themeIndustries.includes('养老科技'));
+  assert(h.api.listIntel(h.input({})).some(row => row._id === 'excluded-theme'));
+  assert(h.api.listIntel(h.input({})).some(row => row._id === 'demoted'));
+  assert(!h.api.listIntel(h.input({ industry: '养老科技' })).some(row => row._id === 'excluded-theme'));
+  for (const id of ['rejected', 'ambiguous', 'hidden', 'unreviewed', 'intel-policy-1']) {
+    assert.equal(h.api.listIntel(h.input({ search: id })).length, 0);
+    assert.throws(() => h.api.intelDetail(id), /不存在/);
+    assert.throws(() => h.api.navigate('intel', id), /不存在/);
+  }
+  assert.equal(h.api.briefSources('行业').length, 0);
+  assert.throws(() => h.api.navigate('source', '行业'), /暂不可展示/);
+  assert(h.page('source', { cat: '行业' }).data.sourceError);
+  intel.onBriefTap();
+  const brief = h.page('brief');
+  assert.deepEqual(brief.data.vm.cards.map(card => card.cat), ['政策']);
+  brief.onOpenSource(tap({ cat: '政策' }));
+  const cat = lastCall(h, 'browse').url.split('cat=')[1];
+  const source = h.page('source', { cat });
+  assert.deepEqual(source.data.list.map(row => row._id), ['policy-two', 'policy-one']);
+  source.onIntelTap(tap({ id: 'rejected' }));
+  assert.equal(source.data.showDetail, false);
+  source.onIntelTap(tap({ id: 'policy-two' }));
+  assert.equal(source.data.detailItem._id, 'policy-two');
+  assert(source.data.detailAiParts.length > 0);
+  for (const [index, expected] of ['风险组合', '研究变量', '服务场景'].entries()) {
+    brief.onRoleChange({ detail: { value: String(index) } });
+    brief.onSynthTap(tap({ cat: '政策' }));
+    assert.match(brief.data.dpRoleNote, /历史 AI 分析/);
+    assert.equal(partText(brief.data.dpAiParts), expected);
+  }
+  const marketing = h.page('marketing');
+  assert.equal(marketing.data.historical, true);
+  assert.deepEqual(marketing.data.displayLeads, []);
+  assert.deepEqual(marketing.data.pagedTodos, []);
+  assert.throws(() => h.api.saveTodo(h.input({ title: '不会写入' })), /尚未接入/);
+  assert.deepEqual(h.forbidden, []);
 });

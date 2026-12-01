@@ -16,7 +16,7 @@ function sourceCategory(value) {
 
 Page({
   data: {
-    statusBarHeight: 20, barHeight: 44, cat: '', list: [], sourceError: '',
+    historical: api.historical, statusBarHeight: 20, barHeight: 44, cat: '', list: [], sourceError: '',
     showDetail: false, detailAnimClass: '', detailItem: null, detailParts: [], detailAiParts: []
   },
 
@@ -28,7 +28,8 @@ Page({
       this.setData({ sourceError: '此分类没有本地来源样例' });
       return;
     }
-    this.setData({ cat, list: api.briefSources(cat).map(util.card) });
+    const list = api.briefSources(cat).map(util.card);
+    this.setData({ cat, list, sourceError: api.historical && !list.length ? '此分类历史来源暂不可展示' : '' });
   },
 
   onBack() { api.back(); },

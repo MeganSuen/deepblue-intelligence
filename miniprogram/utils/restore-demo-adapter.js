@@ -1,17 +1,45 @@
 'use strict';
 
-const fixture = require('../demo-data/fixtures');
+const dataset = require('../demo-data/dataset');
 const config = require('./config');
 const copy = value => JSON.parse(JSON.stringify(value));
 const industries = config.industryGroups.reduce((list, group) => list.concat(group.values), []);
+const historical = dataset.mode === 'HISTORICAL';
+const browseIndustries = historical ? dataset.industryTags : industries;
+const historicalOperations = new Set([
+  'settings', 'saveSettings', 'listIntel', 'intelDetail', 'brief', 'briefSources', 'consumeIntelSelection', 'listLeads', 'listTodos'
+]);
 const tabs = Object.freeze({ intel: '/pages/intel/intel', marketing: '/pages/marketing/marketing', profile: '/pages/profile/profile' });
 let state;
 
 function start() {
+  const intel = copy(dataset.intel).filter(item => !historical || item.admission === 'APPROVED_PRIVATE');
+  const brief = copy(dataset.brief);
+  if (historical) enforceBriefVisibility(brief, intel);
   state = {
-    intel: copy(fixture.intel), brief: copy(fixture.brief), leads: copy(fixture.leads), todos: copy(fixture.todos),
+    intel, brief, leads: historical ? [] : copy(dataset.leads), todos: historical ? [] : copy(dataset.todos),
     settings: { city: '全国', role: config.roles[0], industries: [] }, read: new Set(), pendingIntel: null, nextTodo: 1
   };
+}
+
+function enforceBriefVisibility(brief, intel) {
+  const visible = new Map(intel.map(item => [item._id, item]));
+  const selectable = (id, category) => {
+    const item = visible.get(id);
+    return item && item.category === category && !item.briefDemoted;
+  };
+  for (const category of config.categories) {
+    const featured = brief.featured[category];
+    if (brief.pool[category]?.some(id => !selectable(id, category))) brief.pool[category] = null;
+    if (!brief.synthCards[category] && !featured.length && !brief.briefBullets[category]) continue;
+    if (!brief.synthCards[category] || !featured.length || !featured.every(id => selectable(id, category))) {
+      brief.featured[category] = [];
+      brief.pool[category] = null;
+      brief.synthCards[category] = null;
+      brief.briefBullets[category] = '';
+      if (!brief.unavailable.includes(category)) brief.unavailable.push(category);
+    }
+  }
 }
 
 function refuse(message) {
@@ -77,12 +105,12 @@ const operations = Object.freeze({
   },
   listIntel({ category = '全部', search = '', industry = '' }) {
     choose(category, ['全部', '只看重要', ...config.categories]);
-    if (industry) choose(industry, industries);
+    if (industry) choose(industry, browseIndustries);
     const query = clean(search, 100).toLowerCase();
     const city = state.settings.city;
     return state.intel.filter(item =>
       (category === '全部' || (category === '只看重要' ? item.importance === 'important' : item.category === category)) &&
-      (!industry || item.industries.includes(industry)) &&
+      (!industry || (item.industries.includes(industry) && (!historical || !item.themeExcluded))) &&
       (city === '全国' || item.city === '全国' || item.city === city) &&
       (!query || [item.title, item.summary, ...item.industries].join(' ').toLowerCase().includes(query))
     ).map(viewIntel);
@@ -94,6 +122,7 @@ const operations = Object.freeze({
   },
   brief() {
     const output = copy(state.brief);
+    if (historical) return output;
     const byCategory = {};
     const byIndustry = {};
     for (const category of config.categories) byCategory[category] = output.featured[category].length;
@@ -132,7 +161,7 @@ const operations = Object.freeze({
     const todo = {
       _id: 'follow-up-' + id, title: '跟进：' + lead.title, targetOrg: lead.subjectCompany, deadline: lead.deadline,
       location: '', remark: lead.description, products: copy(lead.products), sourceIntelId: lead.sourceIntelId,
-      sourceTitle: lead.intelTitle, createdAt: fixture.date, completed: false
+      sourceTitle: lead.intelTitle, createdAt: dataset.date, completed: false
     };
     state.todos.push(todo);
     lead.status = 'adopted';
@@ -145,7 +174,7 @@ const operations = Object.freeze({
       location: clean(location, 80), remark: clean(remark, 300) };
     if (id) return copy(Object.assign(row(state.todos, id), patch));
     const item = { ...patch, _id: 'manual-' + state.nextTodo++, completed: false, products: [],
-      sourceIntelId: '', sourceTitle: '', createdAt: fixture.date };
+      sourceIntelId: '', sourceTitle: '', createdAt: dataset.date };
     state.todos.push(item);
     return copy(item);
   },
@@ -161,6 +190,7 @@ const operations = Object.freeze({
 
 function request(operation, input = {}) {
   if (typeof operation !== 'string' || !Object.prototype.hasOwnProperty.call(operations, operation)) refuse('此操作尚未接入本地演示');
+  if (historical && !historicalOperations.has(operation)) refuse('历史商机工作流尚未接入');
   if (!input || Object.getPrototypeOf(input) !== Object.prototype) refuse('操作参数有误');
   return operations[operation](input);
 }
@@ -169,6 +199,7 @@ function navigate(page, selection) {
   if (page === 'brief' && selection === undefined) return wx.navigateTo({ url: '/pages/brief/brief' });
   if (page === 'source') {
     const category = choose(selection, config.categories);
+    if (historical && !state.brief.featured[category].length) refuse('此分类历史来源暂不可展示');
     return wx.navigateTo({ url: '/pages/source/source?cat=' + encodeURIComponent(category) });
   }
   if (typeof page !== 'string' || !Object.prototype.hasOwnProperty.call(tabs, page) || (page !== 'intel' && selection !== undefined)) {
@@ -184,4 +215,7 @@ function back() {
 }
 
 start();
-module.exports = Object.freeze({ start, request, navigate, back, date: fixture.date });
+module.exports = Object.freeze({
+  start, request, navigate, back, date: dataset.date, mode: dataset.mode, historical,
+  industryTags: Object.freeze(browseIndustries.slice())
+});
