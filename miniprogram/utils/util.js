@@ -38,11 +38,11 @@ function parts(text) {
   })) : [];
 }
 
-function briefView(brief, sources = {}) {
+function briefView(brief, sources = {}, historical = false) {
   const { total, byCategory, hotTracks } = brief.stats;
   const legend = config.categories.map(cat => ({ cat, cls: config.categoryTone[cat], n: byCategory[cat] }));
   return {
-    total, dateLabel: brief.date, legend,
+    total, dateLabel: brief.date, legend, unavailable: (brief.unavailable || []).join('、'),
     segs: legend.map(({ cls, n }) => ({ cls, width: total ? 100 * n / total : 0 })),
     bullets: config.categories.filter(cat => brief.briefBullets[cat])
       .map(cat => ({ cat, cls: config.categoryTone[cat], text: brief.briefBullets[cat] })),
@@ -52,7 +52,7 @@ function briefView(brief, sources = {}) {
       const count = brief.featured[cat].length;
       const { title, summary } = brief.synthCards[cat];
       return { cat, title, summary, count, cls: config.categoryTone[cat], jade: cat === '政策',
-        from: names.length ? names.join(' / ') + ' · ' + count + ' 条' : count + ' 条合成来源' };
+        from: names.length ? names.join(' / ') + ' · ' + count + ' 条' : count + (historical ? ' 条历史来源' : ' 条合成来源') };
     })
   };
 }

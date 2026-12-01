@@ -6,7 +6,7 @@
     <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="main-scroll" style="padding-top:{{headerHeight}}px">
       <view class="stat-card">
         <view class="sc-item">
-          <text class="sc-label">本地合成演示</text>
+          <text class="sc-label">{{historical ? '本地历史情报' : '本地合成演示'}}</text>
           <text class="offline-note">偏好仅保留到本次运行</text>
         </view>
       </view>

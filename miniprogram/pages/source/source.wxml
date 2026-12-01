@@ -7,7 +7,7 @@
 
   <view class="src-head">
     <view class="src-ttl">{{cat}} · 来源情报</view>
-    <view class="src-sub">合成样例 · {{list.length}} 条精选来源</view>
+    <view class="src-sub">{{historical && sourceDate ? sourceDate : (historical ? '历史档案' : '合成样例')}} · {{list.length}} 条精选来源</view>
   </view>
 
   <view class="src-body">
@@ -38,7 +38,7 @@
         </view>
       </view>
 
-      <view wx:if="{{!list.length && !sourceError}}" class="src-empty">该类暂无合成来源情报</view>
+      <view wx:if="{{!list.length && !sourceError}}" class="src-empty">{{historical ? '该类暂无可展示的历史来源' : '该类暂无合成来源情报'}}</view>
   </view>
 
   <view wx:if="{{showDetail}}" class="detail-mask" bindtap="closeDetail" catchtouchmove="preventTouchMove"></view>
@@ -79,7 +79,7 @@
         </view>
         <view wx:if="{{detailAiParts.length > 0}}" class="ai-analysis-block">
           <view class="ai-analysis-header">
-            <text class="ai-analysis-badge">样例分析</text>
+            <text class="ai-analysis-badge">{{historical ? '历史 AI 分析' : '样例分析'}}</text>
             <text class="ai-analysis-note">仅供参考</text>
           </view>
           <view class="ai-analysis-body">

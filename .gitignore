@@ -15,3 +15,6 @@ build/
 *.key
 project.private.config.json
 recovery-local.private.js
+
+# Locally initialized Mini Program dataset (public or private)
+/miniprogram/demo-data/active-dataset.js

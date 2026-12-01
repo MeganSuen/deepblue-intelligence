@@ -6,6 +6,7 @@ const util = require('../../utils/util');
 
 Page({
   data: {
+    historical: api.historical,
     capsuleBottom: 64, headerHeight: 112, cities: config.cities, roles: config.roles, industryGroups: config.industryGroups,
     currentCity: '全国', currentRole: config.roles[0], selectedIndustries: [], selectedIndustriesMap: {},
     showCityPicker: false, showRolePicker: false, showIndustryPicker: false

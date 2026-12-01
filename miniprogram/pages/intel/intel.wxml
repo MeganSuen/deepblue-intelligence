@@ -21,18 +21,20 @@
           <input class="search-input" placeholder="搜索情报..." value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search"/>
         </view>
       </view>
-      <view class="filter-bar">
-        <view class="filter-track">
+      <scroll-view class="filter-bar" scroll-x="{{historical}}" show-scrollbar="{{false}}">
+        <view class="filter-track" style="{{historical ? 'display:inline-flex;min-width:100%' : ''}}">
           <view
             class="filter-chip {{activeCategory === item && !activeTheme ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
+            style="{{historical ? 'flex:none;white-space:nowrap' : ''}}"
             wx:for="{{categories}}" wx:key="*this"
             data-cat="{{item}}" bindtap="onCategoryTap">{{item}}</view>
           <view
             class="filter-chip chip-theme {{activeTheme === t ? 'chip-active' : ''}}"
+            style="{{historical ? 'flex:none;white-space:nowrap' : ''}}"
             wx:for="{{themeIndustries}}" wx:for-item="t" wx:key="*this"
             data-theme="{{t}}" bindtap="onThemeTap">{{t}}</view>
         </view>
-      </view>
+      </scroll-view>
     </view>
 
     <scroll-view
@@ -45,19 +47,19 @@
 
       <view class="top-zone">
         <block wx:if="{{!isCollapsed}}">
-          <view class="sloganbar"><text class="slogan-ic">•</text><text>本地合成演示</text></view>
+          <view class="sloganbar"><text class="slogan-ic">•</text><text style="{{historical ? 'color:#dce9f9' : ''}}">{{historical ? '本地历史情报' : '本地合成演示'}}</text></view>
           <view class="brief-card" wx:if="{{briefVM}}" bindtap="onBriefTap">
             <view class="brief-bg"></view>
             <view class="brief-shade"></view>
             <view class="brief-content">
-              <view class="brief-kicker">DAILY BRIEF · 合成样例 · {{briefVM.dateLabel}}</view>
+              <view class="brief-kicker">DAILY BRIEF · {{historical ? '历史简报' : '合成样例'}} · {{briefVM.dateLabel}}</view>
               <view class="brief-title">多角色每日简报</view>
               <view class="brief-bullet" wx:for="{{briefVM.bullets}}" wx:key="cat">
                 <text class="brief-tag brief-tag-{{item.cls}}">{{item.cat}}</text>
                 <text class="brief-btxt">{{item.text}}</text>
               </view>
               <view class="brief-foot">
-                <view class="brief-foot-left">样例收录 <text class="brief-foot-num">{{briefVM.total}}</text> 条<view class="brief-bar"><view class="brief-seg brief-seg-{{item.cls}}" style="width:{{item.width}}%" wx:for="{{briefVM.segs}}" wx:key="cls"></view></view></view>
+                <view class="brief-foot-left">{{historical ? '历史收录' : '样例收录'}} <text class="brief-foot-num">{{briefVM.total}}</text> 条<view class="brief-bar"><view class="brief-seg brief-seg-{{item.cls}}" style="width:{{item.width}}%" wx:for="{{briefVM.segs}}" wx:key="cls"></view></view></view>
                 <view class="brief-more">查看完整简报 ›</view>
               </view>
             </view>
@@ -76,18 +78,20 @@
         </view>
       </view>
 
-      <view class="filter-bar">
-        <view class="filter-track">
+      <scroll-view class="filter-bar" scroll-x="{{historical}}" show-scrollbar="{{false}}">
+        <view class="filter-track" style="{{historical ? 'display:inline-flex;min-width:100%' : ''}}">
           <view
             class="filter-chip {{activeCategory === item && !activeTheme ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
+            style="{{historical ? 'flex:none;white-space:nowrap' : ''}}"
             wx:for="{{categories}}" wx:key="*this"
             data-cat="{{item}}" bindtap="onCategoryTap">{{item}}</view>
           <view
             class="filter-chip chip-theme {{activeTheme === t ? 'chip-active' : ''}}"
+            style="{{historical ? 'flex:none;white-space:nowrap' : ''}}"
             wx:for="{{themeIndustries}}" wx:for-item="t" wx:key="*this"
             data-theme="{{t}}" bindtap="onThemeTap">{{t}}</view>
         </view>
-      </view>
+      </scroll-view>
       </view>
       <view class="intel-list">
         <view
@@ -117,7 +121,7 @@
 
       <view wx:if="{{!intelList.length}}" class="empty-state">
         <view class="empty-dolphin offline-orb"></view>
-        <view class="empty-text">未找到符合条件的合成情报</view>
+        <view class="empty-text">{{historical ? '未找到符合条件的已准入历史情报' : '未找到符合条件的合成情报'}}</view>
       </view>
       <view wx:if="{{intelList.length > 0 && totalPages > 1}}" class="pagination">
         <view class="pg-btn {{currentPage <= 1 ? 'pg-disabled' : ''}}" bindtap="onPrevPage"><text>＜</text></view>
@@ -140,7 +144,7 @@
         </view>
       </view>
 
-      <view class="disclaimer">本页为本地合成样例，重启后恢复初始数据。</view>
+      <view class="disclaimer">{{historical ? '仅展示已审查的历史档案，保留原发布日期。' : '本页为本地合成样例，重启后恢复初始数据。'}}</view>
     </scroll-view>
     <view wx:if="{{showCityPicker}}" class="mask" bindtap="closeCityPicker">
       <view class="sheet" catchtap="stopPropagation">
@@ -202,7 +206,7 @@
           </view>
           <view wx:if="{{detailAiParts.length > 0}}" class="ai-analysis-block">
             <view class="ai-analysis-header">
-              <text class="ai-analysis-badge">样例分析</text>
+              <text class="ai-analysis-badge">{{historical ? '历史 AI 分析' : '样例分析'}}</text>
               <text class="ai-analysis-note">仅供参考</text>
             </view>
             <view class="ai-analysis-body">

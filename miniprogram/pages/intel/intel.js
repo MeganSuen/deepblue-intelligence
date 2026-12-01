@@ -5,11 +5,11 @@ const config = require('../../utils/config');
 const util = require('../../utils/util');
 
 const pageSize = 6;
-const themes = config.industryGroups.reduce((list, group) => list.concat(group.values), []);
+const themes = api.industryTags;
 
 Page({
   data: {
-    title: config.title, todayDate: api.date, capsuleBottom: 64, headerHeight: 112, scrollHeight: 480,
+    historical: api.historical, title: config.title, todayDate: api.date, capsuleBottom: 64, headerHeight: 112, scrollHeight: 480,
     cities: config.cities, roles: config.roles, currentCity: '全国', currentRole: config.roles[0],
     categories: ['全部', ...config.categories, '只看重要'], activeCategory: '全部',
     themeIndustries: themes, activeTheme: '', searchText: '', intelList: [],
@@ -21,14 +21,14 @@ Page({
   onLoad() {
     const { capsuleBottom, headerHeight, windowHeight } = util.metrics();
     this.setData({ capsuleBottom, headerHeight, scrollHeight: Math.max(0, windowHeight - headerHeight),
-      briefVM: util.briefView(api.brief()) });
+      briefVM: util.briefView(api.brief(), {}, api.historical) });
     this.loadList(1);
   },
 
   onShow() {
     const prefs = api.settings();
     this.setData({ currentCity: prefs.city, currentRole: prefs.role,
-      themeIndustries: [...prefs.industries, ...themes.filter(name => !prefs.industries.includes(name))] });
+      themeIndustries: [...prefs.industries.filter(name => themes.includes(name)), ...themes.filter(name => !prefs.industries.includes(name))] });
     this.loadList(this.data.currentPage);
     const pending = api.consumeIntelSelection();
     if (pending) this.openIntel(pending);

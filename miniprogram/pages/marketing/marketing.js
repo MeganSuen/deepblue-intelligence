@@ -10,6 +10,7 @@ const emptyTodo = () => ({ title: '', targetOrg: '', deadline: '', location: '',
 
 Page({
   data: {
+    historical: api.historical,
     capsuleBottom: 64, headerHeight: 112, activeTab: 'leads', displayLeads: [], sortedTodos: [], pagedTodos: [],
     leadSearchText: '', todoSearchText: '', refreshing: false, todoPage: 1, todoTotalPages: 1,
     showTodoForm: false, editTodoId: '', todoForm: emptyTodo(), showEditForm: false, editLeadId: '',
