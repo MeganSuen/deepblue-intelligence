@@ -30,6 +30,7 @@ Page({
   },
 
   openCity() { this.setData({ showCityPicker: true }); },
+  openReview() { api.navigate('review'); },
   selectCity(event) { this.saveChoice({ city: event.currentTarget.dataset.v }); },
   openRole() { this.setData({ showRolePicker: true }); },
   selectRole(event) { this.saveChoice({ role: event.currentTarget.dataset.v }); },

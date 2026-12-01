@@ -3,17 +3,20 @@
 const dataset = require('../demo-data/dataset');
 const config = require('./config');
 const { latestIntelDate, rankIntel } = require('./intel-ranking');
+const review = require('./intel-review');
 const copy = value => JSON.parse(JSON.stringify(value));
 const historical = dataset.mode === 'HISTORICAL';
 const browseIndustries = historical ? [...new Set([...config.industries, ...dataset.industryTags])] : config.industries;
 const briefDates = Object.freeze(historical ? Object.keys(dataset.briefs) : [dataset.date]);
 const historicalOperations = new Set([
   'settings', 'saveSettings', 'listIntel', 'intelDetail', 'brief', 'briefSources', 'consumeIntelSelection',
-  'marketingReady', 'listLeads', 'listTodos', 'adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo'
+  'marketingReady', 'listLeads', 'leadMatch', 'listTodos', 'adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo',
+  'intelAvailable', 'reviewList', 'reviewDetail', 'submitReview'
 ]);
 const historicalActions = new Set(['adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo']);
 const tabs = Object.freeze({ intel: '/pages/intel/intel', marketing: '/pages/marketing/marketing', profile: '/pages/profile/profile' });
 let state;
+let reviewSession = 0;
 
 function readMarketing(visible) {
   try {
@@ -55,18 +58,33 @@ function today() {
 }
 
 function start() {
-  const intel = copy(dataset.intel).filter(item => !historical || item.admission === 'APPROVED_PRIVATE');
+  const intel = copy(dataset.intel).filter(item =>
+    (!historical || item.admission === 'APPROVED_PRIVATE') &&
+    !item.rejected && !item.isHidden && !item.isReverseExample && item.reviewStatus !== 'rejected');
   const briefs = historical ? copy(dataset.briefs) : { [dataset.date]: copy(dataset.brief) };
   const visible = new Map(intel.map(item => [item._id, item]));
   if (historical) {
     for (const brief of Object.values(briefs)) enforceBriefVisibility(brief, visible);
+  } else {
+    briefs[dataset.date].stats = syntheticStats(briefs[dataset.date], intel);
   }
   const leads = historical ? readMarketing(visible) : copy(dataset.leads);
   state = {
-    intel, latestIntelDate: latestIntelDate(intel), briefs,
+    intel, latestIntelDate: latestIntelDate(intel), briefs, ...review.initReview(intel, ++reviewSession),
     leads, marketingReady: !historical || leads.length > 0, todos: historical ? [] : copy(dataset.todos),
     settings: { city: '全国', role: config.roles[0], industries: [] }, read: new Set(), pendingIntel: null, nextTodo: 1
   };
+}
+
+function syntheticStats(brief, intel) {
+  const byCategory = Object.fromEntries(config.categories.map(category => [category, brief.featured[category].length]));
+  const byIndustry = {};
+  for (const item of intel) {
+    for (const name of item.industries) byIndustry[name] = (byIndustry[name] || 0) + 1;
+  }
+  return { total: intel.length, byCategory,
+    hotTracks: Object.keys(byIndustry).sort((a, b) => byIndustry[b] - byIndustry[a] || a.localeCompare(b)).slice(0, 5)
+      .map(name => ({ name, count: byIndustry[name] })) };
 }
 
 function enforceBriefVisibility(brief, visible) {
@@ -128,14 +146,24 @@ function row(rows, id) {
   return found;
 }
 
-function pendingLead(id) {
+function availableLead(id) {
   const lead = row(state.leads, id);
+  if (lead.sourceInvalidated) refuse('此线索来源已剔除');
+  return lead;
+}
+
+function pendingLead(id) {
+  const lead = availableLead(id);
   if (lead.status !== 'pending') refuse(historical ? '此历史线索已处理' : '此商机样例已处理');
   return lead;
 }
 
 function viewIntel(item) {
   return { ...copy(item), isRead: state.read.has(item._id) };
+}
+
+function viewTodo(todo) {
+  return copy(todo.sourceInvalidated ? { ...todo, products: [], sourceTitle: '' } : todo);
 }
 
 const operations = Object.freeze({
@@ -170,20 +198,13 @@ const operations = Object.freeze({
     state.read.add(id);
     return viewIntel(item);
   },
-  brief({ date = dataset.date }) {
-    const output = copy(state.briefs[choose(date, briefDates)]);
-    if (historical) return output;
-    const byCategory = {};
-    const byIndustry = {};
-    for (const category of config.categories) byCategory[category] = output.featured[category].length;
-    for (const item of state.intel) {
-      for (const name of item.industries) byIndustry[name] = (byIndustry[name] || 0) + 1;
-    }
-    output.stats = { total: state.intel.length, byCategory,
-      hotTracks: Object.keys(byIndustry).sort((a, b) => byIndustry[b] - byIndustry[a] || a.localeCompare(b)).slice(0, 5)
-        .map(name => ({ name, count: byIndustry[name] })) };
-    return output;
+  intelAvailable: ({ id }) => state.intel.some(item => item._id === id),
+  reviewList: filters => review.listReview(state, filters),
+  reviewDetail: input => copy(review.reviewDetail(state, input)),
+  submitReview(input) {
+    state = review.applyReview(state, input, new Date().toISOString(), config.categories);
   },
+  brief: ({ date = dataset.date }) => copy(state.briefs[choose(date, briefDates)]),
   briefSources({ category, date = dataset.date }) {
     const brief = state.briefs[choose(date, briefDates)];
     return brief.featured[choose(category, config.categories)].map(id => viewIntel(row(state.intel, id)));
@@ -194,7 +215,13 @@ const operations = Object.freeze({
     return id;
   },
   marketingReady: () => state.marketingReady,
-  listLeads: () => copy(state.leads.filter(item => item.status === 'pending')),
+  listLeads: () => copy(state.leads.filter(item => item.status === 'pending' && !item.sourceInvalidated)),
+  leadMatch({ id, matchId }) {
+    const lead = pendingLead(id);
+    const match = lead.matches?.find(item => item.id === matchId);
+    if (!match) refuse('此本地匹配不存在');
+    return copy({ lead, match });
+  },
   getLead: ({ id }) => copy(pendingLead(id)),
   editLead({ id, title, description, urgency, products }) {
     const item = pendingLead(id);
@@ -207,7 +234,7 @@ const operations = Object.freeze({
     pendingLead(id).status = 'ignored';
   },
   adoptLead({ id }) {
-    const lead = row(state.leads, id);
+    const lead = availableLead(id);
     if (lead.status === 'adopted') return { outcome: 'ALREADY_ADOPTED' };
     pendingLead(id);
     const todo = historical ? {
@@ -225,18 +252,18 @@ const operations = Object.freeze({
     lead.status = 'adopted';
     return { outcome: 'ADOPTED', todoId: todo._id };
   },
-  listTodos: () => copy(state.todos),
-  getTodo: ({ id }) => copy(row(state.todos, id)),
+  listTodos: () => state.todos.map(viewTodo),
+  getTodo: ({ id }) => viewTodo(row(state.todos, id)),
   saveTodo(input) {
     const { id, title, targetOrg, deadline, location, remark } = input;
     if (historical) {
       if (!id || Object.keys(input).some(key => !['id', 'deadline', 'remark'].includes(key))) refuse('只可修改核实待办的截止日期与备注');
       const patch = { deadline: day(deadline), remark: clean(remark, 300) };
-      return copy(Object.assign(row(state.todos, id), patch));
+      return viewTodo(Object.assign(row(state.todos, id), patch));
     }
     const patch = { title: needTitle(title, 100), targetOrg: clean(targetOrg, 80), deadline: day(deadline),
       location: clean(location, 80), remark: clean(remark, 300) };
-    if (id) return copy(Object.assign(row(state.todos, id), patch));
+    if (id) return viewTodo(Object.assign(row(state.todos, id), patch));
     const item = { ...patch, _id: 'manual-' + state.nextTodo++, completed: false, products: [],
       sourceIntelId: '', sourceTitle: '', createdAt: dataset.date };
     state.todos.push(item);
@@ -263,11 +290,16 @@ function request(operation, input = {}) {
 
 function navigate(page, selection, date) {
   if (page === 'brief' && selection === undefined && date === undefined) return wx.navigateTo({ url: '/pages/brief/brief' });
+  if (page === 'review' && date === undefined) {
+    const query = selection === undefined ? '' : '?id=' + encodeURIComponent(row(state.intel, selection)._id);
+    return wx.navigateTo({ url: '/pages/review/review' + query });
+  }
   if (page === 'source') {
     const category = choose(selection, config.categories);
     let url = '/pages/source/source?cat=' + encodeURIComponent(category);
+    const brief = state.briefs[choose(historical ? date : dataset.date, briefDates)];
+    if (brief.reviewWithheld?.includes(category)) refuse('此分类因人工复核暂停展示');
     if (historical) {
-      const brief = state.briefs[choose(date, briefDates)];
       if (!brief.featured[category].length) refuse('此分类历史来源暂不可展示');
       url += '&date=' + encodeURIComponent(date);
     } else if (date !== undefined) {

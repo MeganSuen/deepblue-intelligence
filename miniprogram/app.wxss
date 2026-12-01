@@ -104,3 +104,4 @@ page {
 .offline-mark { flex-shrink: 0; box-sizing: border-box; border-radius: 16rpx; border: 2rpx solid rgba(127,169,214,0.55); background: radial-gradient(circle, #d5e8f8 0%, #d5e8f8 21%, transparent 22%), linear-gradient(145deg,#204f7b,#102d4c); }
 .offline-orb { box-sizing: border-box; border-radius: 50%; border: 2rpx solid rgba(127,169,214,0.25); background: radial-gradient(circle,#edf5fc 0%,#d9e8f4 34%,#c6dced 35%,#edf5fc 62%,transparent 63%); }
 .offline-note { font-size: 23rpx; font-weight: 500; }
+.review-detail-link { margin-left: auto; padding: 12rpx 20rpx; color: #27517d; font-size: 26rpx; }

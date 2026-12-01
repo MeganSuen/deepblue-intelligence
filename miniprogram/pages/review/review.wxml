@@ -1,0 +1,97 @@
+<template name="reviewBody">
+  <block wx:for="{{parts}}" wx:key="idx">
+    <view wx:if="{{item.type === 'heading'}}" class="rv-content-heading">{{item.text}}</view>
+    <view wx:elif="{{item.type === 'break' || item.type === 'hr'}}" class="rv-content-break"></view>
+    <view wx:elif="{{item.type === 'list-item'}}"><text>{{item.prefix}}</text><text wx:for="{{item.inlines}}" wx:for-item="segment" wx:key="segIdx" class="{{segment.bold ? 'rv-bold' : ''}}">{{segment.text}}</text></view>
+    <view wx:elif="{{item.type === 'table'}}" class="rv-table">
+      <view class="rv-table-row rv-bold"><text wx:for="{{item.headers}}" wx:key="*this">{{item}}</text></view>
+      <view class="rv-table-row" wx:for="{{item.rows}}" wx:for-item="row" wx:key="idx"><text wx:for="{{row.cells}}" wx:key="*this">{{item}}</text></view>
+    </view>
+    <text wx:else class="{{item.type === 'bold' ? 'rv-bold' : ''}}">{{item.text}}</text>
+  </block>
+</template>
+
+<view class="rv-page">
+  <view class="rv-header" style="padding-top:{{statusBarHeight}}px">
+    <view class="rv-nav" style="height:{{barHeight}}px">
+      <text class="rv-back" bindtap="onBack">‹ 返回</text>
+      <text class="rv-title">人工情报复核</text>
+    </view>
+    <view class="rv-note">本地复核演示 · 本次运行有效</view>
+  </view>
+
+  <view class="rv-controls">
+    <view class="rv-tabs">
+      <view wx:for="{{tabs}}" wx:key="status" class="rv-tab {{status === item.status ? 'rv-active' : ''}}" data-status="{{item.status}}" bindtap="onTab">
+        <text>{{item.label}}</text><text class="rv-count">{{counts[item.status] || 0}}</text>
+      </view>
+    </view>
+    <input class="rv-search" type="text" maxlength="100" value="{{search}}" bindinput="onSearch" placeholder="搜索标题、摘要或来源" />
+  </view>
+  <scroll-view scroll-y class="rv-scroll">
+    <view class="rv-stats">
+      <view class="rv-section">本次拒绝原因</view>
+      <view wx:if="{{!reasonStats.length}}" class="rv-muted">暂无原因记录</view>
+      <view wx:else class="rv-chips">
+        <text wx:for="{{reasonStats}}" wx:key="code" class="rv-chip">{{item.label}} {{item.count}}</text>
+      </view>
+    </view>
+    <view wx:if="{{!items.length}}" class="rv-empty">当前筛选暂无情报</view>
+    <view class="rv-card" wx:for="{{items}}" wx:key="_id">
+      <view data-id="{{item._id}}" bindtap="onDetail">
+        <view class="rv-meta">{{item.category}} · {{item.date}} · {{item.source}}</view>
+        <view class="rv-card-title">{{item.title}}</view>
+        <view class="rv-summary">{{item.summary}}</view>
+        <view wx:if="{{status === 'rejected'}}" class="rv-archive-reasons">{{item.reasonText || '已跳过原因'}}</view>
+      </view>
+      <view class="rv-actions">
+        <text class="rv-open" data-id="{{item._id}}" bindtap="onDetail">查看详情 ›</text>
+        <text wx:if="{{status === 'pending'}}" class="rv-keep" data-id="{{item._id}}" bindtap="onKeep">保留</text>
+        <text wx:if="{{status !== 'rejected'}}" class="rv-reject" data-id="{{item._id}}" bindtap="onReject">剔除</text>
+      </view>
+    </view>
+    <view wx:if="{{totalPages > 1}}" class="rv-pager">
+      <text class="{{currentPage === 1 ? 'rv-muted' : ''}}" bindtap="onPrevious">上一页</text>
+      <text>{{currentPage}} / {{totalPages}}</text>
+      <text class="{{currentPage === totalPages ? 'rv-muted' : ''}}" bindtap="onNext">下一页</text>
+    </view>
+  </scroll-view>
+
+  <view wx:if="{{detail}}" class="rv-overlay" bindtap="closeDetail">
+    <view class="rv-sheet rv-detail" catchtap="stopPropagation">
+      <view class="rv-detail-top"><text class="rv-section">情报详情</text><text class="rv-open" bindtap="closeDetail">关闭</text></view>
+      <scroll-view scroll-y class="rv-detail-scroll">
+        <view class="rv-meta">{{detail.category}} · {{detail.date}} · {{detail.source}}</view>
+        <view class="rv-card-title">{{detail.title}}</view>
+        <view wx:if="{{detail.status === 'rejected'}}" class="rv-archive-reasons">本次剔除 · {{detail.reasonText || '已跳过原因'}}</view>
+        <view class="rv-content-heading">事实正文</view>
+        <template is="reviewBody" data="{{parts: detail.facts}}" />
+        <view wx:if="{{detail.analysis.length}}" class="rv-analysis">
+          <view class="rv-content-heading">{{historical ? '历史 AI 分析' : '样例分析'}}</view>
+          <template is="reviewBody" data="{{parts: detail.analysis}}" />
+        </view>
+      </scroll-view>
+      <view wx:if="{{detail.status !== 'rejected'}}" class="rv-actions">
+        <text wx:if="{{detail.status === 'pending'}}" class="rv-keep" data-id="{{detail.id}}" bindtap="onKeep">保留</text>
+        <text class="rv-reject" data-id="{{detail.id}}" bindtap="onReject">剔除</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{draft}}" class="rv-overlay rv-reason-overlay" bindtap="onCancelReject">
+    <view class="rv-sheet" catchtap="stopPropagation">
+      <view class="rv-section">剔除原因</view>
+      <view class="rv-muted">可多选，也可跳过原因。关联简报和营销将同步更新。</view>
+      <scroll-view scroll-y class="rv-reasons">
+        <view wx:for="{{reasons}}" wx:key="code" class="rv-reason {{selectedReasons[item.code] ? 'rv-reason-selected' : ''}}" data-code="{{item.code}}" bindtap="onReason">
+          <text>{{item.label}}</text><text>{{selectedReasons[item.code] ? '✓' : '○'}}</text>
+        </view>
+      </scroll-view>
+      <view class="rv-actions">
+        <text class="rv-open" bindtap="onCancelReject">取消</text>
+        <text class="rv-open" data-skip="{{true}}" bindtap="onConfirmReject">跳过原因</text>
+        <text class="rv-reject" bindtap="onConfirmReject">确认剔除</text>
+      </view>
+    </view>
+  </view>
+</view>

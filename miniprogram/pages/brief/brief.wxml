@@ -53,6 +53,7 @@
           <text class="bf-go">›</text>
         </view>
       </block>
+      <view wx:if="{{vm.reviewWithheld}}" class="bf-tip">{{vm.reviewWithheld}}分类因人工复核暂停展示，原收录统计保留。</view>
       <view wx:if="{{vm.unavailable}}" class="bf-tip">{{vm.unavailable}}分类暂不可展示，收录统计保留档案口径。</view>
       <view class="bf-tip">{{historical ? '点卡片查看历史分析，点「展开来源」查看已准入的历史情报。' : '点卡片查看样例分析，点「展开来源」查看合成情报。'}}</view>
     </view>

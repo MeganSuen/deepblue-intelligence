@@ -32,7 +32,10 @@ Page({
     this.showDate(date);
   },
 
-  onShow() { this.syncRole(); },
+  onShow() {
+    this.showDate(this.brief?.date || api.date);
+    this.syncRole();
+  },
 
   syncRole() {
     const role = api.settings().role;
@@ -51,8 +54,8 @@ Page({
   onSynthTap(event) { this.showCard(event.currentTarget.dataset.cat); },
   showCard(category) {
     if (!this.brief || !config.categories.includes(category)) return;
-    const card = this.brief.synthCards[category];
-    if (!card) return;
+    const card = api.brief(this.brief.date).synthCards[category];
+    if (!card) { this.closeDetail(); return; }
     this.detailCategory = category;
     const role = this.data.role;
     this.setData({ showDetail: true, detailAnimClass: 'dp-slide-in',

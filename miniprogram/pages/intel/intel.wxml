@@ -56,6 +56,7 @@
                 <text class="brief-tag brief-tag-{{item.cls}}">{{item.cat}}</text>
                 <text class="brief-btxt">{{item.text}}</text>
               </view>
+              <view wx:if="{{briefVM.reviewWithheld}}" class="brief-bullet"><text class="brief-btxt">{{briefVM.reviewWithheld}}分类因人工复核暂停展示</text></view>
               <view class="brief-foot">
                 <view class="brief-foot-left">{{historical ? '历史收录' : '样例收录'}} <text class="brief-foot-num">{{briefVM.total}}</text> 条<view class="brief-bar"><view class="brief-seg brief-seg-{{item.cls}}" style="width:{{item.width}}%" wx:for="{{briefVM.segs}}" wx:key="cls"></view></view></view>
                 <view class="brief-more">查看完整简报 ›</view>
@@ -168,6 +169,7 @@
     <view wx:if="{{showDetail}}" class="detail-panel {{detailAnimClass}}">
       <view class="detail-header">
         <view class="detail-back" bindtap="closeDetail"><text>←</text></view>
+        <text class="review-detail-link" bindtap="onReviewIntel">人工复核 ›</text>
       </view>
       <scroll-view scroll-y class="detail-scroll panel-outer">
         <view class="panel-inner">

@@ -4,7 +4,8 @@
     "pages/brief/brief",
     "pages/source/source",
     "pages/marketing/marketing",
-    "pages/profile/profile"
+    "pages/profile/profile",
+    "pages/review/review"
   ],
   "window": {
     "navigationStyle": "custom",

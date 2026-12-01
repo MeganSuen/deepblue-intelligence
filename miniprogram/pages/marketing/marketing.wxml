@@ -81,7 +81,8 @@
             <view class="todo-card {{item.isExpired ? 'todo-expired' : ''}}" wx:for="{{pagedTodos}}" wx:key="_id">
               <view class="tc-title">{{item.title}}</view>
               <view wx:if="{{item.targetDisplay}}" class="tc-field">对象：{{item.targetDisplay}}</view>
-              <view wx:if="{{historical}}" class="tc-field">历史情报 {{item.infoDate}} · SimBank {{item.knowledgeVersion}} · 待核</view>
+              <view wx:if="{{item.sourceInvalidated}}" class="tc-field source-invalidated">来源已剔除，需重新核实</view>
+              <view wx:elif="{{historical}}" class="tc-field">历史情报 {{item.infoDate}} · SimBank {{item.knowledgeVersion}} · 待核</view>
               <view class="tc-field" wx:if="{{item.deadline}}">
                 <text>截止：{{item.deadline}}</text>
                 <text wx:if="{{item.countdownText}}" class="tc-todo-status"> {{item.countdownText}}</text>
@@ -89,12 +90,12 @@
               <view class="tc-field" wx:elif="{{historical}}">{{item.completed ? '已完成' : '截止日期未设置'}}</view>
               <view wx:if="{{item.location}}" class="tc-field">地点：{{item.location}}</view>
               <view wx:if="{{item.remark}}" class="tc-field">备注：{{item.remark}}</view>
-              <view wx:if="{{item.products.length}}" class="tc-products">
+              <view wx:if="{{!item.sourceInvalidated && item.products.length}}" class="tc-products">
                 <text class="prod-tag" wx:for="{{item.products}}" wx:for-item="p" wx:key="*this">{{p}}</text>
               </view>
               <view class="tc-bottom">
                 <text class="tc-date">{{historical ? '创建于 ' : ''}}{{item.createdDateText}}</text>
-                <text wx:if="{{item.sourceTitle}}" class="tc-source" data-id="{{item.sourceIntelId}}" catchtap="onSourceTap">{{historical ? '原情报 ›' : '情报：' + item.sourceTitle}}</text>
+                <text wx:if="{{!item.sourceInvalidated && item.sourceTitle}}" class="tc-source" data-id="{{item.sourceIntelId}}" catchtap="onSourceTap">{{historical ? '原情报 ›' : '情报：' + item.sourceTitle}}</text>
                 <view class="tc-btns">
                   <view class="tc-btn" data-id="{{item._id}}" bindtap="onToggleTodo">{{item.completed ? '重新打开' : '完成'}}</view>
                   <view class="tc-btn" data-id="{{item._id}}" bindtap="onEditTodo">修改</view>

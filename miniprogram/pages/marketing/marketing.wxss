@@ -122,3 +122,4 @@
 .pip-field { color: #426082; font-size: 25rpx; line-height: 1.45; margin-bottom: 8rpx; overflow-wrap: anywhere; }
 .pip-field.link { color: #1e5090; text-decoration: underline; }
 .pip-close { margin-top: 12rpx; padding: 14rpx; text-align: center; color: #fff; background: #0f2a4a; border-radius: 10rpx; }
+.source-invalidated { color: #9a4c2b; font-weight: 600; }

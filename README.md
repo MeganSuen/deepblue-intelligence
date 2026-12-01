@@ -21,11 +21,13 @@
 
 本仓已包含 R1 核心科技金融情报、R3 多角色 Daily Brief、R4 商机判断与行动任务，以及人工情报复核和简报局部更新的离线工作流，均使用合成样例通过离线测试。
 
-五页原生微信小程序从主工程读取本地初始化的数据模块。全新检出后，在工程根目录运行一次 `node scripts/prepare-history-preview.cjs --synthetic`，即可使用公开合成样例。已有私有历史数据的主工程可直接打开和编译。历史数据模块由离线转换程序生成并被 Git 忽略。实时工作流接线及模型金融内容质量验收待完成。
+原生微信小程序从主工程读取本地初始化的数据模块。全新检出后，在工程根目录运行一次 `node scripts/prepare-history-preview.cjs --synthetic`，即可使用公开合成样例。已有私有历史数据的主工程可直接打开和编译。历史数据模块由离线转换程序生成并被 Git 忽略。实时工作流接线及模型金融内容质量验收待完成。
 
 情报首页可从 19 个核心行业中选择最多 5 个关注行业，并按重要性、关注行业、角色、地域及数据集时效排序。偏好仅在本次运行中有效，历史简报保留原统计和来源顺序。
 
 本地营销页可展示绑定历史数据版本的 SimBank 待核线索，并将其采纳为本次运行内的核实待办。私有投影与历史数据分别受 Git 忽略，合成初始化会准备空营销模块。历史匹配属于事后研判，采纳只记录人工核实安排。
+
+人工情报复核可从「我的」或情报详情打开。剔除会暂停相关简报分类、停用营销线索，并保留已采纳待办及来源失效标记。复核仅在本次运行内有效，原始数据和简报统计保留。
 
 后续演示将使用经审查的公开资料或合成样例，不连接真实银行生产系统。
 
@@ -39,10 +41,12 @@ The planned workflow emphasizes evidence-grounded analysis, human review, and re
 
 This repository includes the R1 financial intelligence workflow, the R3 multi-role Daily Brief, R4 opportunity assessment and follow-up tasks, and human intelligence review with partial brief updates. These workflows have passed offline tests using synthetic fixtures.
 
-The five-page native WeChat Mini Program loads a locally initialized dataset in the main project. On a fresh checkout, run `node scripts/prepare-history-preview.cjs --synthetic` once to initialize the public fixtures. The main project compiles directly once a dataset is initialized. A separate initializer mode converts private historical exports to the Git-ignored dataset. Live workflow integration and model content quality evaluation are pending.
+The native WeChat Mini Program loads a locally initialized dataset in the main project. On a fresh checkout, run `node scripts/prepare-history-preview.cjs --synthetic` once to initialize the public fixtures. The main project compiles directly once a dataset is initialized. A separate initializer mode converts private historical exports to the Git-ignored dataset. Live workflow integration and model content quality evaluation are pending.
 
 The intelligence feed ranks matching items by importance, up to five interests selected from 19 core industries, business role, city, and recency within the dataset. Preferences last for the current session. Historical briefs retain their original totals and source order.
 
 Local marketing shows SimBank matches pending verification when a private projection matches the historical dataset version. Adopting a lead creates a session-only verification task. The public initializer supplies an empty marketing module alongside the synthetic dataset. Historical matches are retrospective assessments.
+
+Open local intelligence review from Profile or an intelligence detail. Rejection hides affected brief categories and marketing leads, and flags adopted tasks for renewed verification. Reviews last for the current session and preserve the original data and brief totals.
 
 The planned demonstration does not connect to real banking production systems.

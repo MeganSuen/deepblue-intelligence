@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '../..');
 const mini = path.join(root, 'miniprogram');
 const activeDataset = path.join(mini, 'demo-data/active-dataset.js');
 const activeMarketing = path.join(mini, 'demo-data/active-marketing.js');
-const names = ['intel', 'brief', 'source', 'marketing', 'profile'];
+const names = ['intel', 'brief', 'source', 'marketing', 'profile', 'review'];
 const routes = names.map(name => 'pages/' + name + '/' + name);
 const read = rel => fs.readFileSync(path.join(mini, rel), 'utf8');
 const config = JSON.parse(read('app.json'));
@@ -18,7 +18,7 @@ const nativeMethods = [
   'getWindowInfo', 'getMenuButtonBoundingClientRect', 'createSelectorQuery',
   'showToast', 'showModal', 'navigateTo', 'switchTab', 'navigateBack'
 ];
-const nativeElements = new Set(['page-meta', 'view', 'block', 'text', 'image', 'input', 'scroll-view', 'picker', 'textarea']);
+const nativeElements = new Set(['page-meta', 'view', 'block', 'text', 'image', 'input', 'scroll-view', 'picker', 'textarea', 'template']);
 const directions = new Set(['browse', 'back', 'tab']);
 
 function modulePath(parent, request) {
@@ -161,7 +161,7 @@ function checkAsset(filename, specifier) {
   assert(resolved.startsWith(mini + path.sep) && fs.statSync(resolved).isFile(), 'Missing local resource ' + specifier);
 }
 
-test('app registers exactly five pages and three tabs with local assets', () => {
+test('app registers exactly six pages, including local review, and retains three tabs with local assets', () => {
   assert.deepEqual(config.pages, routes);
   assert.equal(config.window.navigationBarTitleText, '科技金融情报智能体');
   assert.deepEqual(config.tabBar.list.map(item => item.pagePath), [routes[0], routes[3], routes[4]]);
@@ -707,16 +707,17 @@ test('adapter rejects unconnected workflow operations and any unregistered or ma
 
 test('workspace code contains only the allowlisted local native calls and removes sensitive routes and configuration', () => {
   const forbidden = /\b(?:https?|wss?):\/\/|\bwx[a-f\d]{16}\b|REAL_INTEL_READONLY|INTEL_CLOUD_ENV|recovery-(?:transport|session)|\b(?:wsToken|wsUrl|envId|apiKey|secretId|cloudfunctionRoot)\b|上海银行|上银|Bank of Shanghai|bosc\.(?:cn|com)|本行|我行|行内|深蓝|内部体验|申请体验|科创投联贷|选择权贷款|远期共赢利息贷款|安企贷|孵化贷|@import\s+['"]https?/i;
-  const unconnected = /\/pages\/(?:agent|review|monitor|approval|webview|feedback|favorites|welcome|about)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply|onFavoriteTap)\b|管理员|真实模型配额|重算简报|生成新商机/;
+  const unconnected = /\/pages\/(?:agent|monitor|approval|webview|feedback|favorites|welcome|about)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply|onFavoriteTap)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
     ![activeDataset, activeMarketing].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 31);
+  assert.equal(code.length, 36);
   assert(code.includes('demo-data/dataset.js'));
   assert(code.includes('utils/intel-ranking.js'));
   for (const rel of code) {
     const value = read(rel);
     assert.doesNotMatch(value, forbidden, rel);
     assert.doesNotMatch(value, unconnected, rel);
+    if (rel !== 'utils/restore-demo-adapter.js') assert.doesNotMatch(value, /\/pages\/review\//, rel);
     if (!rel.endsWith('.js')) continue;
     assert.doesNotMatch(value, /\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(|\bglobalThis\b|\bprocess\b|\bXMLHttpRequest\b|\bWebSocket\b|\bfetch\s*\(/, rel);
     const uses = [...value.matchAll(/\bwx\b/g)].map(match => value.slice(match.index).match(/^wx\s*\.\s*([a-zA-Z]\w*)/)?.[1]);
@@ -725,6 +726,219 @@ test('workspace code contains only the allowlisted local native calls and remove
     assert.equal(imports.length, [...value.matchAll(/\brequire\s*\(/g)].length, rel + ' has a dynamic module load');
     for (const [, request] of imports) modulePath(path.join(mini, rel), request);
   }
+});
+
+function submitReview(h, id, transition, rejectReasons = []) {
+  const { review, session } = h.api.reviewDetail(id);
+  return h.api.submitReview(h.input({ id, transition, session, expectedState: review.reviewStatus, rejectReasons }));
+}
+
+test('session patches match the original reviewPatch for keep and rejection with the nine stable reason labels', () => {
+  const original = require('../../server/cloudbase-recovery/management/review.cjs');
+  const { dataset, marketing } = historyMarketingFixture();
+  const h = harness(dataset, marketing);
+  const page = h.page('review');
+  assert.deepEqual(page.data.reasons.map(item => item.code), [...original.REJECT_REASONS]);
+  assert.deepEqual(page.data.reasons.map(item => item.label), ['与科创无关', '情报扭曲事实', '情报分类错误', 'AI编写效果差',
+    '重复内容', '整体质量差', '辖区外内容', '价值不足', '来源不可靠']);
+  const reasons = ['DUPLICATE', 'LOW_QUALITY'];
+  const { review: pending } = h.api.reviewDetail('demoted');
+  submitReview(h, 'demoted', 'kept');
+  const { review: kept } = h.api.reviewDetail('demoted');
+  assert.deepEqual(plain(kept), original.reviewPatch(plain(pending), 'kept', [], kept.reviewedAt));
+  assert(h.api.intelAvailable('demoted'));
+  assert(!plain(h.api.reviewList()).items.some(row => row._id === 'demoted'));
+  submitReview(h, 'demoted', 'rejected', reasons);
+  const { review: rejected, session } = h.api.reviewDetail('demoted', 'rejected');
+  assert.deepEqual(plain(rejected), original.reviewPatch(plain(kept), 'rejected', reasons, rejected.reviewedAt));
+  assert.equal(h.api.reviewList().reasonCounts.DUPLICATE, 1);
+  assert.equal(h.api.reviewList().reasonCounts.LOW_QUALITY, 1);
+  assert.throws(() => h.api.reviewDetail('demoted'), /状态已更新/);
+  assert.throws(() => h.api.submitReview(h.input({ id: 'demoted', transition: 'rejected', session,
+    expectedState: 'rejected', rejectReasons: [] })), /不可重复/);
+});
+
+test('review shows search and pagination, supports direct detail, and cancellation or skipped reasons is explicit', () => {
+  const { dataset, marketing } = historyMarketingFixture();
+  for (let index = 0; index < 10; index++) {
+    dataset.intel.push({ ...dataset.intel[0], _id: 'local-demo-' + index,
+      title: '可分页记录 ' + index, source: '回归来源' });
+  }
+  const h = harness(dataset, marketing);
+  h.page('profile').openReview();
+  assert.equal(lastCall(h, 'browse').url, '/pages/review/review');
+  const page = h.page('review');
+  page.onSearch(input('回归来源'));
+  assert.equal(page.data.totalPages, 2);
+  assert.equal(page.data.items.length, 8);
+  page.onNext();
+  assert.deepEqual(page.data.items.map(row => row._id), ['local-demo-8', 'local-demo-9']);
+  page.onDetail(tap({ id: 'local-demo-8' }));
+  assert.equal(page.data.detail.id, 'local-demo-8');
+  assert.match(partText(page.data.detail.analysis), /虚构的长期融资需求/);
+  page.onReject(tap({ id: 'local-demo-8' }));
+  page.onReason(tap({ code: 'LOW_QUALITY' }));
+  page.onCancelReject();
+  assert.equal(page.data.draft, null);
+  assert(h.api.intelAvailable('local-demo-8'));
+  page.onReject(tap({ id: 'local-demo-8' }));
+  page.onReason(tap({ code: 'DUPLICATE' }));
+  page.onConfirmReject(tap({ skip: true }));
+  assert.equal(h.api.reviewList().counts.rejected, 1);
+  assert.deepEqual(plain(h.api.reviewDetail('local-demo-8', 'rejected').review.rejectReasons), []);
+  const home = h.page('intel');
+  home.openIntel('policy-one');
+  home.onReviewIntel();
+  const url = lastCall(h, 'browse').url;
+  assert.match(url, /^\/pages\/review\/review\?id=/);
+  const detail = h.page('review', { id: url.split('=')[1] });
+  assert.equal(detail.data.detail.id, 'policy-one');
+  detail.onKeep(tap({ id: 'policy-one' }));
+  assert.equal(h.api.reviewList().counts.kept, 1);
+  assert(h.api.intelAvailable('policy-one'));
+});
+
+test('invalid or stale reviews leave visibility, briefs, marketing, pending navigation and tasks intact', () => {
+  const { dataset, marketing } = historyMarketingFixture();
+  const h = harness(dataset, marketing);
+  const [lead] = h.api.listLeads();
+  h.api.adoptLead(lead._id);
+  const id = lead.sourceIntelId;
+  const { session } = h.api.reviewDetail(id);
+  const snapshot = () => plain([h.api.listIntel(), h.api.brief(), h.api.listLeads(), h.api.listTodos(), h.api.reviewList()]);
+  const before = snapshot();
+  const base = { id, transition: 'rejected', session, expectedState: 'pending' };
+  for (const fields of [{ id: 'missing' }, { session: session - 1 }, { expectedState: 'kept' },
+    { rejectReasons: ['MISSING'] }, { rejectReasons: ['DUPLICATE', 'DUPLICATE'] },
+    { rejectReasons: [['DUPLICATE']] }, { reviewedAt: 'forged' }]) {
+    assert.throws(() => h.api.submitReview(h.input({ ...base, ...fields })), /复核|拒绝原因/);
+    assert.deepEqual(snapshot(), before);
+  }
+  h.api.navigate('intel', id);
+  submitReview(h, id, 'kept');
+  assert.throws(() => h.api.submitReview(h.input(base)), /状态已更新/);
+  assert.equal(h.api.consumeIntelSelection(), id);
+});
+
+test('rejecting a featured or backup reference disables its complete category and refreshes cached brief and source pages', () => {
+  const { dataset } = historyMarketingFixture();
+  const brief = dataset.briefs[dataset.date];
+  brief.featured.同业 = ['unreviewed'];
+  brief.pool.同业 = ['unreviewed'];
+  brief.synthCards.同业 = { ...brief.synthCards.政策, title: '同业合成简报' };
+  brief.briefBullets.同业 = '不受政策剔除影响';
+  for (const id of ['policy-one', 'pending-pool']) {
+    const h = harness(dataset);
+    const initial = plain(h.api.brief());
+    const old = plain(h.api.brief('2026-06-08'));
+    const home = h.page('intel');
+    const page = h.page('brief');
+    page.onSynthTap(tap({ cat: '政策' }));
+    const source = h.page('source', { cat: encodeURIComponent('政策'), date: dataset.date });
+    source.onIntelTap(tap({ id: 'policy-two' }));
+    assert(source.data.showDetail && page.data.showDetail);
+    source.onReviewIntel();
+    assert.equal(lastCall(h, 'browse').url, '/pages/review/review?id=policy-two');
+    submitReview(h, id, 'rejected', ['DUPLICATE']);
+    const updated = plain(h.api.brief());
+    assert.deepEqual(updated.stats, initial.stats);
+    assert.equal(updated.date, initial.date);
+    assert.deepEqual(updated.synthCards.同业, initial.synthCards.同业);
+    assert.deepEqual(updated.pool.同业, initial.pool.同业);
+    assert.deepEqual(plain(h.api.brief('2026-06-08')), old);
+    assert.equal(old.synthCards.行业, null);
+    assert.deepEqual(updated.reviewWithheld, ['政策']);
+    assert.deepEqual([updated.synthCards.政策, updated.briefBullets.政策, updated.featured.政策, updated.pool.政策], [null, '', [], null]);
+    assert.throws(() => h.api.navigate('source', '政策', dataset.date), /人工复核/);
+    home.onShow();
+    page.onShow();
+    source.onShow();
+    assert.equal(home.data.briefVM.reviewWithheld, '政策');
+    assert(home.data.briefVM.bullets.every(row => row.cat !== '政策'));
+    assert.equal(page.data.showDetail, false);
+    assert.deepEqual(page.data.dpAiParts, []);
+    assert.equal(source.data.showDetail, false);
+    assert.deepEqual(source.data.list, []);
+    assert.match(source.data.sourceError, /人工复核/);
+    source.onIntelTap(tap({ id: 'policy-two' }));
+    assert.equal(source.data.showDetail, false);
+  }
+});
+
+test('rejection blocks cached marketing details and adoption, preserves a marked todo and removes the source from all ordinary entry points', () => {
+  const { dataset, marketing } = historyMarketingFixture();
+  const h = harness(dataset, marketing);
+  const page = h.page('marketing');
+  const [lead, nextLead] = h.api.listLeads();
+  const id = lead.sourceIntelId;
+  const original = h.api.intelDetail(id);
+  const home = h.page('intel');
+  home.openIntel(id);
+  h.api.navigate('intel', id);
+  const todoId = h.api.adoptLead(lead._id).todoId;
+  h.api.saveTodo(h.input({ id: todoId, remark: '人工保留记录', deadline: '' }));
+  page.onProductTap(tap({ leadId: nextLead._id, matchId: nextLead.matches[0].id }));
+  assert(page.data.showProductInfo);
+  submitReview(h, id, 'rejected');
+  submitReview(h, nextLead.sourceIntelId, 'rejected');
+  assert.equal(h.api.consumeIntelSelection(), null);
+  home.onShow();
+  assert.equal(home.data.detailItem, null);
+  assert(!home.data.intelList.some(row => row._id === id));
+  assert(!h.api.listIntel(h.input({ search: original.title })).length);
+  assert.throws(() => h.api.intelDetail(id), /不存在/);
+  assert.throws(() => h.api.navigate('intel', id), /不存在/);
+  assert.throws(() => h.api.navigate('review', id), /不存在/);
+  assert.equal(h.page('review', { id }).data.detail, null);
+  assert.throws(() => h.api.adoptLead(lead._id), /来源已剔除/);
+  assert.throws(() => h.api.adoptLead(nextLead._id), /来源已剔除/);
+  page.onProductTap(tap({ leadId: nextLead._id, matchId: nextLead.matches[0].id }));
+  assert.equal(page.data.showProductInfo, false);
+  assert.throws(() => h.api.leadMatch(nextLead._id, nextLead.matches[0].id), /来源已剔除/);
+  page.onShow();
+  assert.equal(page.data.displayLeads.length, 1);
+  const [todo] = page.data.pagedTodos;
+  assert(todo.sourceInvalidated);
+  assert.equal(todo.sourceIntelId, id);
+  assert.equal(todo.sourceTitle, '');
+  assert.deepEqual(todo.products, []);
+  assert.deepEqual(todo.productIds, Array.from(lead.matches.filter(row => row.status === 'verify'), row => row.id));
+  assert.equal(todo.remark, '人工保留记录');
+  h.api.saveTodo(h.input({ id: todoId, remark: '改为补核', deadline: '' }));
+  h.api.completeTodo(todoId, true);
+  assert(h.api.getTodo(todoId).completed);
+  h.api.deleteTodo(todoId);
+  assert.equal(h.api.listTodos().length, 0);
+});
+
+test('reset restores the exact initial history and cannot revive previously denied or ambiguous records; synthetic state stays separate', () => {
+  const { dataset, marketing } = historyMarketingFixture();
+  dataset.intel.push({ _id: 'old-rejection', admission: 'APPROVED_PRIVATE', rejected: true },
+    { _id: 'old-ambiguous' });
+  const h = harness(dataset, marketing);
+  const synthetic = harness();
+  const id = h.api.listLeads()[0].sourceIntelId;
+  const synopsis = h => plain([h.api.listIntel(), h.api.brief(), h.api.listLeads(), h.api.reviewList()]);
+  const before = synopsis(h);
+  const other = synopsis(synthetic);
+  const { session } = h.api.reviewDetail(id);
+  submitReview(h, id, 'rejected');
+  assert(!h.api.intelAvailable(id));
+  assert.deepEqual(synopsis(synthetic), other);
+  h.app.onLaunch();
+  assert.deepEqual(synopsis(h), before);
+  assert.equal(h.api.listLeads().length, 3);
+  for (const id of ['old-rejection', 'old-ambiguous', 'rejected', 'ambiguous']) {
+    assert(!h.api.intelAvailable(id));
+    assert.throws(() => h.api.reviewDetail(id, 'rejected'), /不存在/);
+  }
+  assert.throws(() => h.api.submitReview(h.input({ id, transition: 'rejected', session, expectedState: 'pending' })), /状态已更新/);
+  const syntheticId = synthetic.api.briefSources('政策')[0]._id;
+  const initial = plain(synthetic.api.brief().stats);
+  submitReview(synthetic, syntheticId, 'rejected');
+  assert.deepEqual(plain(synthetic.api.brief().stats), initial);
+  assert.equal(synthetic.api.briefSources('政策').length, 0);
+  assert.deepEqual(synopsis(h), before);
 });
 
 test('runtime negative controls deny network, cloud, identity, storage and location APIs', () => {
