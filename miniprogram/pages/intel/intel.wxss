@@ -96,11 +96,13 @@
 /* 任务2 吸顶:JS 控制冻结块(废 CSS sticky) */
 .freeze-zone { background: #0B2748; }
 .freeze-fixed { position: fixed; left: 0; right: 0; z-index: 60; }
-.filter-track { display: flex; padding: 0 12rpx; }
+.filter-track { display: inline-flex; min-width: 100%; padding: 0 12rpx; }
 .filter-chip {
+  flex: none;
+  white-space: nowrap;
   position: relative;
-  flex: 1; text-align: center; font-size: 26rpx; color: #7f97b4;
-  padding: 18rpx 0;
+  text-align: center; font-size: 26rpx; color: #7f97b4;
+  padding: 18rpx 12rpx;
 }
 .chip-active { color: #FFFFFF; font-weight: 700; }
 .chip-active::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; width: 44rpx; height: 4rpx; background: #E8C77A; border-radius: 4rpx; }

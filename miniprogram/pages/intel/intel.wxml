@@ -21,16 +21,14 @@
           <input class="search-input" placeholder="搜索情报..." value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search"/>
         </view>
       </view>
-      <scroll-view class="filter-bar" scroll-x="{{historical}}" show-scrollbar="{{false}}">
-        <view class="filter-track" style="{{historical ? 'display:inline-flex;min-width:100%' : ''}}">
+      <scroll-view class="filter-bar" scroll-x show-scrollbar="{{false}}">
+        <view class="filter-track">
           <view
             class="filter-chip {{activeCategory === item && !activeTheme ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
-            style="{{historical ? 'flex:none;white-space:nowrap' : ''}}"
             wx:for="{{categories}}" wx:key="*this"
             data-cat="{{item}}" bindtap="onCategoryTap">{{item}}</view>
           <view
             class="filter-chip chip-theme {{activeTheme === t ? 'chip-active' : ''}}"
-            style="{{historical ? 'flex:none;white-space:nowrap' : ''}}"
             wx:for="{{themeIndustries}}" wx:for-item="t" wx:key="*this"
             data-theme="{{t}}" bindtap="onThemeTap">{{t}}</view>
         </view>
@@ -78,16 +76,14 @@
         </view>
       </view>
 
-      <scroll-view class="filter-bar" scroll-x="{{historical}}" show-scrollbar="{{false}}">
-        <view class="filter-track" style="{{historical ? 'display:inline-flex;min-width:100%' : ''}}">
+      <scroll-view class="filter-bar" scroll-x show-scrollbar="{{false}}">
+        <view class="filter-track">
           <view
             class="filter-chip {{activeCategory === item && !activeTheme ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
-            style="{{historical ? 'flex:none;white-space:nowrap' : ''}}"
             wx:for="{{categories}}" wx:key="*this"
             data-cat="{{item}}" bindtap="onCategoryTap">{{item}}</view>
           <view
             class="filter-chip chip-theme {{activeTheme === t ? 'chip-active' : ''}}"
-            style="{{historical ? 'flex:none;white-space:nowrap' : ''}}"
             wx:for="{{themeIndustries}}" wx:for-item="t" wx:key="*this"
             data-theme="{{t}}" bindtap="onThemeTap">{{t}}</view>
         </view>

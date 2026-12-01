@@ -29,7 +29,7 @@ function modulePath(parent, request) {
   return file;
 }
 
-function harness(historicalDataset) {
+function harness(datasetOverride) {
   const modules = new Map();
   const definitions = new Map();
   const calls = [];
@@ -85,7 +85,7 @@ function harness(historicalDataset) {
   function load(file) {
     if (modules.has(file)) return modules.get(file).exports;
     const source = file === activeDataset
-      ? historicalDataset ? 'module.exports = ' + JSON.stringify(historicalDataset)
+      ? datasetOverride ? 'module.exports = ' + JSON.stringify(datasetOverride)
         : "module.exports = { ...require('./fixtures'), mode: 'SYNTHETIC' };"
       : fs.readFileSync(file, 'utf8');
     const module = { exports: {} };
@@ -342,18 +342,176 @@ test('profile persists only in-memory city, industries and role across the five 
   page.openRole();
   page.selectRole(tap({ v: '研究员' }));
   page.openIndustry();
-  page.toggleIndustry(tap({ v: '工业软件' }));
+  page.toggleIndustry(tap({ v: '高端装备制造' }));
   page.saveIndustry();
-  assert.deepEqual(plain(h.api.settings()), { city: '上海', role: '研究员', industries: ['工业软件'] });
+  assert.deepEqual(plain(h.api.settings()), { city: '上海', role: '研究员', industries: ['高端装备制造'] });
   const intel = h.page('intel');
   assert(intel.data.intelList.every(item => ['上海', '全国'].includes(item.city)));
-  assert.equal(intel.data.themeIndustries[0], '工业软件');
+  assert.equal(intel.data.themeIndustries[0], '高端装备制造');
   assert.equal(h.page('brief').data.role, '研究员');
   page.openIndustry();
   page.toggleIndustry(tap({ v: '人工智能' }));
   page.closePicker();
-  assert.deepEqual(page.data.selectedIndustries, ['工业软件']);
+  assert.deepEqual(page.data.selectedIndustries, ['高端装备制造']);
   assert.equal(page.data.showIndustryPicker, false);
+});
+
+test('the three product groups and both preference validators match the unique R1 industry vocabulary', () => {
+  const h = harness();
+  const page = h.page('profile');
+  const frontend = require('../../miniprogram/utils/config');
+  const schema = require('../../server/cloudbase-recovery/security/schemas.cjs');
+  const dictionary = require('../../server/crawl-recovery/dictionary/interface.cjs');
+  assert.deepEqual(page.data.industryGroups, [
+    { name: '三大先导产业', values: ['集成电路', '生物医药', '人工智能'] },
+    { name: '重点产业赛道', values: ['低空经济', '新型储能', '智能机器人', '航空航天', '新能源汽车', '新材料', '高端装备制造', '医疗器械'] },
+    { name: '前沿及未来赛道', values: ['大模型', '量子科技', '生物制造', '绿色氢能与核聚变能', '脑机接口', '具身智能', '6G', '深海空天'] }
+  ]);
+  assert.equal(frontend.industries.length, 19);
+  assert.equal(new Set(frontend.industries).size, 19);
+  assert.deepEqual([...frontend.industries].sort(), [...dictionary.INDUSTRIES].sort());
+  assert.deepEqual(schema.INDUSTRIES, dictionary.INDUSTRIES);
+  assert.equal(page.data.industryLimit, 5);
+  for (const label of frontend.industries) {
+    assert.deepEqual(plain(h.api.saveSettings(h.input({ industries: [label] })).industries), [label]);
+    assert.deepEqual(schema.preferences({ industries: [label] }).industries, [label]);
+  }
+  for (let count = 0; count <= 5; count++) {
+    const industries = frontend.industries.slice(0, count);
+    assert.deepEqual(plain(h.api.saveSettings(h.input({ industries })).industries), industries);
+    assert.deepEqual(schema.preferences({ industries }).industries, industries);
+  }
+  for (const industries of [frontend.industries.slice(0, 6), ['人工智能', '人工智能'], ['未知领域'],
+    ['养老科技'], ['碳中和与绿色金融']]) {
+    assert.throws(() => h.api.saveSettings(h.input({ industries })));
+    assert.throws(() => schema.preferences({ industries }), /INVALID_INPUT/);
+  }
+  assert.deepEqual(plain(h.api.settings()).industries, frontend.industries.slice(0, 5));
+  assert.throws(() => schema.preferences({ role: 'admin', industries: [] }), /INVALID_INPUT/);
+  assert.throws(() => schema.preferences({ businessRole: 'admin', industries: [] }), /INVALID_INPUT/);
+  assert.throws(() => schema.preferences({ industries: [{ isAdmin: true }] }), /INVALID_INPUT/);
+  const { preferences } = require('../../server/cloudbase-recovery/business/preferences.cjs');
+  assert.equal(preferences({ businessRole: 'management', industries: frontend.industries.slice(0, 5) }).grantsAuthorization, false);
+});
+
+test('industry picker keeps draft choices until confirmation and refuses a sixth without losing selections', () => {
+  const h = harness();
+  const page = h.page('profile');
+  const choices = ['集成电路', '生物医药', '人工智能', '低空经济', '绿色氢能与核聚变能'];
+  page.openIndustry();
+  for (const v of choices) page.toggleIndustry(tap({ v }));
+  page.toggleIndustry(tap({ v: '6G' }));
+  assert.equal(lastCall(h, 'toast').title, '最多选择5个行业');
+  assert.deepEqual(page.data.draftIndustries, choices);
+  assert.deepEqual(plain(h.api.settings()).industries, []);
+  page.saveIndustry();
+  assert.deepEqual(page.data.selectedIndustries, choices);
+  page.openIndustry();
+  page.toggleIndustry(tap({ v: '生物医药' }));
+  assert.equal(page.data.draftIndustries.length, 4);
+  page.clearIndustries();
+  page.closePicker();
+  assert.deepEqual(plain(h.api.settings()).industries, choices);
+  page.openIndustry();
+  assert.deepEqual(page.data.draftIndustries, choices);
+  page.clearIndustries();
+  page.saveIndustry();
+  assert.deepEqual(plain(h.api.settings()).industries, []);
+});
+
+test('saved industries and immediate role changes rank actual home items, and clearing restores the baseline', () => {
+  const h = harness();
+  const home = h.page('intel');
+  const profile = h.page('profile');
+  const ids = () => home.data.intelList.map(row => row._id);
+  const baseline = ids();
+  assert.deepEqual(baseline.slice(0, 3), ['intel-peer-1', 'intel-policy-1', 'intel-industry-1']);
+  home.onNextPage();
+  home.onShow();
+  assert.equal(home.data.currentPage, 2);
+  assert.equal(home.data.intelList.length, 1);
+  profile.openIndustry();
+  profile.toggleIndustry(tap({ v: '集成电路' }));
+  profile.saveIndustry();
+  home.onShow();
+  assert.equal(home.data.currentPage, 1);
+  assert.equal(ids()[0], 'intel-policy-1');
+  profile.openIndustry();
+  profile.clearIndustries();
+  profile.toggleIndustry(tap({ v: '高端装备制造' }));
+  profile.saveIndustry();
+  home.onShow();
+  assert.equal(ids()[0], 'intel-peer-1');
+  profile.openIndustry();
+  profile.clearIndustries();
+  profile.saveIndustry();
+  home.onShow();
+  assert.deepEqual(ids(), baseline);
+  home.onNextPage();
+  home.onRoleSelect(tap({ role: '研究员' }));
+  assert.equal(home.data.currentPage, 1);
+  assert.deepEqual(ids().slice(0, 3), ['intel-industry-1', 'intel-policy-1', 'intel-peer-1']);
+  home.onRoleSelect(tap({ role: '营销团队' }));
+  assert.deepEqual(ids().slice(0, 3), ['intel-industry-1', 'intel-peer-1', 'intel-policy-1']);
+  home.onRoleSelect(tap({ role: '总行管理层' }));
+  assert.deepEqual(ids(), baseline);
+});
+
+test('ranker applies strict archive dates, city bonuses and deterministic date and ID tiebreaks', () => {
+  const { rankIntel, latestIntelDate } = require('../../miniprogram/utils/intel-ranking');
+  const row = (_id, city, ingestedDate, extra = {}) => ({
+    _id, city, category: '政策', importance: 'normal', industries: [], ingestedDate, ...extra
+  });
+  const rows = [
+    row('same-date-z', '上海', '2026-07-16'), row('day-7', '上海', '2026-07-13'),
+    row('fallback-8', '上海', '2026-02-30', { publishDate: '2026-07-12' }),
+    row('nationwide-2', '全国', '2026-07-18'), row('important', '北京', '2026-07-01', { importance: 'important' }),
+    row('day-3', '上海', '2026-07-17'), row('no-date-z', '上海', '2026-7-20'),
+    row('day-1', '北京', '2026-07-19'), row('same-date-a', '上海', '2026-07-16'),
+    row('no-date-a', '上海', undefined), row('latest', '北京', '2026-07-20', { publishDate: '2026-08-01' })
+  ];
+  const original = structuredClone(rows);
+  const latest = latestIntelDate(rows);
+  assert.equal(latest, Date.UTC(2026, 6, 20));
+  assert.equal(latestIntelDate([row('invalid', '全国', '2026-02-31')]), null);
+  assert.deepEqual(rankIntel(rows, { industries: [], city: '上海', role: '总行管理层' }, latest).map(item => item._id),
+    ['important', 'day-3', 'latest', 'day-1', 'nationwide-2', 'same-date-a', 'same-date-z', 'day-7',
+      'fallback-8', 'no-date-a', 'no-date-z']);
+  assert.deepEqual(rows, original);
+
+  const tags = ['人工智能', '集成电路', '生物医药'];
+  const withTags = [
+    row('z-three', '全国', '', { industries: tags }), row('a-two', '全国', '', { industries: tags.slice(0, 2) }),
+    row('0-duplicate', '全国', '', { industries: [tags[0], tags[0]] }), row('b-none', '全国', '')
+  ];
+  assert.deepEqual(rankIntel(withTags, { industries: tags, city: '全国', role: '总行管理层' }, null).map(item => item._id),
+    ['a-two', 'z-three', '0-duplicate', 'b-none']);
+});
+
+test('home filters category, search, city and topic before slicing a globally ranked list without duplicates', () => {
+  const fixtures = require('../../miniprogram/demo-data/fixtures');
+  const sample = fixtures.intel.find(row => row._id === 'intel-industry-1');
+  const intel = Array.from({ length: 9 }, (_, i) => ({
+    ...sample, _id: 'rank-' + (i + 1), title: '分页样例 ' + (i + 1), city: i % 2 ? '上海' : '全国',
+    industries: [6, 8].includes(i) ? ['集成电路', '人工智能'] : ['集成电路'],
+    importance: i === 7 ? 'important' : 'normal'
+  }));
+  const first = intel[0];
+  intel.push({ ...first, _id: 'bad-city', city: '北京' }, { ...first, _id: 'bad-topic', industries: ['人工智能'] },
+    { ...first, _id: 'bad-search', title: '另一个样例' }, { ...first, _id: 'bad-category', category: '同业' });
+  const h = harness({ ...fixtures, intel, mode: 'SYNTHETIC' });
+  h.api.saveSettings(h.input({ city: '上海', industries: ['人工智能'] }));
+  const home = h.page('intel');
+  home.onThemeTap(tap({ theme: '集成电路' }));
+  home.onSearchInput(input('分页'));
+  assert.equal(home.data.totalPages, 2);
+  const pageOne = home.data.intelList.map(row => row._id);
+  home.onNextPage();
+  const ids = [...pageOne, ...home.data.intelList.map(row => row._id)];
+  assert.deepEqual(ids, ['rank-8', 'bad-category', 'rank-7', 'rank-9', 'rank-2', 'rank-4', 'rank-6', 'rank-1', 'rank-3', 'rank-5']);
+  assert.equal(new Set(ids).size, 10);
+  const filtered = h.api.listIntel(h.input({ category: '行业', industry: '集成电路', search: '分页' }));
+  assert.deepEqual(Array.from(filtered, row => row._id), ids.filter(id => id !== 'bad-category'));
 });
 
 test('marketing uses source IDs, edits and ignores sample leads, and adopts once', () => {
@@ -449,8 +607,9 @@ test('workspace code contains only the allowlisted local native calls and remove
   const unconnected = /\/pages\/(?:agent|review|monitor|approval|webview|feedback|favorites|welcome|about)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply|onFavoriteTap)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
     path.join(mini, rel) !== activeDataset && /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 30);
+  assert.equal(code.length, 31);
   assert(code.includes('demo-data/dataset.js'));
+  assert(code.includes('utils/intel-ranking.js'));
   for (const rel of code) {
     const value = read(rel);
     assert.doesNotMatch(value, forbidden, rel);
@@ -524,6 +683,47 @@ test('historical pages retain original statistics and roles, reject inaccessible
   assert.deepEqual(h.forbidden, []);
 });
 
+test('home ranking keeps legacy tags and visibility gates while all three archived briefs stay unchanged', () => {
+  const { prepare } = require('../../scripts/history/transform.cjs');
+  const { multiDateFixture } = require('../history-preview/fixtures.cjs');
+  const archive = multiDateFixture();
+  const totals = { '2026-06-08': 37, '2026-06-22': 136, '2026-07-20': 236 };
+  for (const brief of archive.briefs) {
+    brief.stats.total = totals[brief.date];
+    brief.stats.byCategory = { 政策: totals[brief.date] - 2, 同业: 1, 行业: 1 };
+  }
+  archive.intel.find(item => item._id === 'policy-one').industries.push('人工智能', '碳中和与绿色金融');
+  const { dataset } = prepare(archive.intel, archive.briefs, archive.sources);
+  dataset.intel.push(...archive.intel.filter(row => ['rejected', 'ambiguous'].includes(row._id)));
+  const h = harness(dataset);
+  const categories = ['政策', '同业', '行业'];
+  const digestBriefs = () => Object.fromEntries(Object.keys(totals).map(date => [date, {
+    record: plain(h.api.brief(date)),
+    sources: categories.map(category => Array.from(h.api.briefSources(category, date), row => row._id))
+  }]));
+  const before = digestBriefs();
+  assert.equal(before['2026-06-08'].record.synthCards.行业, null);
+  assert(before['2026-06-08'].record.unavailable.includes('行业'));
+  assert.deepEqual(before['2026-07-20'].sources[0], ['policy-two', 'policy-one']);
+  assert.deepEqual(Object.values(before).map(brief => brief.record.stats.total), [37, 136, 236]);
+
+  h.api.saveSettings(h.input({ industries: ['人工智能'], role: '研究员', city: '上海' }));
+  for (const label of ['养老科技', '碳中和与绿色金融']) {
+    assert(h.api.industryTags.includes(label));
+    const matches = h.api.listIntel(h.input({ industry: label, search: label }));
+    assert(matches.some(row => row._id === 'policy-one'));
+    assert(matches.every(row => row.industries.includes(label)));
+  }
+  const visibleIds = Array.from(h.api.listIntel(), row => row._id);
+  assert(visibleIds.includes('demoted') && visibleIds.includes('excluded-theme'));
+  assert(!h.api.listIntel(h.input({ industry: '养老科技' })).some(row => row._id === 'excluded-theme'));
+  for (const id of ['rejected', 'ambiguous']) {
+    assert(!visibleIds.includes(id));
+    assert.equal(h.api.listIntel(h.input({ search: id })).length, 0);
+    assert.throws(() => h.api.intelDetail(id), /不存在/);
+  }
+  assert.deepEqual(digestBriefs(), before);
+});
 
 test('brief selection navigates with explicit date and never reuses another date’s sources', () => {
   const { prepare } = require('../../scripts/history/transform.cjs');

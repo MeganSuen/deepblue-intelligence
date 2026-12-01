@@ -54,16 +54,20 @@
 
     <view wx:if="{{showIndustryPicker}}" class="mask" bindtap="closePicker">
       <view class="sheet sheet-tall" catchtap="stopPropagation">
-        <text class="sheet-title">关注行业（最多5个）</text>
+        <text class="sheet-title">关注行业（已选 {{draftIndustries.length}} / {{industryLimit}}）</text>
         <scroll-view scroll-y class="ind-scroll">
           <block wx:for="{{industryGroups}}" wx:for-item="group" wx:key="name">
             <text class="grp-title">{{group.name}}</text>
             <view class="grid-options">
-              <view class="grid-item {{selectedIndustriesMap[item] ? 'grid-active' : ''}}" wx:for="{{group.values}}" wx:key="*this" data-v="{{item}}" bindtap="toggleIndustry">{{item}}</view>
+              <view class="grid-item {{draftIndustryMap[item] ? 'grid-active' : ''}}" wx:for="{{group.values}}" wx:key="*this" data-v="{{item}}" bindtap="toggleIndustry">{{item}}</view>
             </view>
           </block>
         </scroll-view>
-        <view class="ind-footer" bindtap="saveIndustry">确定（已选{{selectedIndustries.length}}个）</view>
+        <view class="ind-actions">
+          <view class="ind-secondary" bindtap="clearIndustries">清空</view>
+          <view class="ind-secondary" bindtap="closePicker">取消</view>
+          <view class="ind-confirm" bindtap="saveIndustry">确定</view>
+        </view>
       </view>
     </view>
 </view>
