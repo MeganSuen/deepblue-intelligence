@@ -25,6 +25,8 @@
 
 情报首页可从 19 个核心行业中选择最多 5 个关注行业，并按重要性、关注行业、角色、地域及数据集时效排序。偏好仅在本次运行中有效，历史简报保留原统计和来源顺序。
 
+本地营销页可展示绑定历史数据版本的 SimBank 待核线索，并将其采纳为本次运行内的核实待办。私有投影与历史数据分别受 Git 忽略，合成初始化会准备空营销模块。历史匹配属于事后研判，采纳只记录人工核实安排。
+
 后续演示将使用经审查的公开资料或合成样例，不连接真实银行生产系统。
 
 ## Overview
@@ -40,5 +42,7 @@ This repository includes the R1 financial intelligence workflow, the R3 multi-ro
 The five-page native WeChat Mini Program loads a locally initialized dataset in the main project. On a fresh checkout, run `node scripts/prepare-history-preview.cjs --synthetic` once to initialize the public fixtures. The main project compiles directly once a dataset is initialized. A separate initializer mode converts private historical exports to the Git-ignored dataset. Live workflow integration and model content quality evaluation are pending.
 
 The intelligence feed ranks matching items by importance, up to five interests selected from 19 core industries, business role, city, and recency within the dataset. Preferences last for the current session. Historical briefs retain their original totals and source order.
+
+Local marketing shows SimBank matches pending verification when a private projection matches the historical dataset version. Adopting a lead creates a session-only verification task. The public initializer supplies an empty marketing module alongside the synthetic dataset. Historical matches are retrospective assessments.
 
 The planned demonstration does not connect to real banking production systems.
