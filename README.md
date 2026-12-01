@@ -23,6 +23,8 @@
 
 五页原生微信小程序从主工程读取本地初始化的数据模块。全新检出后，在工程根目录运行一次 `node scripts/prepare-history-preview.cjs --synthetic`，即可使用公开合成样例。已有私有历史数据的主工程可直接打开和编译。历史数据模块由离线转换程序生成并被 Git 忽略。实时工作流接线及模型金融内容质量验收待完成。
 
+情报首页可从 19 个核心行业中选择最多 5 个关注行业，并按重要性、关注行业、角色、地域及数据集时效排序。偏好仅在本次运行中有效，历史简报保留原统计和来源顺序。
+
 后续演示将使用经审查的公开资料或合成样例，不连接真实银行生产系统。
 
 ## Overview
@@ -36,5 +38,7 @@ The planned workflow emphasizes evidence-grounded analysis, human review, and re
 This repository includes the R1 financial intelligence workflow, the R3 multi-role Daily Brief, R4 opportunity assessment and follow-up tasks, and human intelligence review with partial brief updates. These workflows have passed offline tests using synthetic fixtures.
 
 The five-page native WeChat Mini Program loads a locally initialized dataset in the main project. On a fresh checkout, run `node scripts/prepare-history-preview.cjs --synthetic` once to initialize the public fixtures. The main project compiles directly once a dataset is initialized. A separate initializer mode converts private historical exports to the Git-ignored dataset. Live workflow integration and model content quality evaluation are pending.
+
+The intelligence feed ranks matching items by importance, up to five interests selected from 19 core industries, business role, city, and recency within the dataset. Preferences last for the current session. Historical briefs retain their original totals and source order.
 
 The planned demonstration does not connect to real banking production systems.

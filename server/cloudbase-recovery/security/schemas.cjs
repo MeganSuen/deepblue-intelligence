@@ -4,7 +4,12 @@ const forbidden = new Set(['openid', 'userId', 'owner', 'ownerId', 'isAdmin', 'a
 const ROLES = Object.freeze(['总行管理层', '营销团队', '研究员']);
 const CITIES = Object.freeze(['全国', '上海', '北京', '深圳']);
 // Public preference vocabulary only; not an authorization capability or production dictionary.
-const INDUSTRIES = Object.freeze(['人工智能', '先进制造']);
+const INDUSTRIES = Object.freeze([
+  '集成电路', '生物医药', '人工智能', '低空经济', '新型储能', '智能机器人', '航空航天',
+  '大模型', '量子科技', '生物制造', '绿色氢能与核聚变能', '脑机接口', '具身智能', '6G', '深海空天',
+  '新能源汽车', '新材料', '高端装备制造', '医疗器械'
+]);
+const INDUSTRY_PREFERENCE_LIMIT = 5;
 function object(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) deny('INVALID_INPUT');
   return value;
@@ -38,7 +43,8 @@ function preferences(input) {
   if (input.city !== undefined) result.city = oneOf(text(input.city, 32), CITIES);
   if (input.businessRole !== undefined) result.businessRole = oneOf(text(input.businessRole, 32), ROLES);
   if (input.industries !== undefined) {
-    if (!Array.isArray(input.industries) || input.industries.length > 3 || new Set(input.industries).size !== input.industries.length) deny('INVALID_INPUT');
+    if (!Array.isArray(input.industries) || input.industries.length > INDUSTRY_PREFERENCE_LIMIT ||
+        new Set(input.industries).size !== input.industries.length) deny('INVALID_INPUT');
     result.industries = Object.freeze(input.industries.map(x => oneOf(text(x, 32), INDUSTRIES)));
   }
   return Object.freeze(result); // Unknown non-security preference fields are filtered.

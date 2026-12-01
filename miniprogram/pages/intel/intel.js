@@ -22,16 +22,23 @@ Page({
     const { capsuleBottom, headerHeight, windowHeight } = util.metrics();
     this.setData({ capsuleBottom, headerHeight, scrollHeight: Math.max(0, windowHeight - headerHeight),
       briefVM: util.briefView(api.brief(), {}, api.historical) });
-    this.loadList(1);
+    this.syncPreferences();
   },
 
   onShow() {
-    const prefs = api.settings();
-    this.setData({ currentCity: prefs.city, currentRole: prefs.role,
-      themeIndustries: [...prefs.industries.filter(name => themes.includes(name)), ...themes.filter(name => !prefs.industries.includes(name))] });
-    this.loadList(this.data.currentPage);
+    this.syncPreferences();
     const pending = api.consumeIntelSelection();
     if (pending) this.openIntel(pending);
+  },
+
+  syncPreferences() {
+    const prefs = api.settings();
+    const preferenceKey = JSON.stringify([prefs.city, prefs.role, [...prefs.industries].sort()]);
+    const page = this.preferenceKey === preferenceKey ? this.data.currentPage : 1;
+    this.preferenceKey = preferenceKey;
+    this.setData({ currentCity: prefs.city, currentRole: prefs.role,
+      themeIndustries: [...prefs.industries.filter(name => themes.includes(name)), ...themes.filter(name => !prefs.industries.includes(name))] });
+    this.loadList(page);
   },
 
   onReady() { this.measureSticky(); },
@@ -113,17 +120,18 @@ Page({
   closeCityPicker() { this.setData({ showCityPicker: false }); },
   onCitySelect(event) {
     util.action(() => {
-      const prefs = api.saveSettings({ city: event.currentTarget.dataset.city });
-      this.setData({ currentCity: prefs.city, showCityPicker: false });
-      this.loadList(1);
+      api.saveSettings({ city: event.currentTarget.dataset.city });
+      this.setData({ showCityPicker: false });
+      this.syncPreferences();
     });
   },
   onRoleTap() { this.setData({ showRolePicker: true }); },
   closeRolePicker() { this.setData({ showRolePicker: false }); },
   onRoleSelect(event) {
     util.action(() => {
-      const prefs = api.saveSettings({ role: event.currentTarget.dataset.role });
-      this.setData({ currentRole: prefs.role, showRolePicker: false });
+      api.saveSettings({ role: event.currentTarget.dataset.role });
+      this.setData({ showRolePicker: false });
+      this.syncPreferences();
     });
   }
 });

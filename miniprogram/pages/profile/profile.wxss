@@ -26,9 +26,12 @@
 .sr-arrow { font-size: 32rpx; color: #CCC; }
 
 /* 行业弹窗 */
-.ind-scroll { flex: 1; overflow-y: auto; max-height: 55vh; }
+.ind-scroll { height: 50vh; min-height: 0; }
 .grp-title { font-size: 36rpx; color: #E8C77A; font-weight: 700; padding: 24rpx 0 16rpx; display: block; }
-.ind-footer { padding: 20rpx; text-align: center; background: linear-gradient(135deg,#FBFAF6,#D9D4C7); color: #0C2A4D; border-radius: 12rpx; font-size: 30rpx; margin-top: 16rpx; }
+.ind-actions { display: flex; flex-shrink: 0; margin-top: 16rpx; }
+.ind-secondary, .ind-confirm { flex: 1; padding: 20rpx; text-align: center; border-radius: 12rpx; font-size: 30rpx; }
+.ind-secondary { color: #cfe0f5; border: 1rpx solid rgba(255,255,255,0.14); margin-right: 12rpx; }
+.ind-confirm { background: linear-gradient(135deg,#FBFAF6,#D9D4C7); color: #0C2A4D; }
 
 .park-count { font-size: 22rpx; color: #999; margin-left: auto; }
 
@@ -36,16 +39,14 @@
 .nickname-save-btn { width: 100%; height: 88rpx; background: linear-gradient(135deg,#FBFAF6,#D9D4C7); color: #0C2A4D; border-radius: 12rpx; display: flex; align-items: center; justify-content: center; font-size: 30rpx; font-weight: 600; }
 .nickname-save-btn:active { opacity: 0.8; }
 
-/* 行业标签统一尺寸 · Task 1.75d: 纯百分比 3 列 + 文字截断 */
 .ind-scroll .grid-options { display: flex; flex-wrap: wrap; }
 .ind-scroll .grid-item {
-  width: 31%; margin: 0 1% 16rpx 1%;
-  height: 72rpx; padding: 0;
+  width: 48%; margin: 0 1% 16rpx;
+  min-height: 72rpx; padding: 8rpx 12rpx;
   display: flex; align-items: center; justify-content: center;
   font-size: 26rpx; box-sizing: border-box;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere;
 }
-.ind-scroll .grid-item text { white-space: nowrap; }
 
 
 .industry-tags { display: flex; flex-wrap: wrap; max-width: 400rpx; justify-content: flex-end; }

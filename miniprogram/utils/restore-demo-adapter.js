@@ -2,10 +2,10 @@
 
 const dataset = require('../demo-data/dataset');
 const config = require('./config');
+const { latestIntelDate, rankIntel } = require('./intel-ranking');
 const copy = value => JSON.parse(JSON.stringify(value));
-const industries = config.industryGroups.reduce((list, group) => list.concat(group.values), []);
 const historical = dataset.mode === 'HISTORICAL';
-const browseIndustries = historical ? dataset.industryTags : industries;
+const browseIndustries = historical ? [...new Set([...config.industries, ...dataset.industryTags])] : config.industries;
 const briefDates = Object.freeze(historical ? Object.keys(dataset.briefs) : [dataset.date]);
 const historicalOperations = new Set([
   'settings', 'saveSettings', 'listIntel', 'intelDetail', 'brief', 'briefSources', 'consumeIntelSelection', 'listLeads', 'listTodos'
@@ -21,7 +21,8 @@ function start() {
     for (const brief of Object.values(briefs)) enforceBriefVisibility(brief, visible);
   }
   state = {
-    intel, briefs, leads: historical ? [] : copy(dataset.leads), todos: historical ? [] : copy(dataset.todos),
+    intel, latestIntelDate: latestIntelDate(intel), briefs,
+    leads: historical ? [] : copy(dataset.leads), todos: historical ? [] : copy(dataset.todos),
     settings: { city: '全国', role: config.roles[0], industries: [] }, read: new Set(), pendingIntel: null, nextTodo: 1
   };
 }
@@ -103,7 +104,9 @@ const operations = Object.freeze({
     const updated = copy(state.settings);
     if ('city' in patch) updated.city = choose(patch.city, config.cities);
     if ('role' in patch) updated.role = choose(patch.role, config.roles);
-    if ('industries' in patch) updated.industries = listChoices(patch.industries, industries, 5);
+    if ('industries' in patch) {
+      updated.industries = listChoices(patch.industries, config.industries, config.industryPreferenceLimit);
+    }
     state.settings = updated;
     return copy(updated);
   },
@@ -112,12 +115,13 @@ const operations = Object.freeze({
     if (industry) choose(industry, browseIndustries);
     const query = clean(search, 100).toLowerCase();
     const city = state.settings.city;
-    return state.intel.filter(item =>
+    const matches = state.intel.filter(item =>
       (category === '全部' || (category === '只看重要' ? item.importance === 'important' : item.category === category)) &&
       (!industry || (item.industries.includes(industry) && (!historical || !item.themeExcluded))) &&
       (city === '全国' || item.city === '全国' || item.city === city) &&
       (!query || [item.title, item.summary, ...item.industries].join(' ').toLowerCase().includes(query))
-    ).map(viewIntel);
+    );
+    return rankIntel(matches, state.settings, state.latestIntelDate).map(viewIntel);
   },
   intelDetail({ id }) {
     const item = row(state.intel, id);

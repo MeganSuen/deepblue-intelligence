@@ -7,8 +7,9 @@ const util = require('../../utils/util');
 Page({
   data: {
     historical: api.historical,
-    capsuleBottom: 64, headerHeight: 112, cities: config.cities, roles: config.roles, industryGroups: config.industryGroups,
-    currentCity: '全国', currentRole: config.roles[0], selectedIndustries: [], selectedIndustriesMap: {},
+    capsuleBottom: 64, headerHeight: 112, cities: config.cities, roles: config.roles,
+    industryGroups: config.industryGroups, industryLimit: config.industryPreferenceLimit,
+    currentCity: '全国', currentRole: config.roles[0], selectedIndustries: [], draftIndustries: [], draftIndustryMap: {},
     showCityPicker: false, showRolePicker: false, showIndustryPicker: false
   },
 
@@ -20,13 +21,12 @@ Page({
   onShow() { this.sync(); },
   sync() {
     const { city, role, industries } = api.settings();
-    this.setData({ currentCity: city, currentRole: role });
-    this.setIndustries(industries);
+    this.setData({ currentCity: city, currentRole: role, selectedIndustries: industries });
   },
-  setIndustries(selectedIndustries) {
-    const selectedIndustriesMap = {};
-    for (const name of selectedIndustries) selectedIndustriesMap[name] = true;
-    this.setData({ selectedIndustries, selectedIndustriesMap });
+  setIndustryDraft(draftIndustries) {
+    const draftIndustryMap = {};
+    for (const name of draftIndustries) draftIndustryMap[name] = true;
+    this.setData({ draftIndustries, draftIndustryMap });
   },
 
   openCity() { this.setData({ showCityPicker: true }); },
@@ -34,18 +34,19 @@ Page({
   openRole() { this.setData({ showRolePicker: true }); },
   selectRole(event) { this.saveChoice({ role: event.currentTarget.dataset.v }); },
   openIndustry() {
-    this.setIndustries(api.settings().industries);
+    this.setIndustryDraft(api.settings().industries);
     this.setData({ showIndustryPicker: true });
   },
   toggleIndustry(event) {
     const value = event.currentTarget.dataset.v;
-    if (!config.industryGroups.some(group => group.values.includes(value))) return;
-    const current = this.data.selectedIndustries;
-    if (current.includes(value)) this.setIndustries(current.filter(name => name !== value));
-    else if (current.length < 5) this.setIndustries([...current, value]);
-    else util.toast('最多选择五个行业');
+    if (!config.industries.includes(value)) return;
+    const current = this.data.draftIndustries;
+    if (current.includes(value)) this.setIndustryDraft(current.filter(name => name !== value));
+    else if (current.length < config.industryPreferenceLimit) this.setIndustryDraft([...current, value]);
+    else util.toast('最多选择' + config.industryPreferenceLimit + '个行业');
   },
-  saveIndustry() { this.saveChoice({ industries: this.data.selectedIndustries }); },
+  clearIndustries() { this.setIndustryDraft([]); },
+  saveIndustry() { this.saveChoice({ industries: this.data.draftIndustries }); },
   saveChoice(patch) { util.action(() => { api.saveSettings(patch); this.closePicker(); }); },
   closePicker() {
     this.setData({ showCityPicker: false, showRolePicker: false, showIndustryPicker: false });
