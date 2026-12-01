@@ -7,10 +7,23 @@ const util = require('../../utils/util');
 const perPage = 10;
 const fields = ['title', 'targetOrg', 'deadline', 'location', 'remark'];
 const emptyTodo = () => ({ title: '', targetOrg: '', deadline: '', location: '', remark: '' });
+const evidenceLabels = {
+  borrower: '借款主体', equity_paid: '股权款到账', verified_budget: '用途预算', repayment: '偿债来源', fund_controls: '资金控制',
+  entity_verified: '主体核验', account_roles: '账户权限', treasury_scope: '财资范围', insurable_evidence: '可保与交付资料',
+  insurer_qualified: '承保方资质', goods_order: '货物订单生效', pre_delivery: '交付阶段', round_closed: '股权融资完成',
+  first_set: '首台套设备推出', order_signed: '订单签署'
+};
+const groupLabels = {
+  cash_debt_candidates: '同一用途的现金债务备选',
+  independent_service_or_transfer: '独立服务或风险转移',
+  credit_commitment: '信用责任'
+};
+const evidenceText = keys => keys.map(key => evidenceLabels[key] ?? key).join('、');
+const statusLabel = status => ({ research_only: '研究储备', excluded: '排除', partner_reference: '合作方参考' })[status] ?? '';
 
 Page({
   data: {
-    historical: api.historical,
+    historical: api.historical, marketingReady: false,
     capsuleBottom: 64, headerHeight: 112, activeTab: 'leads', displayLeads: [], sortedTodos: [], pagedTodos: [],
     leadSearchText: '', todoSearchText: '', refreshing: false, todoPage: 1, todoTotalPages: 1,
     showTodoForm: false, editTodoId: '', todoForm: emptyTodo(), showEditForm: false, editLeadId: '',
@@ -27,17 +40,21 @@ Page({
   loadLists() {
     const leadQuery = this.data.leadSearchText.trim().toLowerCase();
     const todoQuery = this.data.todoSearchText.trim().toLowerCase();
-    const displayLeads = api.listLeads().filter(item => [item.title, item.description].join(' ').toLowerCase().includes(leadQuery));
+    const displayLeads = api.listLeads().filter(item =>
+      [item.title, item.subjectCompany, item.description, ...item.products].join(' ').toLowerCase().includes(leadQuery))
+      .map(item => !this.data.historical ? item : { ...item,
+        pendingText: evidenceText([...new Set(item.matches.filter(match => match.status === 'verify').flatMap(match => match.pending))].slice(0, 4)) });
+    const today = api.today();
     const sortedTodos = api.listTodos()
       .filter(item => [item.title, item.targetOrg].join(' ').toLowerCase().includes(todoQuery))
       .sort((a, b) => Number(a.completed) - Number(b.completed) ||
         (a.deadline || '9999').localeCompare(b.deadline || '9999') || a._id.localeCompare(b._id))
       .map(item => ({ ...item, targetDisplay: item.targetOrg, createdDateText: item.createdAt,
-        isExpired: !item.completed && !!item.deadline && item.deadline < api.date,
-        countdownText: item.completed ? '已完成' : '' }));
+        isExpired: !item.completed && !!item.deadline && item.deadline < today,
+        countdownText: item.completed ? '已完成' : this.data.historical && item.deadline && item.deadline < today ? '已逾期' : '' }));
     const todoTotalPages = Math.max(1, Math.ceil(sortedTodos.length / perPage));
     const todoPage = Math.max(1, Math.min(todoTotalPages, this.data.todoPage));
-    this.setData({ displayLeads, sortedTodos, todoPage, todoTotalPages, refreshing: false,
+    this.setData({ marketingReady: api.marketingReady(), displayLeads, sortedTodos, todoPage, todoTotalPages, refreshing: false,
       pagedTodos: sortedTodos.slice((todoPage - 1) * perPage, todoPage * perPage) });
   },
 
@@ -57,7 +74,9 @@ Page({
     util.action(() => {
       const result = api.adoptLead(event.currentTarget.dataset.id);
       this.loadLists();
-      util.toast(result.outcome === 'ADOPTED' ? '已添加本地跟进待办' : '此样例已采纳');
+      util.toast(this.data.historical
+        ? result.outcome === 'ADOPTED' ? '已添加核实待办' : '此线索已采纳'
+        : result.outcome === 'ADOPTED' ? '已添加本地跟进待办' : '此样例已采纳');
     });
   },
   onIgnoreLead(event) {
@@ -69,7 +88,28 @@ Page({
   onSourceTap(event) { util.action(() => api.navigate('intel', event.currentTarget.dataset.id)); },
 
   onProductTap(event) {
-    const name = event.currentTarget.dataset.name;
+    const { name, leadId, matchId } = event.currentTarget.dataset;
+    if (this.data.historical) {
+      const lead = this.data.displayLeads.find(item => item._id === leadId);
+      const match = lead?.matches.find(item => item.id === matchId);
+      if (!match) return;
+      const group = lead.groups.find(item => item.candidateIds.includes(match.id));
+      const describe = items => items.map(item => item.name + (statusLabel(item.status) ? '（' + statusLabel(item.status) + '）' : '')).join('、');
+      this.setData({ showProductInfo: true, productInfo: {
+        ...match, statusText: statusLabel(match.status) || '待核',
+        partner: match.channel === 'partner_consultation', sourceIntelId: lead.sourceIntelId,
+        version: lead.knowledgeVersion, assessedAt: lead.assessedAt, evidence: evidenceText(match.pending),
+        commonEvidence: evidenceText(match.commonPending), ruleText: match.ruleIds.join('、'), sourcesText: match.sourceIds.join('、'),
+        signalText: match.signals.map(item => (evidenceLabels[item.id] ?? item.id) +
+          (item.state === 'asserted' ? '（报道所述）' : '（存在冲突）') + ' · ' +
+          (item.anchor.startsWith('detail:p') ? '正文第 ' + item.anchor.slice(8) + ' 段' :
+            item.anchor === 'summary' ? '摘要' : '标题')).join('；'),
+        alternativesText: describe(match.alternatives), handoffText: describe(match.handoffs),
+        relationsText: match.relations.map(item => item.kind + ' · ' + item.name).join('、'),
+        groupText: group ? groupLabels[group.lane] : '', groupSize: group?.candidateIds.length
+      } });
+      return;
+    }
     if (config.serviceOptions.includes(name)) this.setData({ showProductInfo: true,
       productInfo: { name, desc: '此标签示意通用服务方向，用于本地演示。' } });
   },
@@ -107,7 +147,9 @@ Page({
     });
   },
 
-  onNewTodo() { this.setData({ showTodoForm: true, editTodoId: '', todoForm: emptyTodo() }); },
+  onNewTodo() {
+    if (!this.data.historical) this.setData({ showTodoForm: true, editTodoId: '', todoForm: emptyTodo() });
+  },
   onEditTodo(event) {
     util.action(() => {
       const item = api.getTodo(event.currentTarget.dataset.id);
@@ -118,13 +160,17 @@ Page({
   },
   onFormInput(event) {
     const { f } = event.currentTarget.dataset;
-    if (fields.includes(f)) this.setData({ todoForm: { ...this.data.todoForm, [f]: event.detail.value } });
+    if (fields.includes(f) && (!this.data.historical || f === 'remark')) {
+      this.setData({ todoForm: { ...this.data.todoForm, [f]: event.detail.value } });
+    }
   },
   onDateChange(event) { this.setData({ todoForm: { ...this.data.todoForm, deadline: event.detail.value } }); },
+  onClearDeadline() { this.onDateChange({ detail: { value: '' } }); },
   onCancelForm() { this.setData({ showTodoForm: false, editTodoId: '' }); },
   onSaveTodo() {
     util.action(() => {
-      api.saveTodo({ id: this.data.editTodoId, ...this.data.todoForm });
+      const { remark, deadline } = this.data.todoForm;
+      api.saveTodo({ id: this.data.editTodoId, ...(this.data.historical ? { remark, deadline } : this.data.todoForm) });
       this.onCancelForm();
       this.loadLists();
     });

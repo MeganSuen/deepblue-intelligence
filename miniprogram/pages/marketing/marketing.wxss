@@ -112,3 +112,13 @@
 .page-header .offline-note { padding: 2rpx 32rpx 8rpx; color: #bfd4eb; }
 .tc-btns { flex-wrap: wrap; }
 .tc-todo-status { color: #176d61; }
+.lc-event { margin-top: 6rpx; color: #426082; font-size: 25rpx; }
+.prod-muted { color: #63516f; background: #eee9f4; }
+.session-note { color: #9db4d4; font-size: 22rpx; text-align: center; padding: 16rpx; }
+.clear-deadline { display: block; color: #1e5090; font-size: 24rpx; margin: -8rpx 0 16rpx; }
+.pip-historical { width: 84%; box-sizing: border-box; }
+.pip-scroll { height: 52vh; }
+.pip-section { color: #0f2a4a; font-weight: 600; font-size: 27rpx; margin: 16rpx 0 8rpx; }
+.pip-field { color: #426082; font-size: 25rpx; line-height: 1.45; margin-bottom: 8rpx; overflow-wrap: anywhere; }
+.pip-field.link { color: #1e5090; text-decoration: underline; }
+.pip-close { margin-top: 12rpx; padding: 14rpx; text-align: center; color: #fff; background: #0f2a4a; border-radius: 10rpx; }

@@ -8,21 +8,63 @@ const historical = dataset.mode === 'HISTORICAL';
 const browseIndustries = historical ? [...new Set([...config.industries, ...dataset.industryTags])] : config.industries;
 const briefDates = Object.freeze(historical ? Object.keys(dataset.briefs) : [dataset.date]);
 const historicalOperations = new Set([
-  'settings', 'saveSettings', 'listIntel', 'intelDetail', 'brief', 'briefSources', 'consumeIntelSelection', 'listLeads', 'listTodos'
+  'settings', 'saveSettings', 'listIntel', 'intelDetail', 'brief', 'briefSources', 'consumeIntelSelection',
+  'marketingReady', 'listLeads', 'listTodos', 'adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo'
 ]);
+const historicalActions = new Set(['adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo']);
 const tabs = Object.freeze({ intel: '/pages/intel/intel', marketing: '/pages/marketing/marketing', profile: '/pages/profile/profile' });
 let state;
+
+function readMarketing(visible) {
+  try {
+    const prepared = require('../demo-data/active-marketing');
+    if (prepared?.mode !== 'HISTORICAL' || prepared.datasetVersion !== dataset.version ||
+      prepared.knowledge?.package_id !== 'shanghai-tech-bank' || typeof prepared.knowledge.knowledge_version !== 'string' ||
+      !Array.isArray(prepared.leads) || !prepared.leads.length) return [];
+    const ids = new Set();
+    return prepared.leads.map(lead => {
+      const intel = visible.get(lead.sourceIntelId);
+      if (!intel || typeof lead._id !== 'string' || ids.has(lead._id) ||
+        !['subject', 'transaction', 'project', 'purpose'].every(key => typeof lead.scope?.[key] === 'string' && lead.scope[key]) ||
+        !day(lead.assessedAt) || !Array.isArray(lead.matches) || !Array.isArray(lead.groups) ||
+        !lead.matches.every(match => ['verify', 'excluded', 'research_only'].includes(match.status) &&
+          [match.id, match.name, match.ruleId, match.reason, match.nextAction].every(value => typeof value === 'string' && value) &&
+          ['signals', 'pending', 'commonPending', 'ruleIds', 'sourceIds', 'alternatives', 'handoffs', 'relations'].every(key => Array.isArray(match[key])))) {
+        throw new Error('历史匹配数据无效');
+      }
+      ids.add(lead._id);
+      const products = lead.matches.filter(match => match.status === 'verify');
+      const projectGroups = lead.groups.flatMap(group => group.candidateIds);
+      if (!products.length || new Set(projectGroups).size !== products.length ||
+        projectGroups.length !== products.length || !products.every(match => projectGroups.includes(match.id))) {
+        throw new Error('历史匹配分组无效');
+      }
+      return { ...copy(lead), title: lead.scope.transaction, subjectCompany: lead.scope.subject, description: intel.summary,
+        intelTitle: intel.title, infoDate: intel.publishDate, sourceNames: intel.sources.map(row => row.name),
+        products: products.map(match => match.name), knowledgeVersion: prepared.knowledge.knowledge_version, status: 'pending' };
+    });
+  } catch {
+    return [];
+  }
+}
+
+function today() {
+  if (!historical) return dataset.date;
+  const date = new Date();
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(value => String(value).padStart(2, '0')).join('-');
+}
 
 function start() {
   const intel = copy(dataset.intel).filter(item => !historical || item.admission === 'APPROVED_PRIVATE');
   const briefs = historical ? copy(dataset.briefs) : { [dataset.date]: copy(dataset.brief) };
+  const visible = new Map(intel.map(item => [item._id, item]));
   if (historical) {
-    const visible = new Map(intel.map(item => [item._id, item]));
     for (const brief of Object.values(briefs)) enforceBriefVisibility(brief, visible);
   }
+  const leads = historical ? readMarketing(visible) : copy(dataset.leads);
   state = {
     intel, latestIntelDate: latestIntelDate(intel), briefs,
-    leads: historical ? [] : copy(dataset.leads), todos: historical ? [] : copy(dataset.todos),
+    leads, marketingReady: !historical || leads.length > 0, todos: historical ? [] : copy(dataset.todos),
     settings: { city: '全国', role: config.roles[0], industries: [] }, read: new Set(), pendingIntel: null, nextTodo: 1
   };
 }
@@ -88,7 +130,7 @@ function row(rows, id) {
 
 function pendingLead(id) {
   const lead = row(state.leads, id);
-  if (lead.status !== 'pending') refuse('此商机样例已处理');
+  if (lead.status !== 'pending') refuse(historical ? '此历史线索已处理' : '此商机样例已处理');
   return lead;
 }
 
@@ -151,6 +193,7 @@ const operations = Object.freeze({
     state.pendingIntel = null;
     return id;
   },
+  marketingReady: () => state.marketingReady,
   listLeads: () => copy(state.leads.filter(item => item.status === 'pending')),
   getLead: ({ id }) => copy(pendingLead(id)),
   editLead({ id, title, description, urgency, products }) {
@@ -167,7 +210,13 @@ const operations = Object.freeze({
     const lead = row(state.leads, id);
     if (lead.status === 'adopted') return { outcome: 'ALREADY_ADOPTED' };
     pendingLead(id);
-    const todo = {
+    const todo = historical ? {
+      _id: 'follow-up-' + id, title: '核实跟进', targetOrg: lead.subjectCompany,
+      deadline: '', location: '', remark: '', products: copy(lead.products),
+      sourceIntelId: lead.sourceIntelId, sourceTitle: lead.intelTitle, infoDate: lead.infoDate,
+      knowledgeVersion: lead.knowledgeVersion, createdAt: today(), completed: false,
+      matchStatus: 'verify', productIds: lead.matches.filter(match => match.status === 'verify').map(match => match.id)
+    } : {
       _id: 'follow-up-' + id, title: '跟进：' + lead.title, targetOrg: lead.subjectCompany, deadline: lead.deadline,
       location: '', remark: lead.description, products: copy(lead.products), sourceIntelId: lead.sourceIntelId,
       sourceTitle: lead.intelTitle, createdAt: dataset.date, completed: false
@@ -178,7 +227,13 @@ const operations = Object.freeze({
   },
   listTodos: () => copy(state.todos),
   getTodo: ({ id }) => copy(row(state.todos, id)),
-  saveTodo({ id, title, targetOrg, deadline, location, remark }) {
+  saveTodo(input) {
+    const { id, title, targetOrg, deadline, location, remark } = input;
+    if (historical) {
+      if (!id || Object.keys(input).some(key => !['id', 'deadline', 'remark'].includes(key))) refuse('只可修改核实待办的截止日期与备注');
+      const patch = { deadline: day(deadline), remark: clean(remark, 300) };
+      return copy(Object.assign(row(state.todos, id), patch));
+    }
     const patch = { title: needTitle(title, 100), targetOrg: clean(targetOrg, 80), deadline: day(deadline),
       location: clean(location, 80), remark: clean(remark, 300) };
     if (id) return copy(Object.assign(row(state.todos, id), patch));
@@ -199,7 +254,9 @@ const operations = Object.freeze({
 
 function request(operation, input = {}) {
   if (typeof operation !== 'string' || !Object.prototype.hasOwnProperty.call(operations, operation)) refuse('此操作尚未接入本地演示');
-  if (historical && !historicalOperations.has(operation)) refuse('历史商机工作流尚未接入');
+  if (historical && (!historicalOperations.has(operation) || (!state.marketingReady && historicalActions.has(operation)))) {
+    refuse('历史营销数据尚未接入或未准备好');
+  }
   if (!input || Object.getPrototypeOf(input) !== Object.prototype) refuse('操作参数有误');
   return operations[operation](input);
 }
@@ -232,6 +289,6 @@ function back() {
 
 start();
 module.exports = Object.freeze({
-  start, request, navigate, back, date: dataset.date, mode: dataset.mode, historical, briefDates,
+  start, request, navigate, back, today, date: dataset.date, mode: dataset.mode, historical, briefDates,
   industryTags: Object.freeze(browseIndustries.slice())
 });

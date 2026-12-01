@@ -123,12 +123,49 @@ test('initializer fingerprints its inputs and Git ignores only the exact active 
   assert.deepEqual(verifiedInput(__filename, hash(bytes)), bytes);
   assert.throws(() => verifiedInput(__filename, 'f'.repeat(64)), /FINGERPRINT_MISMATCH/);
   const cwd = path.resolve(__dirname, '../..');
-  const privatePaths = ['project.private.config.json', 'miniprogram/demo-data/active-dataset.js'];
+  const privatePaths = ['project.private.config.json', 'miniprogram/demo-data/active-dataset.js', 'miniprogram/demo-data/active-marketing.js'];
   assert.deepEqual(execFileSync('git', ['check-ignore', '--', ...privatePaths], { cwd, encoding: 'utf8' })
     .trim().split('\n'), privatePaths);
   assert.throws(() => execFileSync('git', ['check-ignore', '--', 'miniprogram/demo-data/another-dataset.js'], { cwd }),
     { status: 1 });
+  assert.throws(() => execFileSync('git', ['check-ignore', '--', 'miniprogram/demo-data/another-marketing.js'], { cwd }),
+    { status: 1 });
   assert.equal(execFileSync('git', ['ls-files', '--', ...privatePaths], { cwd, encoding: 'utf8' }), '');
+});
+
+test('public initialization from an isolated clean repo prepares both modules and preserves existing private data', t => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const { execFileSync } = require('node:child_process');
+  const source = path.resolve(__dirname, '../..');
+  const repo = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'history-init-test-'));
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  for (const relative of ['.gitignore', 'scripts/prepare-history-preview.cjs', 'scripts/history/transform.cjs',
+    'scripts/history/marketing-module.cjs', 'miniprogram/demo-data/fixtures.js', 'miniprogram/utils/config.js',
+    'server/crawl-recovery/dictionary/interface.cjs', 'server/crawl-recovery/workflow/failure-contract.cjs',
+    'server/crawl-recovery/workflow/model-port.cjs', 'server/crawl-recovery/workflow/budget.cjs']) {
+    fs.mkdirSync(path.dirname(path.join(repo, relative)), { recursive: true });
+    fs.copyFileSync(path.join(source, relative), path.join(repo, relative));
+  }
+  execFileSync('git', ['init', '--template=', '-q'], { cwd: repo });
+  const initialize = () => execFileSync(process.execPath, ['scripts/prepare-history-preview.cjs', '--synthetic'],
+    { cwd: repo, encoding: 'utf8', stdio: 'pipe' });
+  assert.deepEqual(JSON.parse(initialize()), { mode: 'SYNTHETIC' });
+  const datasetModule = path.join(repo, 'miniprogram/demo-data/active-dataset.js');
+  const marketingModule = path.join(repo, 'miniprogram/demo-data/active-marketing.js');
+  assert.equal(require(datasetModule).mode, 'SYNTHETIC');
+  assert.equal(require(marketingModule), null);
+  const applicationData = fs.readFileSync(datasetModule, 'utf8');
+  const existingMarketing = fs.readFileSync(marketingModule, 'utf8').replace('null;', '{"mode":"HISTORICAL"};');
+  fs.writeFileSync(marketingModule, existingMarketing);
+  assert.deepEqual(JSON.parse(initialize()), { mode: 'SYNTHETIC' });
+  assert.equal(fs.readFileSync(marketingModule, 'utf8'), existingMarketing);
+  const existingDataset = applicationData.replace(/module\.exports = .*/, 'module.exports = {"mode":"HISTORICAL"};');
+  fs.writeFileSync(datasetModule, existingDataset);
+  assert.throws(initialize, /EXISTING_DATASET_PRESERVED/);
+  assert.equal(fs.readFileSync(datasetModule, 'utf8'), existingDataset);
+  assert.equal(fs.readFileSync(marketingModule, 'utf8'), existingMarketing);
 });
 
 test('multiple briefs retain archive statistics and reject an otherwise valid reference from another date', () => {

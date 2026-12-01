@@ -9,6 +9,7 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
 const mini = path.join(root, 'miniprogram');
 const activeDataset = path.join(mini, 'demo-data/active-dataset.js');
+const activeMarketing = path.join(mini, 'demo-data/active-marketing.js');
 const names = ['intel', 'brief', 'source', 'marketing', 'profile'];
 const routes = names.map(name => 'pages/' + name + '/' + name);
 const read = rel => fs.readFileSync(path.join(mini, rel), 'utf8');
@@ -25,11 +26,11 @@ function modulePath(parent, request) {
   const candidate = path.resolve(path.dirname(parent), request);
   const file = candidate.endsWith('.js') ? candidate : candidate + '.js';
   assert(file.startsWith(mini + path.sep), 'Module escaped the mini program');
-  assert(file === activeDataset || fs.statSync(file).isFile(), 'Missing local module ' + request);
+  assert([activeDataset, activeMarketing].includes(file) || fs.statSync(file).isFile(), 'Missing local module ' + request);
   return file;
 }
 
-function harness(datasetOverride) {
+function harness(datasetOverride, marketingOverride, clock = Date) {
   const modules = new Map();
   const definitions = new Map();
   const calls = [];
@@ -77,17 +78,18 @@ function harness(datasetOverride) {
   }
 
   const context = vm.createContext({
-    wx, App(definition) { app = definition; },
+    wx, Date: clock, App(definition) { app = definition; },
     Page(definition) { definitions.set(loadingPage, definition); },
     getCurrentPages: () => stack.slice()
   }, { codeGeneration: { strings: false, wasm: false } });
 
   function load(file) {
     if (modules.has(file)) return modules.get(file).exports;
+    if (file === activeMarketing && marketingOverride === undefined) throw new Error('Missing local marketing fixture');
     const source = file === activeDataset
       ? datasetOverride ? 'module.exports = ' + JSON.stringify(datasetOverride)
         : "module.exports = { ...require('./fixtures'), mode: 'SYNTHETIC' };"
-      : fs.readFileSync(file, 'utf8');
+      : file === activeMarketing ? 'module.exports = ' + JSON.stringify(marketingOverride) : fs.readFileSync(file, 'utf8');
     const module = { exports: {} };
     modules.set(file, module);
     const factory = new vm.Script('(function(require,module,exports){\n' + source + '\n})', { filename: file }).runInContext(context);
@@ -588,6 +590,107 @@ test('marketing creates a validated local todo through the native form handlers'
   assert.equal(h.api.saveTodo(h.input({ id: followUp.todoId, title, targetOrg, deadline, location, remark })).title, title);
 });
 
+function historyMarketingFixture() {
+  const { marketingFixture } = require('../simbank/marketing-fixture.cjs');
+  const { projectMarketing } = require('../../scripts/simbank/project-marketing.cjs');
+  const { dataset, digest, runs } = marketingFixture();
+  return { dataset, marketing: projectMarketing(dataset, digest, runs) };
+}
+
+test('historical marketing cards and product details retain status, context and original intel navigation', () => {
+  const { dataset, marketing } = historyMarketingFixture();
+  const h = harness(dataset, marketing);
+  const page = h.page('marketing');
+  assert.equal(page.data.marketingReady, true);
+  assert.equal(page.data.displayLeads.length, 3);
+  const [equity, partner] = page.data.displayLeads;
+  assert.equal(equity.title, equity.scope.transaction);
+  assert.equal(equity.infoDate, '2026-07-19');
+  assert(equity.sourceNames.includes('合成来源'));
+  assert.deepEqual(equity.matches.map(row => row.status), ['verify', 'verify', 'research_only', 'excluded']);
+  assert.equal(equity.products.length, 2);
+  page.onProductTap(tap({ leadId: equity._id, matchId: equity.matches[0].id }));
+  assert.equal(page.data.productInfo.version, '2.4.1');
+  assert.equal(page.data.productInfo.status, 'verify');
+  assert.equal(page.data.productInfo.ruleId, 'FK-R-MARKETING-0-0');
+  assert.match(page.data.productInfo.signalText, /正文第 1 段/);
+  assert.match(page.data.productInfo.handoffText, /研究储备/);
+  assert.equal(page.data.productInfo.groupSize, 2);
+  page.onProductTap(tap({ leadId: partner._id, matchId: partner.matches[0].id }));
+  assert.equal(page.data.productInfo.partner, true);
+  page.onSourceTap(tap({ id: partner.sourceIntelId }));
+  assert.equal(lastCall(h, 'tab').url, '/pages/intel/intel');
+  assert.equal(h.page('intel').data.detailItem._id, partner.sourceIntelId);
+  assert.throws(() => h.api.navigate('intel', 'rejected'), /不存在/);
+  assert.throws(() => h.api.getLead(equity._id), /尚未接入/);
+});
+
+test('historical adoption links verified-output metadata to an editable in-memory verification todo exactly once', () => {
+  const { dataset, marketing } = historyMarketingFixture();
+  class LocalClock extends Date {
+    constructor(...args) { super(...(args.length ? args : [2026, 11, 1, 12])); }
+  }
+  const h = harness(dataset, marketing, LocalClock);
+  const page = h.page('marketing');
+  const [lead, ignored] = page.data.displayLeads;
+  page.onAdoptLead(tap({ id: lead._id }));
+  page.onAdoptLead(tap({ id: lead._id }));
+  page.onIgnoreLead(tap({ id: ignored._id }));
+  assert.throws(() => h.api.adoptLead(ignored._id), /已处理/);
+  assert.equal(page.data.displayLeads.length, 1);
+  assert.equal(h.api.listTodos().length, 1);
+  const todo = plain(h.api.listTodos()[0]);
+  assert.equal(todo.createdAt, '2026-12-01');
+  assert.notEqual(todo.createdAt, todo.infoDate);
+  assert.equal(todo.deadline, '');
+  assert.equal(todo.remark, '');
+  assert.equal(todo.sourceIntelId, lead.sourceIntelId);
+  assert.equal(todo.knowledgeVersion, '2.4.1');
+  assert.equal(todo.matchStatus, 'verify');
+  assert.deepEqual(todo.productIds, lead.matches.filter(row => row.status === 'verify').map(row => row.id));
+  assert.throws(() => h.api.saveTodo(h.input({ id: todo._id, matchStatus: 'priority', deadline: '', remark: '' })), /只可修改/);
+  page.onNewTodo();
+  assert.equal(page.data.showTodoForm, false);
+  page.onEditTodo(tap({ id: todo._id }));
+  page.onFormInput(input('人工备注', { f: 'remark' }));
+  page.onDateChange(input('2026-11-30'));
+  page.onSaveTodo();
+  assert.equal(page.data.pagedTodos[0].isExpired, true);
+  assert.equal(h.api.getTodo(todo._id).remark, '人工备注');
+  page.onEditTodo(tap({ id: todo._id }));
+  page.onClearDeadline();
+  page.onSaveTodo();
+  assert.equal(h.api.getTodo(todo._id).deadline, '');
+  page.onToggleTodo(tap({ id: todo._id }));
+  assert.equal(h.api.getTodo(todo._id).completed, true);
+  page.onToggleTodo(tap({ id: todo._id }));
+  assert.equal(h.api.getTodo(todo._id).completed, false);
+  page.onDeleteTodo(tap({ id: todo._id }));
+  assert.equal(h.api.adoptLead(lead._id).outcome, 'ALREADY_ADOPTED');
+  assert.equal(h.api.listTodos().length, 0);
+  h.app.onLaunch();
+  assert.equal(h.api.listLeads().length, 3);
+  assert.equal(h.api.listTodos().length, 0);
+  assert.equal(h.api.listLeads()[0].matches[0].status, 'verify');
+});
+
+test('missing, stale and disallowed history projections stay unprepared without leaking across modes', () => {
+  const { dataset, marketing } = historyMarketingFixture();
+  const invalidSource = structuredClone(marketing);
+  invalidSource.leads[0].sourceIntelId = 'rejected';
+  for (const unavailable of [undefined, null, { ...marketing, datasetVersion: 'stale' }, invalidSource]) {
+    const h = harness(dataset, unavailable);
+    const page = h.page('marketing');
+    assert.equal(page.data.marketingReady, false);
+    assert.deepEqual(page.data.displayLeads, []);
+    assert.deepEqual(page.data.pagedTodos, []);
+    assert.throws(() => h.api.adoptLead(marketing.leads[0]._id), /未准备好/);
+  }
+  const h = harness(undefined, marketing);
+  assert.equal(h.api.historical, false);
+  assert.deepEqual(plain(h.api.listLeads()).map(row => row._id), ['lead-chip', 'lead-park']);
+});
+
 test('adapter rejects unconnected workflow operations and any unregistered or malformed route', () => {
   const h = harness();
   for (const operation of ['generateLead', 'recomputeBrief', 'rejectIntel', 'demoteBrief', 'login', 'request', 'constructor', '__proto__']) {
@@ -606,7 +709,7 @@ test('workspace code contains only the allowlisted local native calls and remove
   const forbidden = /\b(?:https?|wss?):\/\/|\bwx[a-f\d]{16}\b|REAL_INTEL_READONLY|INTEL_CLOUD_ENV|recovery-(?:transport|session)|\b(?:wsToken|wsUrl|envId|apiKey|secretId|cloudfunctionRoot)\b|上海银行|上银|Bank of Shanghai|bosc\.(?:cn|com)|本行|我行|行内|深蓝|内部体验|申请体验|科创投联贷|选择权贷款|远期共赢利息贷款|安企贷|孵化贷|@import\s+['"]https?/i;
   const unconnected = /\/pages\/(?:agent|review|monitor|approval|webview|feedback|favorites|welcome|about)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply|onFavoriteTap)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
-    path.join(mini, rel) !== activeDataset && /\.(?:js|json|wxml|wxss)$/.test(rel));
+    ![activeDataset, activeMarketing].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
   assert.equal(code.length, 31);
   assert(code.includes('demo-data/dataset.js'));
   assert(code.includes('utils/intel-ranking.js'));

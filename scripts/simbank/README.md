@@ -16,6 +16,8 @@ Each invocation creates a private run directory with the input, assessment conte
 
 Treat retrieval hits as search leads. The matcher controls candidate status, evidence requirements and rule trace. A grouped cash-debt item represents a single scope to assess across its alternatives. Research-only candidates, partner consultations and conditional handoffs have distinct meanings. The retrospective assessment uses the current package rules for an archived event.
 
+To prepare local marketing, pass the approved historical `result.json` paths as repeated `--result` arguments to `node scripts/simbank/project-marketing.cjs`. The projector cross-checks the accompanying input, raw matches and opportunity units and binds the result to the current archive. It writes the ignored `active-marketing.js` module and preserves an existing populated module. The Mini Program reads the projection locally at launch. Follow-up actions last for the current session.
+
 The adapter tests create an independent synthetic package and need no private KB or historical dataset.
 
 ```sh
