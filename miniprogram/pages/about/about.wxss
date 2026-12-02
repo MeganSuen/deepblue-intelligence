@@ -1,0 +1,13 @@
+.ab-page { display: flex; flex-direction: column; height: 100vh; background: #0b2748; }
+.ab-header { flex-shrink: 0; background: #0b2748; }
+.ab-header-inner { display: flex; align-items: center; height: 80rpx; padding: 0 12rpx; }
+.ab-back { width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 44rpx; }
+.ab-title { color: #fff; font-size: 34rpx; font-weight: 600; }
+.ab-scroll { flex: 1; height: 0; }
+.ab-body { padding: 16rpx 40rpx 60rpx; }
+.ab-app-title { color: #fff; font-size: 40rpx; font-weight: 700; margin-top: 16rpx; }
+.ab-intro, .ab-li { color: rgba(255,255,255,0.85); font-size: 28rpx; line-height: 1.7; }
+.ab-intro { margin-top: 32rpx; }
+.ab-sec-title { color: #e8c77a; font-size: 30rpx; font-weight: 600; margin: 36rpx 0 16rpx; }
+.ab-li { margin-bottom: 14rpx; }
+.ab-toggle { display: inline-block; margin-top: 6rpx; padding: 16rpx 26rpx; border: 1rpx solid #9db4d4; border-radius: 12rpx; color: #eef4fb; font-size: 28rpx; }

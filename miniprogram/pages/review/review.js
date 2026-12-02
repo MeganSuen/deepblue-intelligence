@@ -11,7 +11,7 @@ const reasons = Object.entries(reasonLabels).map(([code, label]) => ({ code, lab
 
 Page({
   data: {
-    statusBarHeight: 20, barHeight: 44, historical: api.historical, tabs, reasons, status: 'pending',
+    statusBarHeight: 20, barHeight: 44, operator: false, tabs, reasons, status: 'pending',
     search: '', counts: {}, reasonStats: [], items: [], currentPage: 1, totalPages: 1,
     detail: null, draft: null, selectedReasons: {}
   },
@@ -19,6 +19,7 @@ Page({
   onLoad(options) {
     const { statusBarHeight, capsuleBottom } = util.metrics();
     this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight });
+    if (!this.checkOperator()) return;
     if (typeof options?.id === 'string') {
       util.action(() => {
         let id;
@@ -28,6 +29,7 @@ Page({
     }
   },
   onShow() {
+    if (!this.checkOperator()) return;
     this.refresh();
     const detail = this.data.detail;
     if (!detail) return;
@@ -38,7 +40,17 @@ Page({
       this.closeDetail();
     }
   },
+  checkOperator() {
+    const operator = api.operatorMode();
+    this.setData({ operator });
+    if (!operator) {
+      this.closeDetail();
+      this.setData({ items: [], counts: {}, reasonStats: [] });
+    }
+    return operator;
+  },
   refresh(page = this.data.currentPage) {
+    if (!this.checkOperator()) return;
     const { status, search } = this.data;
     const { items, counts, reasonCounts, currentPage, totalPages } = api.reviewList({ status, search, page });
     const reasonStats = reasons.filter(item => reasonCounts[item.code])

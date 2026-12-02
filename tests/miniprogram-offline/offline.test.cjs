@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '../..');
 const mini = path.join(root, 'miniprogram');
 const activeDataset = path.join(mini, 'demo-data/active-dataset.js');
 const activeMarketing = path.join(mini, 'demo-data/active-marketing.js');
-const names = ['intel', 'brief', 'source', 'marketing', 'profile', 'review'];
+const names = ['intel', 'brief', 'source', 'marketing', 'profile', 'review', 'favorites', 'about'];
 const routes = names.map(name => 'pages/' + name + '/' + name);
 const read = rel => fs.readFileSync(path.join(mini, rel), 'utf8');
 const config = JSON.parse(read('app.json'));
@@ -135,7 +135,12 @@ function partText(parts) { return parts.map(part => part.text).filter(Boolean).j
 function lastCall(h, kind) { return h.calls.filter(call => call.kind === kind).at(-1); }
 
 function inspectTemplate(name, definition) {
-  const value = read('pages/' + name + '/' + name + '.wxml').replace(/<!--[\s\S]*?-->/g, '');
+  const filename = 'pages/' + name + '/' + name + '.wxml';
+  const value = read(filename).replace(/<include\s+src="([^"]+)"\s*\/>/g, (tag, include) => {
+    assert.equal(include, '../../templates/intel-detail.wxml');
+    checkAsset(path.join(mini, filename), include);
+    return read('templates/intel-detail.wxml');
+  }).replace(/<!--[\s\S]*?-->/g, '');
   const stack = [];
   let count = 0;
   for (const [, closing, element, attrs] of value.matchAll(/<(\/?)([a-z][\w-]*)\b((?:[^<>'"]|"[^"]*"|'[^']*')*)>/g)) {
@@ -161,7 +166,7 @@ function checkAsset(filename, specifier) {
   assert(resolved.startsWith(mini + path.sep) && fs.statSync(resolved).isFile(), 'Missing local resource ' + specifier);
 }
 
-test('app registers exactly six pages, including local review, and retains three tabs with local assets', () => {
+test('app registers eight pages, including favorites, about and review, and retains three tabs', () => {
   assert.deepEqual(config.pages, routes);
   assert.equal(config.window.navigationBarTitleText, '科技金融情报智能体');
   assert.deepEqual(config.tabBar.list.map(item => item.pagePath), [routes[0], routes[3], routes[4]]);
@@ -186,7 +191,10 @@ test('all native WXML events match page methods and resource dependencies resolv
   for (const name of names) {
     const xml = inspectTemplate(name, h.definition(name));
     const xmlPath = path.join(mini, 'pages', name, name + '.wxml');
-    for (const [, specifier] of xml.matchAll(/\bsrc="([^"]+)"/g)) checkAsset(xmlPath, specifier);
+    for (const [, specifier] of xml.matchAll(/\bsrc="([^"]+)"/g)) {
+      if (specifier.startsWith('{{')) assert(['{{brandLogo}}', '{{emptyImage}}', '{{briefVM.background}}', '{{starIcon}}', '{{aboutIcon}}'].includes(specifier));
+      else checkAsset(xmlPath, specifier);
+    }
     assert(read('pages/' + name + '/' + name + '.wxss').trim());
   }
   for (const rel of ['app.wxss', ...names.map(name => 'pages/' + name + '/' + name + '.wxss')]) {
@@ -206,7 +214,7 @@ test('app launch is synthetic, performs no native I/O, and relaunch resets all c
   h.api.adoptLead('lead-chip');
   h.api.navigate('intel', 'intel-industry-1');
   h.app.onLaunch();
-  assert.deepEqual(plain(h.api.settings()), { city: '全国', role: '总行管理层', industries: [] });
+  assert.deepEqual(plain(h.api.settings()), { city: '全国', role: '总行管理层', industries: [], nickname: '' });
   assert.equal(h.api.listIntel().some(row => row.isRead), false);
   assert.equal(h.api.listLeads().length, 2);
   assert.equal(h.api.listTodos().length, 2);
@@ -346,7 +354,7 @@ test('profile persists only in-memory city, industries and role across the five 
   page.openIndustry();
   page.toggleIndustry(tap({ v: '高端装备制造' }));
   page.saveIndustry();
-  assert.deepEqual(plain(h.api.settings()), { city: '上海', role: '研究员', industries: ['高端装备制造'] });
+  assert.deepEqual(plain(h.api.settings()), { city: '上海', role: '研究员', industries: ['高端装备制造'], nickname: '' });
   const intel = h.page('intel');
   assert(intel.data.intelList.every(item => ['上海', '全国'].includes(item.city)));
   assert.equal(intel.data.themeIndustries[0], '高端装备制造');
@@ -696,7 +704,7 @@ test('adapter rejects unconnected workflow operations and any unregistered or ma
   for (const operation of ['generateLead', 'recomputeBrief', 'rejectIntel', 'demoteBrief', 'login', 'request', 'constructor', '__proto__']) {
     assert.throws(() => h.adapter.request(operation), /尚未接入/);
   }
-  for (const page of ['agent', 'webview', 'favorites', 'approval', 'https://example.invalid', '__proto__']) {
+  for (const page of ['agent', 'webview', 'feedback', 'approval', 'https://example.invalid', '__proto__']) {
     assert.throws(() => h.api.navigate(page), /不在本地演示范围/);
   }
   assert.throws(() => h.api.navigate('source', '同业?external=1'), /不在本地演示范围/);
@@ -707,17 +715,18 @@ test('adapter rejects unconnected workflow operations and any unregistered or ma
 
 test('workspace code contains only the allowlisted local native calls and removes sensitive routes and configuration', () => {
   const forbidden = /\b(?:https?|wss?):\/\/|\bwx[a-f\d]{16}\b|REAL_INTEL_READONLY|INTEL_CLOUD_ENV|recovery-(?:transport|session)|\b(?:wsToken|wsUrl|envId|apiKey|secretId|cloudfunctionRoot)\b|上海银行|上银|Bank of Shanghai|bosc\.(?:cn|com)|本行|我行|行内|深蓝|内部体验|申请体验|科创投联贷|选择权贷款|远期共赢利息贷款|安企贷|孵化贷|@import\s+['"]https?/i;
-  const unconnected = /\/pages\/(?:agent|monitor|approval|webview|feedback|favorites|welcome|about)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply|onFavoriteTap)\b|管理员|真实模型配额|重算简报|生成新商机/;
+  const unconnected = /\/pages\/(?:agent|monitor|approval|webview|feedback|welcome)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
     ![activeDataset, activeMarketing].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 36);
+  assert.equal(code.length, 45);
   assert(code.includes('demo-data/dataset.js'));
   assert(code.includes('utils/intel-ranking.js'));
   for (const rel of code) {
     const value = read(rel);
-    assert.doesNotMatch(value, forbidden, rel);
+    const briefLabel = ['pages/intel/intel.wxml', 'pages/brief/brief.wxml'].includes(rel);
+    assert.doesNotMatch(briefLabel ? value.replace("historical ? '深蓝简报' : '每日简报'", '') : value, forbidden, rel);
     assert.doesNotMatch(value, unconnected, rel);
-    if (rel !== 'utils/restore-demo-adapter.js') assert.doesNotMatch(value, /\/pages\/review\//, rel);
+    if (rel !== 'utils/restore-demo-adapter.js') assert.doesNotMatch(value, /\/pages\/(?:review|favorites|about)\//, rel);
     if (!rel.endsWith('.js')) continue;
     assert.doesNotMatch(value, /\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(|\bglobalThis\b|\bprocess\b|\bXMLHttpRequest\b|\bWebSocket\b|\bfetch\s*\(/, rel);
     const uses = [...value.matchAll(/\bwx\b/g)].map(match => value.slice(match.index).match(/^wx\s*\.\s*([a-zA-Z]\w*)/)?.[1]);
@@ -733,10 +742,153 @@ function submitReview(h, id, transition, rejectReasons = []) {
   return h.api.submitReview(h.input({ id, transition, session, expectedState: review.reviewStatus, rejectReasons }));
 }
 
+test('home headlines use original card titles for each archive date and the full brief keeps complete bullets', () => {
+  const { prepare } = require('../../scripts/history/transform.cjs');
+  const { multiDateFixture } = require('../history-preview/fixtures.cjs');
+  const archive = multiDateFixture();
+  const { dataset } = prepare(archive.intel, archive.briefs, archive.sources);
+  const h = harness(dataset);
+  const home = h.page('intel'), brief = h.page('brief');
+  for (const [index, date] of h.api.briefDates.entries()) {
+    brief.onDateChange(input(String(index)));
+    home.onShow();
+    const original = archive.briefs.find(entry => entry.date === date);
+    assert.equal(home.data.briefVM.dateLabel, date);
+    assert.equal(home.data.briefVM.background, '/images/legacy-local/bg-' + (Number(date.slice(8)) % 7 + 1) + '.jpg');
+    assert.equal(home.data.briefVM.total, original.stats.total);
+    assert.equal(home.data.briefVM.headlines[0].text, original.synthCards.政策.title);
+    assert.equal(brief.data.vm.bullets[0].text, original.briefBullets.政策);
+    assert.notEqual(home.data.briefVM.headlines[0].text, brief.data.vm.bullets[0].text);
+  }
+  h.api.setOperatorMode(true);
+  submitReview(h, 'pending-pool', 'rejected');
+  home.onShow();
+  brief.onShow();
+  assert.equal(home.data.briefVM.total, dataset.briefs[dataset.date].stats.total);
+  assert(!home.data.briefVM.headlines.some(row => row.cat === '政策'));
+  assert(!brief.data.vm.bullets.some(row => row.cat === '政策'));
+});
+
+test('favorites toggle the same ID across the feed, sources, shared detail and searchable collection', () => {
+  const h = harness();
+  const home = h.page('intel');
+  const source = h.page('source', { cat: '政策' });
+  const [item] = source.data.list;
+  home.onFavoriteTap(tap({ id: item._id }));
+  source.onShow();
+  assert(source.data.list[0].isFavorited);
+  source.onIntelTap(tap({ id: item._id }));
+  assert(source.data.detailItem.isFavorited);
+  h.page('profile').openFavorites();
+  assert.equal(lastCall(h, 'browse').url, '/pages/favorites/favorites');
+  const favorites = h.page('favorites');
+  favorites.onSearchInput(input('无匹配'));
+  assert.equal(favorites.data.favList.length, 0);
+  favorites.onSearchInput(input(item.source));
+  favorites.onSearchConfirm();
+  assert.deepEqual(favorites.data.favList.map(row => row._id), [item._id]);
+  favorites.onIntelTap(tap({ id: item._id }));
+  assert.equal(favorites.data.detailItem._id, item._id);
+  assert(favorites.data.detailParts.length > 0 && favorites.data.detailAiParts.length > 0);
+  favorites.onFavoriteTap(tap({ id: item._id }));
+  assert.equal(favorites.data.detailItem, null);
+  assert.equal(favorites.data.favList.length, 0);
+  source.onShow();
+  assert(!source.data.detailItem.isFavorited);
+  source.onFavoriteTap(tap({ id: item._id }));
+  home.onShow();
+  assert(h.api.intelDetail(item._id).isFavorited);
+  favorites.onBack();
+  assert.equal(lastCall(h, 'back').url, '/pages/intel/intel');
+});
+
+test('the collection and a cached favorite detail cannot disclose a rejected record or accept the ID again', () => {
+  const { dataset, marketing } = historyMarketingFixture();
+  const h = harness(dataset, marketing);
+  const id = 'policy-one';
+  h.api.toggleFavorite(id);
+  const favorites = h.page('favorites');
+  favorites.onIntelTap(tap({ id }));
+  assert(favorites.data.showDetail);
+  h.api.setOperatorMode(true);
+  submitReview(h, id, 'rejected');
+  favorites.onShow();
+  assert(!favorites.data.showDetail);
+  assert.equal(h.api.isFavorite(id), false);
+  assert.equal(favorites.data.favList.length, 0);
+  assert.throws(() => h.api.intelDetail(id), /不存在/);
+  assert.throws(() => h.api.toggleFavorite(id), /不存在/);
+  favorites.onIntelTap(tap({ id }));
+  assert.equal(favorites.data.detailItem, null);
+});
+
+test('about explains the archive and enables review separately from business role, with page and API guards', () => {
+  const { dataset, marketing } = historyMarketingFixture();
+  const h = harness(dataset, marketing);
+  const profile = h.page('profile'), home = h.page('intel');
+  profile.openAbout();
+  assert.equal(lastCall(h, 'browse').url, '/pages/about/about');
+  const about = h.page('about');
+  assert(about.data.historical);
+  assert.match(read('pages/about/about.wxml'), /模拟银行.*事后研判/);
+  assert.match(read('pages/about/about.wxml'), /本次运行中，重启后清空/);
+  const reviewPage = h.page('review', { id: 'policy-one' });
+  assert.equal(reviewPage.data.operator, false);
+  assert.deepEqual(reviewPage.data.items, []);
+  assert.equal(reviewPage.data.detail, null);
+  h.api.saveSettings(h.input({ role: '总行管理层' }));
+  assert.throws(() => h.api.saveSettings(h.input({ operator: true })), /不可修改/);
+  assert.throws(() => h.api.setOperatorMode('true'), /无效/);
+  for (const work of [() => h.api.navigate('review'), () => h.api.reviewList(), () => h.api.reviewDetail('policy-one'),
+    () => h.api.submitReview(h.input({ id: 'policy-one', transition: 'rejected' }))]) {
+    assert.throws(work, /启用运营演示/);
+  }
+  profile.openNickname();
+  profile.onNicknameInput(input('  新昵称  '));
+  profile.saveNickname();
+  assert.equal(profile.data.nickname, '新昵称');
+  assert.equal(h.api.settings().nickname, '新昵称');
+  about.onToggleOperator();
+  home.onShow();
+  profile.onShow();
+  assert(home.data.operator && profile.data.operator);
+  assert(h.api.reviewList().counts.pending > 0);
+  reviewPage.onShow();
+  reviewPage.onDetail(tap({ id: 'policy-one' }));
+  assert(reviewPage.data.detail);
+  const { session } = h.api.reviewDetail('policy-one');
+  about.onToggleOperator();
+  reviewPage.onShow();
+  assert(!reviewPage.data.operator && reviewPage.data.detail === null);
+  assert.deepEqual(reviewPage.data.items, []);
+  about.onToggleOperator();
+  assert.throws(() => h.api.submitReview(h.input({ id: 'policy-one', expectedState: 'pending',
+    session, transition: 'rejected' })), /状态已更新/);
+  h.app.onLaunch();
+  assert.equal(h.api.operatorMode(), false);
+  assert.equal(h.api.settings().nickname, '');
+  assert.equal(h.api.listFavorites().length, 0);
+});
+
+test('the public app needs no private artwork, with local image bindings inactive in synthetic mode', () => {
+  const h = harness();
+  const intel = h.page('intel'), marketing = h.page('marketing'), profile = h.page('profile');
+  for (const [page, keys] of [[intel, ['brandLogo', 'emptyImage']], [marketing, ['brandLogo', 'emptyImage']],
+    [profile, ['brandLogo', 'starIcon', 'aboutIcon']], [h.page('favorites'), ['emptyImage']]]) {
+    for (const key of keys) assert.equal(page.data[key], '');
+  }
+  assert.equal(intel.data.briefVM.background, '');
+  assert.equal(intel.data.briefVM.headlines.length, 3);
+  assert.equal(h.api.operatorMode(), false);
+  assert.deepEqual(h.forbidden, []);
+  assert.match(fs.readFileSync(path.join(root, '.gitignore'), 'utf8'), /^\/miniprogram\/images\/legacy-local\/$/m);
+});
+
 test('session patches match the original reviewPatch for keep and rejection with the nine stable reason labels', () => {
   const original = require('../../server/cloudbase-recovery/management/review.cjs');
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);
+  h.api.setOperatorMode(true);
   const page = h.page('review');
   assert.deepEqual(page.data.reasons.map(item => item.code), [...original.REJECT_REASONS]);
   assert.deepEqual(page.data.reasons.map(item => item.label), ['与科创无关', '情报扭曲事实', '情报分类错误', 'AI编写效果差',
@@ -765,6 +917,7 @@ test('review shows search and pagination, supports direct detail, and cancellati
       title: '可分页记录 ' + index, source: '回归来源' });
   }
   const h = harness(dataset, marketing);
+  h.api.setOperatorMode(true);
   h.page('profile').openReview();
   assert.equal(lastCall(h, 'browse').url, '/pages/review/review');
   const page = h.page('review');
@@ -801,6 +954,7 @@ test('review shows search and pagination, supports direct detail, and cancellati
 test('invalid or stale reviews leave visibility, briefs, marketing, pending navigation and tasks intact', () => {
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);
+  h.api.setOperatorMode(true);
   const [lead] = h.api.listLeads();
   h.api.adoptLead(lead._id);
   const id = lead.sourceIntelId;
@@ -829,6 +983,7 @@ test('rejecting a featured or backup reference disables its complete category an
   brief.briefBullets.同业 = '不受政策剔除影响';
   for (const id of ['policy-one', 'pending-pool']) {
     const h = harness(dataset);
+    h.api.setOperatorMode(true);
     const initial = plain(h.api.brief());
     const old = plain(h.api.brief('2026-06-08'));
     const home = h.page('intel');
@@ -868,6 +1023,7 @@ test('rejecting a featured or backup reference disables its complete category an
 test('rejection blocks cached marketing details and adoption, preserves a marked todo and removes the source from all ordinary entry points', () => {
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);
+  h.api.setOperatorMode(true);
   const page = h.page('marketing');
   const [lead, nextLead] = h.api.listLeads();
   const id = lead.sourceIntelId;
@@ -917,6 +1073,8 @@ test('reset restores the exact initial history and cannot revive previously deni
     { _id: 'old-ambiguous' });
   const h = harness(dataset, marketing);
   const synthetic = harness();
+  h.api.setOperatorMode(true);
+  synthetic.api.setOperatorMode(true);
   const id = h.api.listLeads()[0].sourceIntelId;
   const synopsis = h => plain([h.api.listIntel(), h.api.brief(), h.api.listLeads(), h.api.reviewList()]);
   const before = synopsis(h);
@@ -926,6 +1084,8 @@ test('reset restores the exact initial history and cannot revive previously deni
   assert(!h.api.intelAvailable(id));
   assert.deepEqual(synopsis(synthetic), other);
   h.app.onLaunch();
+  assert.equal(h.api.operatorMode(), false);
+  h.api.setOperatorMode(true);
   assert.deepEqual(synopsis(h), before);
   assert.equal(h.api.listLeads().length, 3);
   for (const id of ['old-rejection', 'old-ambiguous', 'rejected', 'ambiguous']) {
@@ -989,7 +1149,7 @@ test('historical pages retain original statistics and roles, reject inaccessible
   for (const [index, expected] of ['风险组合', '研究变量', '服务场景'].entries()) {
     brief.onRoleChange({ detail: { value: String(index) } });
     brief.onSynthTap(tap({ cat: '政策' }));
-    assert.match(brief.data.dpRoleNote, /历史 AI 分析/);
+    assert.equal(brief.data.dpRoleNote, brief.data.role + ' · AI 分析');
     assert.equal(partText(brief.data.dpAiParts), expected);
   }
   const marketing = h.page('marketing');

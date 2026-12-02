@@ -10,6 +10,8 @@ const themes = api.industryTags;
 Page({
   data: {
     historical: api.historical, title: config.title, todayDate: api.date, capsuleBottom: 64, headerHeight: 112, scrollHeight: 480,
+    brandLogo: util.legacyImage(api.historical, 'dolphin-smile.png'),
+    emptyImage: util.legacyImage(api.historical, 'dolphin-hello.png'), operator: false,
     cities: config.cities, roles: config.roles, currentCity: '全国', currentRole: config.roles[0],
     categories: ['全部', ...config.categories, '只看重要'], activeCategory: '全部',
     themeIndustries: themes, activeTheme: '', searchText: '', intelList: [],
@@ -20,15 +22,16 @@ Page({
 
   onLoad() {
     const { capsuleBottom, headerHeight, windowHeight } = util.metrics();
-    this.setData({ capsuleBottom, headerHeight, scrollHeight: Math.max(0, windowHeight - headerHeight),
-      briefVM: util.briefView(api.brief(), {}, api.historical) });
+    this.setData({ capsuleBottom, headerHeight, scrollHeight: Math.max(0, windowHeight - headerHeight) });
     this.syncPreferences();
   },
 
   onShow() {
     this.syncPreferences();
-    this.setData({ briefVM: util.briefView(api.brief(), {}, api.historical) });
+    const date = api.briefDate();
+    this.setData({ operator: api.operatorMode(), todayDate: date, briefVM: util.briefView(api.brief(date), {}, api.historical) });
     if (this.data.detailItem && !api.intelAvailable(this.data.detailItem._id)) this.closeDetail();
+    util.syncDetailFavorite(this);
     const pending = api.consumeIntelSelection();
     if (pending) this.openIntel(pending);
   },
@@ -109,6 +112,13 @@ Page({
   onBriefTap() { api.navigate('brief'); },
   onReviewIntel() {
     if (this.data.detailItem) util.action(() => api.navigate('review', this.data.detailItem._id));
+  },
+  onFavoriteTap(event) {
+    util.action(() => {
+      api.toggleFavorite(event.currentTarget.dataset.id);
+      util.syncDetailFavorite(this);
+      this.loadList(this.data.currentPage);
+    });
   },
   onIntelTap(event) { this.openIntel(event.currentTarget.dataset.id); },
   openIntel(id) {

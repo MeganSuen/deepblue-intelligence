@@ -24,6 +24,8 @@ const statusLabel = status => ({ research_only: '研究储备', excluded: '排�
 Page({
   data: {
     historical: api.historical, marketingReady: false,
+    brandLogo: util.legacyImage(api.historical, 'dolphin-smile.png'),
+    emptyImage: util.legacyImage(api.historical, 'dolphin-cheer.png'),
     capsuleBottom: 64, headerHeight: 112, activeTab: 'leads', displayLeads: [], sortedTodos: [], pagedTodos: [],
     leadSearchText: '', todoSearchText: '', refreshing: false, todoPage: 1, todoTotalPages: 1,
     showTodoForm: false, editTodoId: '', todoForm: emptyTodo(), showEditForm: false, editLeadId: '',
@@ -79,7 +81,7 @@ Page({
       this.loadLists();
       util.toast(this.data.historical
         ? result.outcome === 'ADOPTED' ? '已添加核实待办' : '此线索已采纳'
-        : result.outcome === 'ADOPTED' ? '已添加本地跟进待办' : '此样例已采纳');
+        : result.outcome === 'ADOPTED' ? '已添加跟进待办' : '此线索已采纳');
     });
   },
   onIgnoreLead(event) {
@@ -112,7 +114,7 @@ Page({
       } });
     });
     if (config.serviceOptions.includes(name)) this.setData({ showProductInfo: true,
-      productInfo: { name, desc: '此标签示意通用服务方向，用于本地演示。' } });
+      productInfo: { name, desc: '通用服务方向，具体适用条件仍需核实。' } });
   },
   onCloseProductInfo() { this.setData({ showProductInfo: false, productInfo: {} }); },
 
@@ -185,7 +187,7 @@ Page({
   },
   onDeleteTodo(event) {
     const id = event.currentTarget.dataset.id;
-    wx.showModal({ title: '删除本地待办', content: '删除当前演示中的这条待办？',
+    wx.showModal({ title: '删除待办', content: '确认删除这条待办？',
       success: result => {
         if (!result.confirm) return;
         util.action(() => { api.deleteTodo(id); this.loadLists(); });

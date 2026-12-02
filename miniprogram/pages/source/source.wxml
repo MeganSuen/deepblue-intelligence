@@ -7,7 +7,7 @@
 
   <view class="src-head">
     <view class="src-ttl">{{cat}} · 来源情报</view>
-    <view class="src-sub">{{historical && sourceDate ? sourceDate : (historical ? '历史档案' : '合成样例')}} · {{list.length}} 条精选来源</view>
+    <view class="src-sub">{{sourceDate}} · {{list.length}} 条精选来源</view>
   </view>
 
   <view class="src-body">
@@ -33,81 +33,14 @@
                 <text class="meta-source">{{item.source}}</text>
                 <text class="meta-time">{{item.timeText}}</text>
               </view>
+              <text class="favorite-control {{item.isFavorited ? 'star-on' : 'star-off'}}" data-id="{{item._id}}" catchtap="onFavoriteTap" aria-label="{{item.isFavorited ? '取消收藏' : '收藏'}}">{{item.isFavorited ? '★' : '☆'}}</text>
             </view>
           </view>
         </view>
       </view>
 
-      <view wx:if="{{!list.length && !sourceError}}" class="src-empty">{{historical ? '该类暂无可展示的历史来源' : '该类暂无合成来源情报'}}</view>
+      <view wx:if="{{!list.length && !sourceError}}" class="src-empty">暂无可查看的来源</view>
   </view>
 
-  <view wx:if="{{showDetail}}" class="detail-mask" bindtap="closeDetail" catchtouchmove="preventTouchMove"></view>
-  <view wx:if="{{showDetail}}" class="detail-panel {{detailAnimClass}}">
-    <view class="detail-header">
-      <view class="detail-back" bindtap="closeDetail"><text>←</text></view>
-      <text class="review-detail-link" bindtap="onReviewIntel">人工复核 ›</text>
-    </view>
-    <scroll-view scroll-y class="detail-scroll panel-outer">
-      <view class="panel-inner">
-        <view class="detail-tag {{detailItem.categoryStyle}}">{{detailItem.category}}</view>
-        <text class="detail-title">{{detailItem.title}}</text>
-        <text class="detail-time">{{detailItem.source}} · {{detailItem.timeText}}</text>
-        <view class="detail-content detail-md" user-select>
-          <block wx:if="{{detailParts.length > 0}}">
-            <block wx:for="{{detailParts}}" wx:for-item="part" wx:key="idx">
-              <text wx:if="{{part.type === 'text'}}" class="md-text {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
-              <text wx:elif="{{part.type === 'bold'}}" class="md-bold {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
-              <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
-              <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item"><text class="md-bullet">{{part.prefix}}</text><view class="md-list-text"><block wx:for="{{part.inlines}}" wx:for-item="seg" wx:for-index="segIdx" wx:key="segIdx"><text class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text></block></view></view>
-              <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
-              <text wx:elif="{{part.type === 'break'}}">\n</text>
-              <view wx:elif="{{part.type === 'table'}}" class="md-table">
-                <view class="md-thead">
-                  <view class="md-tr">
-                    <text class="md-th" wx:for="{{part.headers}}" wx:for-item="h" wx:key="*this">{{h}}</text>
-                  </view>
-                </view>
-                <view class="md-tbody">
-                  <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
-                    <text class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
-                  </view>
-                </view>
-              </view>
-              <text wx:else>{{part.text}}</text>
-            </block>
-          </block>
-          <text wx:else class="detail-text">{{detailItem.detail || detailItem.summary}}</text>
-        </view>
-        <view wx:if="{{detailAiParts.length > 0}}" class="ai-analysis-block">
-          <view class="ai-analysis-header">
-            <text class="ai-analysis-badge">{{historical ? '历史 AI 分析' : '样例分析'}}</text>
-            <text class="ai-analysis-note">仅供参考</text>
-          </view>
-          <view class="ai-analysis-body">
-            <block wx:for="{{detailAiParts}}" wx:for-item="part" wx:key="idx">
-              <text wx:if="{{part.type === 'text'}}" class="md-text {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
-              <text wx:elif="{{part.type === 'bold'}}" class="md-bold {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
-              <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
-              <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item"><text class="md-bullet">{{part.prefix}}</text><view class="md-list-text"><block wx:for="{{part.inlines}}" wx:for-item="seg" wx:for-index="segIdx" wx:key="segIdx"><text class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text></block></view></view>
-              <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
-              <text wx:elif="{{part.type === 'break'}}">\n</text>
-              <view wx:elif="{{part.type === 'table'}}" class="md-table">
-                <view class="md-thead">
-                  <view class="md-tr">
-                    <text class="md-th" wx:for="{{part.headers}}" wx:for-item="h" wx:key="*this">{{h}}</text>
-                  </view>
-                </view>
-                <view class="md-tbody">
-                  <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
-                    <text class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
-                  </view>
-                </view>
-              </view>
-              <text wx:else>{{part.text}}</text>
-            </block>
-          </view>
-        </view>
-      </view>
-    </scroll-view>
-  </view>
+  <include src="../../templates/intel-detail.wxml" />
 </view>

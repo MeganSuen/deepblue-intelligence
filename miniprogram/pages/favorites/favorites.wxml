@@ -1,0 +1,44 @@
+<view class="fav-page">
+  <view class="fav-header" style="padding-top:{{capsuleBottom}}px">
+    <view class="fav-header-inner">
+      <view class="fav-back" bindtap="onBack"><text>←</text></view>
+      <text class="fav-title">我的收藏</text>
+    </view>
+    <view class="search-bar">
+      <view class="search-input-wrap">
+        <text class="search-icon">🔍</text>
+        <input class="search-input" placeholder="搜索收藏（标题、内容或来源）" value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search" />
+      </view>
+    </view>
+  </view>
+  <scroll-view scroll-y="{{!showDetail}}" class="fav-scroll">
+    <view class="intel-list">
+      <view class="intel-card {{item.isRead ? 'card-read' : ''}} {{item.importance === 'important' ? 'card-important' : ''}}"
+        wx:for="{{favList}}" wx:key="_id" data-id="{{item._id}}" bindtap="onIntelTap">
+        <view class="bar {{item.importance === 'important' ? 'bar-red' : 'bar-blue'}}"></view>
+        <view class="card-body">
+          <view class="card-top">
+            <view class="dot {{item.importance === 'important' ? 'dot-red' : 'dot-blue'}}"></view>
+            <view class="tag {{item.categoryStyle}}">{{item.category}}</view>
+            <text wx:if="{{item.isNational}}" class="geo-tag">全国</text>
+          </view>
+          <view class="card-title">{{item.title}}</view>
+          <view class="card-summary">{{item.summary}}</view>
+          <view class="card-bottom">
+            <view class="meta">
+              <text class="meta-source">{{item.source}}</text>
+              <text class="meta-time">{{item.timeText}}</text>
+            </view>
+            <text class="favorite-control star-on" data-id="{{item._id}}" catchtap="onFavoriteTap" aria-label="取消收藏">★</text>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view wx:if="{{!favList.length}}" class="empty-state">
+      <image wx:if="{{emptyImage}}" class="empty-dolphin" src="{{emptyImage}}" mode="aspectFit" />
+      <text class="empty-text">{{searchText ? '没有匹配的收藏' : '还没有收藏任何情报'}}</text>
+      <text wx:if="{{!searchText}}" class="empty-sub">在情报列表点 ☆ 即可收藏</text>
+    </view>
+  </scroll-view>
+  <include src="../../templates/intel-detail.wxml" />
+</view>

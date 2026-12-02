@@ -5,7 +5,9 @@
     "pages/source/source",
     "pages/marketing/marketing",
     "pages/profile/profile",
-    "pages/review/review"
+    "pages/review/review",
+    "pages/favorites/favorites",
+    "pages/about/about"
   ],
   "window": {
     "navigationStyle": "custom",

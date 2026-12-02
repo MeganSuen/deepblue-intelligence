@@ -1,17 +1,28 @@
 <view class="page-container">
     <view class="page-header" style="padding-top:{{capsuleBottom}}px">
-      <view class="header-inner"><view class="header-left"><view class="header-logo offline-mark"></view><text class="header-title">我的设置</text></view></view>
+      <view class="header-inner"><view class="header-left"><image wx:if="{{brandLogo}}" class="header-logo" src="{{brandLogo}}" mode="aspectFit" /><text class="header-title">我的设置</text></view></view>
     </view>
 
     <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="main-scroll" style="padding-top:{{headerHeight}}px">
       <view class="stat-card">
-        <view class="sc-item">
-          <text class="sc-label">{{historical ? '本地历史情报' : '本地合成演示'}}</text>
-          <text class="offline-note">偏好仅保留到本次运行</text>
+        <view class="sc-item" bindtap="openFavorites">
+          <image wx:if="{{starIcon}}" class="sc-icon" src="{{starIcon}}" mode="aspectFit" />
+          <text wx:else class="sc-symbol sc-star">☆</text>
+          <text class="sc-label">收藏列表</text>
+        </view>
+        <view class="sc-div"></view>
+        <view class="sc-item" bindtap="openAbout">
+          <image wx:if="{{aboutIcon}}" class="sc-icon" src="{{aboutIcon}}" mode="aspectFit" />
+          <text wx:else class="sc-symbol">ⓘ</text>
+          <text class="sc-label">关于说明</text>
         </view>
       </view>
       <text class="sec-title">个性化设置</text>
       <view class="setting-group">
+        <view class="setting-row" bindtap="openNickname">
+          <text class="sr-label">昵称</text>
+          <view class="sr-val"><text>{{nickname || '未设置'}}</text><text class="sr-arrow">›</text></view>
+        </view>
         <view class="setting-row" bindtap="openCity">
           <text class="sr-label">所在城市</text>
           <view class="sr-val"><text>{{currentCity}}</text><text class="sr-arrow">›</text></view>
@@ -31,7 +42,8 @@
           </view>
         </view>
       </view>
-      <view class="setting-group">
+      <text wx:if="{{operator}}" class="sec-title">运营演示</text>
+      <view wx:if="{{operator}}" class="setting-group">
         <view class="setting-row" bindtap="openReview">
           <text class="sr-label">人工情报复核</text>
           <text class="sr-arrow">›</text>
@@ -39,6 +51,14 @@
       </view>
       <view class="safe-bottom"></view>
     </scroll-view>
+
+    <view wx:if="{{showNicknamePicker}}" class="mask" bindtap="closePicker">
+      <view class="sheet" catchtap="stopPropagation">
+        <text class="sheet-title">设置昵称</text>
+        <input class="nickname-input" value="{{nicknameInput}}" maxlength="20" placeholder="输入昵称（最多20字）" bindinput="onNicknameInput" bindconfirm="saveNickname" />
+        <view class="nickname-save-btn" bindtap="saveNickname">保存</view>
+      </view>
+    </view>
 
     <view wx:if="{{showCityPicker}}" class="mask" bindtap="closePicker">
       <view class="sheet" catchtap="stopPropagation">

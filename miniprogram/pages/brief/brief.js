@@ -14,7 +14,7 @@ Page({
   onLoad() {
     const { statusBarHeight, capsuleBottom } = util.metrics();
     this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight });
-    this.showDate(api.date);
+    this.showDate(api.briefDate());
     this.syncRole();
   },
 
@@ -29,11 +29,12 @@ Page({
     const date = this.data.dates[index];
     if (!api.historical || !date || date === this.brief.date) return;
     this.closeDetail();
+    api.selectBriefDate(date);
     this.showDate(date);
   },
 
   onShow() {
-    this.showDate(this.brief?.date || api.date);
+    this.showDate(api.briefDate());
     this.syncRole();
   },
 
@@ -60,7 +61,7 @@ Page({
     const role = this.data.role;
     this.setData({ showDetail: true, detailAnimClass: 'dp-slide-in',
       dpTitle: card.title, dpParts: util.parts(card.detail), dpAiParts: util.parts(card.aiAnalysis[role]),
-      dpRoleNote: role + (api.historical ? ' · 历史 AI 分析' : ' · 合成样例视角') });
+      dpRoleNote: role + ' · AI 分析' });
   },
   closeDetail() {
     this.detailCategory = null;
