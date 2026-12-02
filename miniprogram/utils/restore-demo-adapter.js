@@ -11,10 +11,13 @@ const briefDates = Object.freeze(historical ? Object.keys(dataset.briefs) : [dat
 const historicalOperations = new Set([
   'settings', 'saveSettings', 'listIntel', 'intelDetail', 'brief', 'briefSources', 'consumeIntelSelection',
   'marketingReady', 'listLeads', 'leadMatch', 'listTodos', 'adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo',
-  'intelAvailable', 'reviewList', 'reviewDetail', 'submitReview'
+  'intelAvailable', 'listFavorites', 'isFavorite', 'toggleFavorite',
+  'briefDate', 'selectBriefDate', 'operatorMode', 'setOperatorMode', 'reviewList', 'reviewDetail', 'submitReview'
 ]);
 const historicalActions = new Set(['adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo']);
+const reviewOperations = new Set(['reviewList', 'reviewDetail', 'submitReview']);
 const tabs = Object.freeze({ intel: '/pages/intel/intel', marketing: '/pages/marketing/marketing', profile: '/pages/profile/profile' });
+const pages = Object.freeze({ brief: '/pages/brief/brief', favorites: '/pages/favorites/favorites', about: '/pages/about/about' });
 let state;
 let reviewSession = 0;
 
@@ -72,7 +75,8 @@ function start() {
   state = {
     intel, latestIntelDate: latestIntelDate(intel), briefs, ...review.initReview(intel, ++reviewSession),
     leads, marketingReady: !historical || leads.length > 0, todos: historical ? [] : copy(dataset.todos),
-    settings: { city: '全国', role: config.roles[0], industries: [] }, read: new Set(), pendingIntel: null, nextTodo: 1
+    settings: { city: '全国', role: config.roles[0], industries: [], nickname: '' },
+    briefDate: dataset.date, operator: false, favorites: new Set(), read: new Set(), pendingIntel: null, nextTodo: 1
   };
 }
 
@@ -159,7 +163,7 @@ function pendingLead(id) {
 }
 
 function viewIntel(item) {
-  return { ...copy(item), isRead: state.read.has(item._id) };
+  return { ...copy(item), isRead: state.read.has(item._id), isFavorited: state.favorites.has(item._id) };
 }
 
 function viewTodo(todo) {
@@ -169,11 +173,12 @@ function viewTodo(todo) {
 const operations = Object.freeze({
   settings: () => copy(state.settings),
   saveSettings(patch) {
-    const allowed = ['city', 'role', 'industries'];
+    const allowed = ['city', 'role', 'industries', 'nickname'];
     if (Object.keys(patch).some(key => !allowed.includes(key))) refuse('此设置不可修改');
     const updated = copy(state.settings);
     if ('city' in patch) updated.city = choose(patch.city, config.cities);
     if ('role' in patch) updated.role = choose(patch.role, config.roles);
+    if ('nickname' in patch) updated.nickname = clean(patch.nickname, 20);
     if ('industries' in patch) {
       updated.industries = listChoices(patch.industries, config.industries, config.industryPreferenceLimit);
     }
@@ -199,12 +204,36 @@ const operations = Object.freeze({
     return viewIntel(item);
   },
   intelAvailable: ({ id }) => state.intel.some(item => item._id === id),
+  listFavorites({ search = '' }) {
+    const query = clean(search, 100).toLowerCase();
+    const visible = new Map(state.intel.map(item => [item._id, item]));
+    return [...state.favorites].reverse().map(id => visible.get(id))
+      .filter(item => item && (!query || [item.title, item.summary, item.detail, item.source].join(' ').toLowerCase().includes(query)))
+      .map(viewIntel);
+  },
+  isFavorite: ({ id }) => state.favorites.has(id),
+  toggleFavorite({ id }) {
+    row(state.intel, id);
+    if (state.favorites.delete(id)) return false;
+    state.favorites.add(id);
+    return true;
+  },
+  operatorMode: () => state.operator,
+  setOperatorMode({ enabled }) {
+    if (typeof enabled !== 'boolean') refuse('运营模式设置无效');
+    if (state.operator !== enabled) {
+      state.operator = enabled;
+      state.reviewSession = ++reviewSession;
+    }
+  },
   reviewList: filters => review.listReview(state, filters),
   reviewDetail: input => copy(review.reviewDetail(state, input)),
   submitReview(input) {
     state = review.applyReview(state, input, new Date().toISOString(), config.categories);
   },
   brief: ({ date = dataset.date }) => copy(state.briefs[choose(date, briefDates)]),
+  briefDate: () => state.briefDate,
+  selectBriefDate({ date }) { state.briefDate = choose(date, briefDates); },
   briefSources({ category, date = dataset.date }) {
     const brief = state.briefs[choose(date, briefDates)];
     return brief.featured[choose(category, config.categories)].map(id => viewIntel(row(state.intel, id)));
@@ -285,12 +314,19 @@ function request(operation, input = {}) {
     refuse('历史营销数据尚未接入或未准备好');
   }
   if (!input || Object.getPrototypeOf(input) !== Object.prototype) refuse('操作参数有误');
+  if (reviewOperations.has(operation)) requireOperator();
   return operations[operation](input);
 }
 
+function requireOperator() {
+  if (!state.operator) refuse('请先在关于说明启用运营演示');
+}
+
 function navigate(page, selection, date) {
-  if (page === 'brief' && selection === undefined && date === undefined) return wx.navigateTo({ url: '/pages/brief/brief' });
+  if (typeof page === 'string' && selection === undefined && date === undefined &&
+      Object.prototype.hasOwnProperty.call(pages, page)) return wx.navigateTo({ url: pages[page] });
   if (page === 'review' && date === undefined) {
+    requireOperator();
     const query = selection === undefined ? '' : '?id=' + encodeURIComponent(row(state.intel, selection)._id);
     return wx.navigateTo({ url: '/pages/review/review' + query });
   }

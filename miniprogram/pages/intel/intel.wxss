@@ -3,8 +3,11 @@
 .page-container { min-height: 100vh; background: #0B2748; }
 /* 任务2 吸顶:情报页头部改实心(覆盖 app.wxss 渐变透明,钉住时底边不再透出内容);仅本页生效 */
 .page-header { background: #0F2A4A; }
+.page-header .header-left { gap: 8rpx; }
+.page-header .header-title { font-size: 27rpx; white-space: nowrap; }
+.page-header .header-right { gap: 12rpx; white-space: nowrap; }
 .city-btn { color: rgba(255,255,255,0.9); font-size: 26rpx; }
-.role-btn { color: rgba(255,255,255,0.9); font-size: 26rpx; margin-left: 16rpx; padding: 4rpx 12rpx; background: rgba(255,255,255,0.15); border-radius: 8rpx; }
+.role-btn { color: rgba(255,255,255,0.9); font-size: 24rpx; padding: 4rpx 8rpx; background: rgba(255,255,255,0.15); border-radius: 8rpx; }
 .header-greeting { display: block; font-size: 24rpx; color: rgba(255,255,255,0.75); padding: 8rpx 24rpx 4rpx; }
 
 /* 摘要卡片 */
@@ -45,6 +48,9 @@
 .brief-content { position: relative; z-index: 3; padding: 26rpx 30rpx 24rpx; }
 .brief-kicker { font-size: 20rpx; letter-spacing: 4rpx; color: #E8C77A; font-weight: 600; }
 .brief-title { font-size: 38rpx; font-weight: 700; color: #FFFFFF; margin: 10rpx 0 18rpx; letter-spacing: 1rpx; text-shadow: 0 2rpx 12rpx rgba(0,0,0,0.55); }
+.brief-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12rpx; }
+.brief-date { flex: none; color: #e1ebf8; white-space: nowrap; font-size: 24rpx; }
+.brief-headline { flex: 1; min-width: 0; color: #fff; font-size: 27rpx; line-height: 1.45; overflow-wrap: anywhere; }
 .brief-bullet { display: flex; align-items: flex-start; margin-bottom: 14rpx; }
 .brief-tag { flex: none; font-size: 19rpx; font-weight: 700; padding: 3rpx 12rpx; border-radius: 8rpx; margin: 2rpx 12rpx 0 0; }
 .brief-tag-policy { background: rgba(91,141,214,0.30); color: #CFE0FA; }

@@ -8,10 +8,10 @@
   <block wx:if="{{vm}}">
     <view class="bf-head">
       <view class="bf-head-r1">
-        <text class="bf-kicker">DAILY BRIEF · {{historical ? '历史简报' : '合成样例'}}</text>
+        <text class="bf-kicker">DAILY BRIEF</text>
       </view>
       <view class="bf-head-r2">
-        <text class="bf-h1">多角色每日简报</text>
+        <text class="bf-h1">{{historical ? '深蓝简报' : '每日简报'}}</text>
         <picker wx:if="{{historical}}" mode="selector" range="{{dates}}" value="{{dateIndex}}" bindchange="onDateChange">
           <text class="bf-date">{{vm.dateLabel}} ▾</text>
         </picker>
@@ -25,7 +25,7 @@
     <view class="bf-stats">
       <view class="bf-statbox">
         <view class="bf-srow">
-          <view class="bf-srow-l"><text class="bf-snum">{{vm.total}}</text><text class="bf-slabel">{{historical ? '历史收录情报' : '样例收录情报'}}</text></view>
+          <view class="bf-srow-l"><text class="bf-snum">{{vm.total}}</text><text class="bf-slabel">本期收录情报</text></view>
           <view class="bf-legend">
             <view class="bf-lg" wx:for="{{vm.legend}}" wx:key="cat"><text class="bf-dot bf-seg-{{item.cls}}"></text>{{item.cat}} {{item.n}}</view>
           </view>
@@ -38,6 +38,13 @@
     </view>
 
     <view class="bf-body">
+      <view wx:if="{{vm.bullets.length}}" class="bf-syn bf-key-points">
+        <view class="bf-syn-h3">要点速览</view>
+        <view wx:for="{{vm.bullets}}" wx:key="cat" class="bf-key-point">
+          <text class="bf-tag bf-tag-{{item.cls}}">{{item.cat}}</text>
+          <text class="bf-key-text">{{item.text}}</text>
+        </view>
+      </view>
       <block wx:for="{{vm.cards}}" wx:key="cat">
         <view class="bf-sech">
           <text class="bf-tag bf-tag-{{item.cls}}">{{item.cat}}</text>
@@ -55,7 +62,6 @@
       </block>
       <view wx:if="{{vm.reviewWithheld}}" class="bf-tip">{{vm.reviewWithheld}}分类因人工复核暂停展示，原收录统计保留。</view>
       <view wx:if="{{vm.unavailable}}" class="bf-tip">{{vm.unavailable}}分类暂不可展示，收录统计保留档案口径。</view>
-      <view class="bf-tip">{{historical ? '点卡片查看历史分析，点「展开来源」查看已准入的历史情报。' : '点卡片查看样例分析，点「展开来源」查看合成情报。'}}</view>
     </view>
   </block>
 
@@ -90,7 +96,7 @@
         </block>
 
         <view wx:if="{{dpAiParts.length > 0}}" class="dp-aibox">
-          <view class="dp-ai-h">{{historical ? '历史 AI 分析' : '样例分析'}}</view>
+          <view class="dp-ai-h">AI 分析</view>
           <view class="dp-ai-body">
             <block wx:for="{{dpAiParts}}" wx:for-item="part" wx:key="idx">
               <text wx:if="{{part.type === 'text'}}" class="md-text {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>

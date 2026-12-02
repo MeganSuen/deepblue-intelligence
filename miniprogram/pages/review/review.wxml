@@ -17,9 +17,11 @@
       <text class="rv-back" bindtap="onBack">‹ 返回</text>
       <text class="rv-title">人工情报复核</text>
     </view>
-    <view class="rv-note">本地复核演示 · 本次运行有效</view>
+    <view wx:if="{{operator}}" class="rv-note">运营演示 · 复核仅在本次运行有效</view>
   </view>
 
+  <view wx:if="{{!operator}}" class="rv-empty">请从「关于说明」启用运营演示。</view>
+  <block wx:if="{{operator}}">
   <view class="rv-controls">
     <view class="rv-tabs">
       <view wx:for="{{tabs}}" wx:key="status" class="rv-tab {{status === item.status ? 'rv-active' : ''}}" data-status="{{item.status}}" bindtap="onTab">
@@ -67,7 +69,7 @@
         <view class="rv-content-heading">事实正文</view>
         <template is="reviewBody" data="{{parts: detail.facts}}" />
         <view wx:if="{{detail.analysis.length}}" class="rv-analysis">
-          <view class="rv-content-heading">{{historical ? '历史 AI 分析' : '样例分析'}}</view>
+          <view class="rv-content-heading">AI 分析</view>
           <template is="reviewBody" data="{{parts: detail.analysis}}" />
         </view>
       </scroll-view>
@@ -94,4 +96,5 @@
       </view>
     </view>
   </view>
+  </block>
 </view>

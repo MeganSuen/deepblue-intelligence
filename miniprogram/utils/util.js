@@ -1,6 +1,7 @@
 'use strict';
 
 const config = require('./config');
+const api = require('./api');
 
 function metrics() {
   const info = wx.getWindowInfo();
@@ -30,6 +31,15 @@ function detail(item) {
     detailParts: parts(item.detail || item.summary), detailAiParts: parts(item.analysis) };
 }
 
+function legacyImage(historical, filename) {
+  return historical ? '/images/legacy-local/' + filename : '';
+}
+
+function syncDetailFavorite(page) {
+  const { detailItem } = page.data;
+  if (detailItem) page.setData({ detailItem: { ...detailItem, isFavorited: api.isFavorite(detailItem._id) } });
+}
+
 function parts(text) {
   return text ? parseMarkdown(text).map((part, idx) => ({
     ...part, idx,
@@ -41,19 +51,23 @@ function parts(text) {
 function briefView(brief, sources = {}, historical = false) {
   const { total, byCategory, hotTracks } = brief.stats;
   const legend = config.categories.map(cat => ({ cat, cls: config.categoryTone[cat], n: byCategory[cat] }));
+  const visible = config.categories.filter(cat => brief.synthCards[cat] && brief.featured[cat].length);
+  const background = legacyImage(historical, 'bg-' + (Number(brief.date.slice(8, 10)) % 7 + 1) + '.jpg');
   return {
-    total, dateLabel: brief.date, legend, unavailable: (brief.unavailable || []).join('、'),
+    total, dateLabel: brief.date, legend, background, unavailable: (brief.unavailable || []).join('、'),
     reviewWithheld: (brief.reviewWithheld || []).join('、'),
     segs: legend.map(({ cls, n }) => ({ cls, width: total ? 100 * n / total : 0 })),
-    bullets: config.categories.filter(cat => brief.briefBullets[cat])
+    headlines: visible.map(cat => ({ cat, cls: config.categoryTone[cat],
+      text: brief.synthCards[cat].title || brief.briefBullets[cat] })).filter(item => item.text),
+    bullets: visible.filter(cat => brief.briefBullets[cat])
       .map(cat => ({ cat, cls: config.categoryTone[cat], text: brief.briefBullets[cat] })),
     hot: hotTracks.map(track => track.name + ' ' + track.count).join(' · '),
-    cards: config.categories.filter(cat => brief.synthCards[cat]).map(cat => {
+    cards: visible.map(cat => {
       const names = [...new Set((sources[cat] || []).map(item => item.source))];
       const count = brief.featured[cat].length;
       const { title, summary } = brief.synthCards[cat];
       return { cat, title, summary, count, cls: config.categoryTone[cat], jade: cat === '政策',
-        from: names.length ? names.join(' / ') + ' · ' + count + ' 条' : count + (historical ? ' 条历史来源' : ' 条合成来源') };
+        from: names.length ? names.join(' / ') + ' · ' + count + ' 条' : count + ' 条来源' };
     })
   };
 }
@@ -205,4 +219,4 @@ function _parseTable(tableLines) {
   return { type: 'table', headers: headers, rows: rows };
 }
 
-module.exports = { metrics, toast, action, card, detail, parts, briefView };
+module.exports = { metrics, toast, action, card, detail, parts, briefView, legacyImage, syncDetailFavorite };

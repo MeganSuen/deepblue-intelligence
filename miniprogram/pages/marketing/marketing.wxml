@@ -2,19 +2,18 @@
     <view class="page-header" style="padding-top:{{capsuleBottom}}px">
       <view class="header-inner">
         <view class="header-left">
-          <view class="header-logo offline-mark"></view>
+          <image wx:if="{{brandLogo}}" class="header-logo" src="{{brandLogo}}" mode="aspectFit" />
           <text class="header-title">营销助手</text>
         </view>
         <view wx:if="{{!historical && activeTab === 'todos'}}" class="header-right" bindtap="onNewTodo"><text class="add-btn">+ 新建</text></view>
       </view>
-      <view class="offline-note">{{historical ? '历史事后研判 · 当前需求待确认' : '本地合成样例 · R4 工作流尚未接入'}}</view>
       <view class="sub-tabs">
         <view class="sub-tab {{activeTab === 'leads' ? 'stab-active' : ''}}" data-tab="leads" bindtap="onTabSwitch">营销线索</view>
         <view class="sub-tab {{activeTab === 'todos' ? 'stab-active' : ''}}" data-tab="todos" bindtap="onTabSwitch">营销待办</view>
       </view>
     </view>
 
-    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh" class="main-scroll" style="padding-top:{{headerHeight+66}}px">
+    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh" class="main-scroll" style="padding-top:{{headerHeight+31}}px">
 
       <block wx:if="{{activeTab === 'leads'}}">
         <view class="search-bar">
@@ -24,8 +23,8 @@
           </view>
         </view>
         <view wx:if="{{displayLeads.length === 0}}" class="empty-state">
-          <view class="empty-dolphin offline-orb"></view>
-          <view class="empty-text">{{historical ? (marketingReady ? '没有待处理的历史线索' : '历史营销数据未准备好') : '未找到可处理的本地商机样例'}}</view>
+          <image wx:if="{{emptyImage}}" class="empty-dolphin" src="{{emptyImage}}" mode="aspectFit" />
+          <view class="empty-text">{{marketingReady ? '没有待处理的线索' : '暂无可查看的营销线索'}}</view>
         </view>
         <view wx:else class="lead-list">
           <view class="lead-card {{item.urgency === 'urgent' ? 'lead-card-jade' : ''}}" wx:for="{{displayLeads}}" wx:key="_id">
@@ -73,8 +72,8 @@
           </view>
         </view>
         <view wx:if="{{sortedTodos.length === 0}}" class="empty-state">
-          <view class="empty-dolphin offline-orb"></view>
-          <view class="empty-text"><text>还没有待办事项</text><text>\n</text><text>{{historical ? '可从历史线索采纳核实待办' : '可以从营销线索中采纳，或点右上角 + 新建'}}</text></view>
+          <image wx:if="{{emptyImage}}" class="empty-dolphin" src="{{emptyImage}}" mode="aspectFit" />
+          <view class="empty-text"><text>还没有待办事项</text><text>\n</text><text>{{historical ? '可采纳线索，创建核实待办' : '可以从营销线索中采纳，或点右上角 + 新建'}}</text></view>
         </view>
         <block wx:else>
           <view class="todo-list">
@@ -112,7 +111,6 @@
         </block>
       </block>
 
-      <view wx:if="{{historical}}" class="session-note">本次运行期间有效，重启后恢复初始状态</view>
       <view class="safe-bottom"></view>
     </scroll-view>
 
@@ -120,11 +118,11 @@
       <view class="todo-form" catchtap="stopPropagation">
         <text class="sheet-title">{{editTodoId ? '修改待办' : '新建待办'}}</text>
         <view wx:if="{{!historical}}" class="fi"><text class="fl">标题 *</text><input class="finput" placeholder="输入待办标题" maxlength="100" value="{{todoForm.title}}" data-f="title" bindinput="onFormInput"/></view>
-        <view wx:if="{{!historical}}" class="fi"><text class="fl">对象</text><input class="finput" placeholder="输入合成对象" maxlength="80" value="{{todoForm.targetOrg}}" data-f="targetOrg" bindinput="onFormInput"/></view>
+        <view wx:if="{{!historical}}" class="fi"><text class="fl">对象</text><input class="finput" placeholder="输入跟进对象" maxlength="80" value="{{todoForm.targetOrg}}" data-f="targetOrg" bindinput="onFormInput"/></view>
         <view class="fi"><text class="fl">截止日期（可不填）</text><picker mode="date" value="{{todoForm.deadline}}" bindchange="onDateChange"><view class="finput fpick">{{todoForm.deadline || '选择日期'}}</view></picker></view>
         <text wx:if="{{historical && todoForm.deadline}}" class="clear-deadline" bindtap="onClearDeadline">清除日期</text>
-        <view wx:if="{{!historical}}" class="fi"><text class="fl">地点</text><input class="finput" placeholder="手动填写合成地点" maxlength="80" value="{{todoForm.location}}" data-f="location" bindinput="onFormInput"/></view>
-        <view class="fi"><text class="fl">{{historical ? '人工跟进备注' : '备注'}}</text><input class="finput" placeholder="{{historical ? '填写本次核实安排' : '填写合成备注'}}" maxlength="300" value="{{todoForm.remark}}" data-f="remark" bindinput="onFormInput"/></view>
+        <view wx:if="{{!historical}}" class="fi"><text class="fl">地点</text><input class="finput" placeholder="填写地点" maxlength="80" value="{{todoForm.location}}" data-f="location" bindinput="onFormInput"/></view>
+        <view class="fi"><text class="fl">{{historical ? '跟进备注' : '备注'}}</text><input class="finput" placeholder="填写跟进安排" maxlength="300" value="{{todoForm.remark}}" data-f="remark" bindinput="onFormInput"/></view>
         <view class="form-btns">
           <view class="fbtn-cancel" bindtap="onCancelForm">取消</view>
           <view class="fbtn-save" bindtap="onSaveTodo">保存</view>

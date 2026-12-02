@@ -98,8 +98,10 @@ function applyReview(state, input, now, categories) {
     return { ...state, reviews };
   }
   reviews.set(id, { ...patch, rejected: true, isReverseExample: true, rejectReasons: [...rejectReasons] });
+  const favorites = new Set(state.favorites);
+  favorites.delete(id);
   return {
-    ...state, reviews,
+    ...state, reviews, favorites,
     intel: state.intel.filter(item => item._id !== id),
     briefs: Object.fromEntries(Object.entries(state.briefs).map(([date, brief]) => [date, withholdBrief(brief, id, categories)])),
     leads: state.leads.map(lead => lead.sourceIntelId === id ? { ...lead, sourceInvalidated: true } : lead),

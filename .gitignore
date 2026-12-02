@@ -19,3 +19,4 @@ recovery-local.private.js
 # Locally initialized Mini Program dataset (public or private)
 /miniprogram/demo-data/active-dataset.js
 /miniprogram/demo-data/active-marketing.js
+/miniprogram/images/legacy-local/

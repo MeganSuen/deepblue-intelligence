@@ -1,0 +1,10 @@
+@import "../intel/intel.wxss";
+
+.fav-page { display: flex; flex-direction: column; height: 100vh; background: #0b2748; }
+.fav-header { flex-shrink: 0; background: #0b2748; }
+.fav-header-inner { display: flex; align-items: center; height: 80rpx; padding: 0 12rpx; }
+.fav-back { width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 44rpx; }
+.fav-title { color: #fff; font-size: 34rpx; font-weight: 600; margin-left: 4rpx; }
+.fav-scroll { flex: 1; height: 0; }
+.fav-page .empty-dolphin { width: 160rpx; height: 160rpx; }
+.empty-sub { color: rgba(255,255,255,0.68); font-size: 24rpx; margin-top: 10rpx; text-align: center; }
