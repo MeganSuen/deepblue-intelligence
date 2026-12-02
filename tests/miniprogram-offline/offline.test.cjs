@@ -10,13 +10,14 @@ const root = path.resolve(__dirname, '../..');
 const mini = path.join(root, 'miniprogram');
 const activeDataset = path.join(mini, 'demo-data/active-dataset.js');
 const activeMarketing = path.join(mini, 'demo-data/active-marketing.js');
+const activeEnrichment = path.join(mini, 'demo-data/active-enrichment.js');
 const names = ['intel', 'brief', 'source', 'marketing', 'profile', 'review', 'favorites', 'about'];
 const routes = names.map(name => 'pages/' + name + '/' + name);
 const read = rel => fs.readFileSync(path.join(mini, rel), 'utf8');
 const config = JSON.parse(read('app.json'));
 const nativeMethods = [
   'getWindowInfo', 'getMenuButtonBoundingClientRect', 'createSelectorQuery',
-  'showToast', 'showModal', 'navigateTo', 'switchTab', 'navigateBack'
+  'showToast', 'showModal', 'navigateTo', 'switchTab', 'navigateBack', 'setClipboardData'
 ];
 const nativeElements = new Set(['page-meta', 'view', 'block', 'text', 'image', 'input', 'scroll-view', 'picker', 'textarea', 'template']);
 const directions = new Set(['browse', 'back', 'tab']);
@@ -26,11 +27,11 @@ function modulePath(parent, request) {
   const candidate = path.resolve(path.dirname(parent), request);
   const file = candidate.endsWith('.js') ? candidate : candidate + '.js';
   assert(file.startsWith(mini + path.sep), 'Module escaped the mini program');
-  assert([activeDataset, activeMarketing].includes(file) || fs.statSync(file).isFile(), 'Missing local module ' + request);
+  assert([activeDataset, activeMarketing, activeEnrichment].includes(file) || fs.statSync(file).isFile(), 'Missing local module ' + request);
   return file;
 }
 
-function harness(datasetOverride, marketingOverride, clock = Date) {
+function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOverride) {
   const modules = new Map();
   const definitions = new Map();
   const calls = [];
@@ -54,6 +55,7 @@ function harness(datasetOverride, marketingOverride, clock = Date) {
       };
       return query;
     },
+    setClipboardData({ data }) { calls.push({ kind: 'clipboard', data }); },
     showToast({ title }) { calls.push({ kind: 'toast', title }); },
     showModal({ success }) { calls.push({ kind: 'modal' }); success({ confirm: true }); },
     navigateTo({ url }) { record('browse', url); stack.push(url); },
@@ -85,11 +87,12 @@ function harness(datasetOverride, marketingOverride, clock = Date) {
 
   function load(file) {
     if (modules.has(file)) return modules.get(file).exports;
+    if (file === activeEnrichment && enrichmentOverride === undefined) throw new Error('Missing local enrichment fixture');
     if (file === activeMarketing && marketingOverride === undefined) throw new Error('Missing local marketing fixture');
     const source = file === activeDataset
       ? datasetOverride ? 'module.exports = ' + JSON.stringify(datasetOverride)
         : "module.exports = { ...require('./fixtures'), mode: 'SYNTHETIC' };"
-      : file === activeMarketing ? 'module.exports = ' + JSON.stringify(marketingOverride) : fs.readFileSync(file, 'utf8');
+      : file === activeMarketing ? 'module.exports = ' + JSON.stringify(marketingOverride) : file === activeEnrichment ? 'module.exports = ' + JSON.stringify(enrichmentOverride) : fs.readFileSync(file, 'utf8');
     const module = { exports: {} };
     modules.set(file, module);
     const factory = new vm.Script('(function(require,module,exports){\n' + source + '\n})', { filename: file }).runInContext(context);
@@ -214,7 +217,7 @@ test('app launch is synthetic, performs no native I/O, and relaunch resets all c
   h.api.adoptLead('lead-chip');
   h.api.navigate('intel', 'intel-industry-1');
   h.app.onLaunch();
-  assert.deepEqual(plain(h.api.settings()), { city: '全国', role: '总行管理层', industries: [], nickname: '' });
+  assert.deepEqual(plain(h.api.settings()), { city: '全国', district: '', parks: [], role: '总行管理层', industries: [], nickname: '' });
   assert.equal(h.api.listIntel().some(row => row.isRead), false);
   assert.equal(h.api.listLeads().length, 2);
   assert.equal(h.api.listTodos().length, 2);
@@ -354,7 +357,7 @@ test('profile persists only in-memory city, industries and role across the five 
   page.openIndustry();
   page.toggleIndustry(tap({ v: '高端装备制造' }));
   page.saveIndustry();
-  assert.deepEqual(plain(h.api.settings()), { city: '上海', role: '研究员', industries: ['高端装备制造'], nickname: '' });
+  assert.deepEqual(plain(h.api.settings()), { city: '上海', district: '', parks: [], role: '研究员', industries: ['高端装备制造'], nickname: '' });
   const intel = h.page('intel');
   assert(intel.data.intelList.every(item => ['上海', '全国'].includes(item.city)));
   assert.equal(intel.data.themeIndustries[0], '高端装备制造');
@@ -717,8 +720,8 @@ test('workspace code contains only the allowlisted local native calls and remove
   const forbidden = /\b(?:https?|wss?):\/\/|\bwx[a-f\d]{16}\b|REAL_INTEL_READONLY|INTEL_CLOUD_ENV|recovery-(?:transport|session)|\b(?:wsToken|wsUrl|envId|apiKey|secretId|cloudfunctionRoot)\b|上海银行|上银|Bank of Shanghai|bosc\.(?:cn|com)|本行|我行|行内|深蓝|内部体验|申请体验|科创投联贷|选择权贷款|远期共赢利息贷款|安企贷|孵化贷|@import\s+['"]https?/i;
   const unconnected = /\/pages\/(?:agent|monitor|approval|webview|feedback|welcome)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
-    ![activeDataset, activeMarketing].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 45);
+    ![activeDataset, activeMarketing, activeEnrichment].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
+  assert.equal(code.length, 48);
   assert(code.includes('demo-data/dataset.js'));
   assert(code.includes('utils/intel-ranking.js'));
   for (const rel of code) {
@@ -1125,7 +1128,7 @@ test('historical pages retain original statistics and roles, reject inaccessible
   assert(intel.data.themeIndustries.includes('养老科技'));
   assert(h.api.listIntel(h.input({})).some(row => row._id === 'excluded-theme'));
   assert(h.api.listIntel(h.input({})).some(row => row._id === 'demoted'));
-  assert(!h.api.listIntel(h.input({ industry: '养老科技' })).some(row => row._id === 'excluded-theme'));
+  assert(h.api.listIntel(h.input({ industry: '养老科技' })).some(row => row._id === 'excluded-theme'));
   for (const id of ['rejected', 'ambiguous', 'hidden', 'intel-policy-1']) {
     assert.equal(h.api.listIntel(h.input({ search: id })).length, 0);
     assert.throws(() => h.api.intelDetail(id), /不存在/);
@@ -1193,7 +1196,7 @@ test('home ranking keeps legacy tags and visibility gates while all three archiv
   }
   const visibleIds = Array.from(h.api.listIntel(), row => row._id);
   assert(visibleIds.includes('demoted') && visibleIds.includes('excluded-theme'));
-  assert(!h.api.listIntel(h.input({ industry: '养老科技' })).some(row => row._id === 'excluded-theme'));
+  assert(h.api.listIntel(h.input({ industry: '养老科技' })).some(row => row._id === 'excluded-theme'));
   for (const id of ['rejected', 'ambiguous']) {
     assert(!visibleIds.includes(id));
     assert.equal(h.api.listIntel(h.input({ search: id })).length, 0);
@@ -1241,4 +1244,107 @@ test('brief selection navigates with explicit date and never reuses another date
   const conflict = h.page('source', { cat: '行业', date: '2026-06-08' });
   assert.equal(conflict.data.list.length, 0);
   assert(conflict.data.sourceError);
+});
+
+test('archive weights affect feed order without modifying preference, brief sources or hotspot eligibility', () => {
+  const { enrichmentFixture } = require('../history-preview/enrichment-fixture.cjs');
+  const { dataset, data } = enrichmentFixture();
+  const base = harness(dataset);
+  const h = harness(dataset, undefined, Date, data);
+  const ids = (app, filters) => Array.from(app.api.listIntel(app.input(filters)), row => row._id);
+  assert(ids(base, {}).indexOf('a-without-priority') < ids(base, {}).indexOf('policy-one'));
+  assert(ids(h, {}).indexOf('a-without-priority') > ids(h, {}).indexOf('policy-one'));
+  const { rankIntel } = require('../../miniprogram/utils/intel-ranking');
+  const tied = { category: '政策', city: '全国', importance: 'normal' };
+  const single = { ...tied, _id: 'single-a', industries: ['大模型'] };
+  const multiple = { ...tied, _id: 'two-b', industries: ['大模型', '养老科技'] };
+  assert.deepEqual(rankIntel([multiple, single], h.api.settings(), null, data.operations.priority), [single, multiple]);
+  const synthetic = harness(undefined, undefined, Date, data);
+  assert.equal(synthetic.api.mode, 'SYNTHETIC');
+  assert.deepEqual(plain(synthetic.api.industryThemes()), []);
+  assert.deepEqual(plain(h.api.settings()), plain(base.api.settings()));
+  assert.deepEqual(plain(h.api.brief()), plain(base.api.brief()));
+  assert.deepEqual(Array.from(h.api.briefSources('政策'), row => row._id),
+    Array.from(base.api.briefSources('政策'), row => row._id));
+  assert(ids(h, { industry: '养老科技' }).includes('excluded-theme'));
+  const elder = ids(h, { theme: '养老科技' });
+  assert(!elder.includes('excluded-theme') && elder.includes('demoted'));
+  assert.throws(() => ids(h, { theme: '人工智能' }), /范围/);
+  const page = h.page('intel');
+  page.toggleHotspotMenu(tap());
+  assert(page.data.showThemeMenu);
+  page.onHotspotTap(tap({ industry: '大模型' }));
+  assert.equal(page.data.activeHotspot, '大模型');
+  assert.deepEqual(Array.from(page.data.intelList, row => row._id), ['policy-two']);
+  assert.throws(() => h.api.priorityIndustries(), /启用运营演示/);
+  h.api.setOperatorMode(true);
+  assert.deepEqual(plain(h.api.priorityIndustries()), [{ industry: '养老科技', weight: 7 }, { industry: '大模型', weight: 7 }]);
+});
+
+test('district and parks use exact city scope, reset dependent choices and retain national sources', () => {
+  const { enrichmentFixture } = require('../history-preview/enrichment-fixture.cjs');
+  const { dataset, data } = enrichmentFixture();
+  const h = harness(dataset, undefined, Date, data);
+  const ids = () => Array.from(h.api.listIntel(), row => row._id);
+  const profile = h.page('profile');
+  const home = h.page('intel');
+  profile.selectCity(tap({ v: '上海' }));
+  profile.openDistrict();
+  assert.deepEqual(plain(profile.data.districts), ['示例东区', '示例西区']);
+  profile.selectDistrict(tap({ v: '示例东区' }));
+  assert(!ids().includes('pending-pool') && ids().includes('policy-one'));
+  assert(ids().includes('demoted'));
+  profile.openPark();
+  profile.togglePark(tap({ v: '同名园' }));
+  profile.togglePark(tap({ v: '另一园' }));
+  profile.togglePark(tap({ v: '另一园' }));
+  profile.saveParks();
+  assert.deepEqual(plain(h.api.settings().parks), ['同名园']);
+  assert(!ids().includes('policy-two') && !ids().includes('pending-pool') && ids().includes('policy-one'));
+  home.setData({ currentPage: 2 });
+  home.onShow();
+  assert.equal(home.data.currentPage, 1);
+  profile.selectDistrict(tap({ v: '示例西区' }));
+  assert.deepEqual(plain(h.api.settings().parks), []);
+  profile.selectCity(tap({ v: '北京' }));
+  assert.equal(h.api.settings().district, '');
+  assert(!ids().includes('combined-city'));
+  assert.throws(() => h.api.saveSettings(h.input({ district: '示例西区' })), /范围/);
+  assert.deepEqual(Array.from(h.api.listIntel(h.input({ search: '示例器件公司' }))), []);
+  profile.selectCity(tap({ v: '全国' }));
+  for (const search of ['示例器件公司', '同名园', '合成发布者']) {
+    assert(Array.from(h.api.listIntel(h.input({ search })), row => row._id).includes('policy-one'));
+  }
+});
+
+test('copy actions share the visible ID gate across intel, source and favorites', () => {
+  const { enrichmentFixture } = require('../history-preview/enrichment-fixture.cjs');
+  const { dataset, data, records } = enrichmentFixture();
+  const h = harness(dataset, undefined, Date, data);
+  const home = h.page('intel');
+  const source = h.page('source', { cat: '政策', date: h.api.date });
+  const favorites = h.page('favorites');
+  const id = 'policy-one';
+  const good = tap({ id, kind: 'source' });
+  const content = tap({ id, kind: 'content' });
+  for (const page of [home, source, favorites]) {
+    page.onCopyIntel(good);
+    assert.equal(lastCall(h, 'clipboard').data, records[id].originalUrl);
+    page.onCopyIntel(content);
+    assert.match(lastCall(h, 'clipboard').data, /AI 分析.*仅供参考/);
+  }
+  const count = h.calls.filter(call => call.kind === 'clipboard').length;
+  home.onCopyIntel(tap({ id: 'policy-two', kind: 'source' }));
+  assert.equal(lastCall(h, 'toast').title, '暂无原文链接');
+  assert.equal(h.calls.filter(call => call.kind === 'clipboard').length, count);
+  h.api.toggleFavorite(id);
+  h.api.setOperatorMode(true);
+  submitReview(h, id, 'rejected');
+  for (const page of [home, source, favorites]) {
+    page.onCopyIntel(good);
+    page.onCopyIntel(content);
+  }
+  assert.equal(h.calls.filter(call => call.kind === 'clipboard').length, count);
+  assert(!h.api.isFavorite(id));
+  assert.deepEqual(h.forbidden, []);
 });

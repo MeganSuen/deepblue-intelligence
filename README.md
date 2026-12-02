@@ -25,6 +25,8 @@
 
 情报首页可从 19 个核心行业中选择最多 5 个关注行业，并按重要性、关注行业、角色、地域及数据集时效排序。偏好仅在本次运行中有效，历史简报保留原统计和来源顺序。
 
+历史数据可通过独立的 Git 忽略模块补充原文链接、企业、区园信息和历史字典标签。区园选项来自档案覆盖。档案中的重点产业权重在现有推荐评分上追加单条最高权重，独立产业热点沿用档案的热点排除标记。私有补充使用初始化器的 \`--enrich\` 模式，需提供三份导出文件及其 SHA-256 和已有历史模块的 SHA-256。该模式只生成补充模块。
+
 本地营销页可展示绑定历史数据版本的 SimBank 待核线索，并将其采纳为本次运行内的核实待办。私有投影与历史数据分别受 Git 忽略，合成初始化会准备空营销模块。历史匹配属于事后研判，采纳只记录人工核实安排。
 
 人工情报复核可从「我的」或情报详情打开。剔除会暂停相关简报分类、停用营销线索，并保留已采纳待办及来源失效标记。复核仅在本次运行内有效，原始数据和简报统计保留。
@@ -44,6 +46,8 @@ This repository includes the R1 financial intelligence workflow, the R3 multi-ro
 The native WeChat Mini Program loads a locally initialized dataset in the main project. On a fresh checkout, run `node scripts/prepare-history-preview.cjs --synthetic` once to initialize the public fixtures. The main project compiles directly once a dataset is initialized. A separate initializer mode converts private historical exports to the Git-ignored dataset. Live workflow integration and model content quality evaluation are pending.
 
 The intelligence feed ranks matching items by importance, up to five interests selected from 19 core industries, business role, city, and recency within the dataset. Preferences last for the current session. Historical briefs retain their original totals and source order.
+
+A separate Git-ignored module restores source links, company and locality metadata, and historical dictionary matches. District and park options reflect archive coverage. The feed applies the highest matching archived priority weight per item. Featured industry topics apply their own archive exclusion flag. The initializer's \`--enrich\` mode takes the three exports and their SHA-256 fingerprints, plus the existing historical module's SHA-256. It writes only the enrichment module.
 
 Local marketing shows SimBank matches pending verification when a private projection matches the historical dataset version. Adopting a lead creates a session-only verification task. The public initializer supplies an empty marketing module alongside the synthetic dataset. Historical matches are retrospective assessments.
 

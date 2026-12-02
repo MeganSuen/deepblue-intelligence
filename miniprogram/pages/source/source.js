@@ -52,6 +52,7 @@ Page({
   onReviewIntel() {
     if (this.data.detailItem) util.action(() => api.navigate('review', this.data.detailItem._id));
   },
+  onCopyIntel: util.copyIntel,
   onFavoriteTap(event) {
     util.action(() => {
       this.refreshSources();

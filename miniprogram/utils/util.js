@@ -40,6 +40,14 @@ function syncDetailFavorite(page) {
   if (detailItem) page.setData({ detailItem: { ...detailItem, isFavorited: api.isFavorite(detailItem._id) } });
 }
 
+function copyIntel(event) {
+  const { id, kind } = event.currentTarget.dataset;
+  action(() => {
+    const data = api.intelCopy(id, kind);
+    wx.setClipboardData({ data, fail: () => toast('复制未完成') });
+  });
+}
+
 function parts(text) {
   return text ? parseMarkdown(text).map((part, idx) => ({
     ...part, idx,
@@ -219,4 +227,4 @@ function _parseTable(tableLines) {
   return { type: 'table', headers: headers, rows: rows };
 }
 
-module.exports = { metrics, toast, action, card, detail, parts, briefView, legacyImage, syncDetailFavorite };
+module.exports = { metrics, toast, action, card, detail, parts, briefView, legacyImage, syncDetailFavorite, copyIntel };

@@ -23,15 +23,27 @@
       <scroll-view class="filter-bar" scroll-x show-scrollbar="{{false}}">
         <view class="filter-track">
           <view
-            class="filter-chip {{activeCategory === item && !activeTheme ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
+            class="filter-chip {{activeCategory === item && !activeTheme && !activeHotspot ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
             wx:for="{{categories}}" wx:key="*this"
             data-cat="{{item}}" bindtap="onCategoryTap">{{item}}</view>
+          <view wx:if="{{hotspots.length}}" class="filter-chip chip-theme {{activeHotspot ? 'chip-active' : ''}}"
+            bindtap="toggleHotspotMenu">{{activeHotspotLabel ? '热点 · ' + activeHotspotLabel : '产业热点'}} ▾</view>
           <view
-            class="filter-chip chip-theme {{activeTheme === t ? 'chip-active' : ''}}"
+            class="filter-chip {{activeTheme === t ? 'chip-active' : ''}}"
             wx:for="{{themeIndustries}}" wx:for-item="t" wx:key="*this"
             data-theme="{{t}}" bindtap="onThemeTap">{{t}}</view>
         </view>
       </scroll-view>
+    </view>
+
+    <view wx:if="{{showThemeMenu}}" class="theme-menu-mask" bindtap="closeHotspotMenu"></view>
+    <view wx:if="{{showThemeMenu}}" class="theme-menu" style="top:{{themeMenuTop}}px">
+      <view class="theme-box">
+        <view wx:for="{{hotspots}}" wx:key="industry" class="theme-subtab {{activeHotspot === item.industry ? 'theme-subtab-on' : ''}}"
+          data-industry="{{item.industry}}" bindtap="onHotspotTap">
+          <view class="theme-bar"></view><text class="theme-txt">{{item.label}}</text>
+        </view>
+      </view>
     </view>
 
     <scroll-view
@@ -82,11 +94,13 @@
       <scroll-view class="filter-bar" scroll-x show-scrollbar="{{false}}">
         <view class="filter-track">
           <view
-            class="filter-chip {{activeCategory === item && !activeTheme ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
+            class="filter-chip {{activeCategory === item && !activeTheme && !activeHotspot ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
             wx:for="{{categories}}" wx:key="*this"
             data-cat="{{item}}" bindtap="onCategoryTap">{{item}}</view>
+          <view wx:if="{{hotspots.length}}" class="filter-chip chip-theme {{activeHotspot ? 'chip-active' : ''}}"
+            bindtap="toggleHotspotMenu">{{activeHotspotLabel ? '热点 · ' + activeHotspotLabel : '产业热点'}} ▾</view>
           <view
-            class="filter-chip chip-theme {{activeTheme === t ? 'chip-active' : ''}}"
+            class="filter-chip {{activeTheme === t ? 'chip-active' : ''}}"
             wx:for="{{themeIndustries}}" wx:for-item="t" wx:key="*this"
             data-theme="{{t}}" bindtap="onThemeTap">{{t}}</view>
         </view>

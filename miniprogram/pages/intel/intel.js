@@ -14,7 +14,7 @@ Page({
     emptyImage: util.legacyImage(api.historical, 'dolphin-hello.png'), operator: false,
     cities: config.cities, roles: config.roles, currentCity: '全国', currentRole: config.roles[0],
     categories: ['全部', ...config.categories, '只看重要'], activeCategory: '全部',
-    themeIndustries: themes, activeTheme: '', searchText: '', intelList: [],
+    themeIndustries: themes, activeTheme: '', hotspots: [], activeHotspot: '', activeHotspotLabel: '', showThemeMenu: false, themeMenuTop: 112, searchText: '', intelList: [],
     currentPage: 1, totalPages: 1, jumpPage: '', filterFixed: false, isCollapsed: false,
     refreshing: false, briefVM: null, showDetail: false, detailItem: null, detailAnimClass: '',
     detailParts: [], detailAiParts: [], showCityPicker: false, showRolePicker: false
@@ -38,10 +38,11 @@ Page({
 
   syncPreferences() {
     const prefs = api.settings();
-    const preferenceKey = JSON.stringify([prefs.city, prefs.role, [...prefs.industries].sort()]);
+    const preferenceKey = JSON.stringify([prefs.city, prefs.district, [...prefs.parks].sort(), prefs.role, [...prefs.industries].sort()]);
     const page = this.preferenceKey === preferenceKey ? this.data.currentPage : 1;
     this.preferenceKey = preferenceKey;
-    this.setData({ currentCity: prefs.city, currentRole: prefs.role,
+    this.setData({ currentCity: prefs.city, cities: api.regionChoices().cities,
+      currentRole: prefs.role, hotspots: api.industryThemes(),
       themeIndustries: [...prefs.industries.filter(name => themes.includes(name)), ...themes.filter(name => !prefs.industries.includes(name))] });
     this.loadList(page);
   },
@@ -74,7 +75,7 @@ Page({
   },
 
   loadList(requestedPage) {
-    const rows = api.listIntel({ category: this.data.activeCategory, search: this.data.searchText, industry: this.data.activeTheme });
+    const rows = api.listIntel({ category: this.data.activeCategory, search: this.data.searchText, industry: this.data.activeTheme, theme: this.data.activeHotspot });
     const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
     const currentPage = Math.max(1, Math.min(requestedPage, totalPages));
     this.setData({ currentPage, totalPages, jumpPage: '', refreshing: false,
@@ -90,13 +91,28 @@ Page({
   onCategoryTap(event) {
     const category = event.currentTarget.dataset.cat;
     if (!this.data.categories.includes(category)) return;
-    this.setData({ activeCategory: category, activeTheme: '' });
+    this.setData({ activeCategory: category, activeTheme: '', activeHotspot: '', activeHotspotLabel: '' });
     this.loadList(1);
   },
   onThemeTap(event) {
     const theme = event.currentTarget.dataset.theme;
     if (!themes.includes(theme)) return;
-    this.setData({ activeCategory: '全部', activeTheme: this.data.activeTheme === theme ? '' : theme });
+    this.setData({ activeCategory: '全部', activeHotspot: '', activeHotspotLabel: '', activeTheme: this.data.activeTheme === theme ? '' : theme });
+    this.loadList(1);
+  },
+  toggleHotspotMenu(event) {
+    const y = event.detail?.y;
+    this.setData({ showThemeMenu: !this.data.showThemeMenu,
+      themeMenuTop: Number.isFinite(y) && y > 0 ? Math.min(y + 12, this.data.headerHeight + this.data.scrollHeight - 120) : this.data.headerHeight });
+  },
+  closeHotspotMenu() { this.setData({ showThemeMenu: false }); },
+  onHotspotTap(event) {
+    const industry = event.currentTarget.dataset.industry;
+    const theme = this.data.hotspots.find(item => item.industry === industry);
+    if (!theme) return;
+    const active = this.data.activeHotspot !== industry;
+    this.setData({ activeCategory: '全部', activeTheme: '', showThemeMenu: false,
+      activeHotspot: active ? industry : '', activeHotspotLabel: active ? theme.label : '' });
     this.loadList(1);
   },
   onPrevPage() { this.loadList(this.data.currentPage - 1); },
@@ -113,6 +129,7 @@ Page({
   onReviewIntel() {
     if (this.data.detailItem) util.action(() => api.navigate('review', this.data.detailItem._id));
   },
+  onCopyIntel: util.copyIntel,
   onFavoriteTap(event) {
     util.action(() => {
       api.toggleFavorite(event.currentTarget.dataset.id);

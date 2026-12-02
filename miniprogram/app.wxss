@@ -104,3 +104,9 @@ page {
 .review-detail-link { margin-left: auto; padding: 12rpx 20rpx; color: #27517d; font-size: 26rpx; }
 .favorite-control { flex: none; font-size: 38rpx; line-height: 1; padding: 10rpx 14rpx; }
 .detail-header .detail-actions { display: flex; align-items: center; }
+
+.archive-detail { margin: 12rpx 0 24rpx; font-size: 24rpx; line-height: 1.55; color: #50647b; overflow-wrap: anywhere; }
+.archive-associations { margin-top: 10rpx; }
+.archive-copy-actions { display: flex; flex-wrap: wrap; align-items: center; margin-top: 8rpx; }
+.archive-copy-button { color: #1e5090; padding: 12rpx 16rpx; margin: 0 12rpx 8rpx 0; background: #e8f0fe; border-radius: 8rpx; }
+.archive-no-link { color: #637487; padding: 12rpx 0; }

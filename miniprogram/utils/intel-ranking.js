@@ -34,7 +34,7 @@ function latestIntelDate(items) {
   return latest;
 }
 
-function rankIntel(items, { industries, role, city }, latestDate) {
+function rankIntel(items, { industries, role, city }, latestDate, priority = {}) {
   const interests = [...new Set(industries)];
   return items.map(item => {
     const date = effectiveDate(item);
@@ -44,7 +44,8 @@ function rankIntel(items, { industries, role, city }, latestDate) {
       : item.city === '全国' ? weights.city.nationwide : 0;
     const age = date === null || latestDate === null ? Infinity : (latestDate - date) / dayMs;
     const recencyScore = weights.recency.find(([withinDays]) => age >= 0 && age <= withinDays)?.[1] ?? 0;
-    const score = (weights.importance[item.importance] ?? 0) + industryScore +
+    const priorityScore = Math.max(0, ...item.industries.map(label => priority[label] ?? 0));
+    const score = priorityScore + (weights.importance[item.importance] ?? 0) + industryScore +
       (weights.role[role]?.[item.category] ?? 0) + cityScore + recencyScore;
     return { item, date: date ?? -Infinity, score };
   }).sort((a, b) => b.score - a.score || b.date - a.date ||
