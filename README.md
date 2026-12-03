@@ -29,6 +29,8 @@
 
 本地营销页可展示绑定历史数据版本的 SimBank 待核线索，并将其采纳为本次运行内的核实待办。私有投影与历史数据分别受 Git 忽略，合成初始化会准备空营销模块。历史匹配属于事后研判，采纳只记录人工核实安排。
 
+营销工作台可查看有来源依据且获准展示的历史建议和历史处理状态。原建议、SimBank 匹配与人工跟进分开记录。同一经营事件的已确认重复建议共享一次采纳。手工待办和人工跟进仅保留在当前会话。历史建议由 \`scripts/prepare-legacy-marketing.cjs\` 依据带指纹的档案及准入决定生成到 Git 忽略的本地模块。
+
 人工情报复核可从「我的」或情报详情打开。剔除会暂停相关简报分类、停用营销线索，并保留已采纳待办及来源失效标记。复核仅在本次运行内有效，原始数据和简报统计保留。
 
 后续演示将使用经审查的公开资料或合成样例，不连接真实银行生产系统。
@@ -50,6 +52,8 @@ The intelligence feed ranks matching items by importance, up to five interests s
 A separate Git-ignored module restores source links, company and locality metadata, and historical dictionary matches. District and park options reflect archive coverage. The feed applies the highest matching archived priority weight per item. Featured industry topics apply their own archive exclusion flag. The initializer's \`--enrich\` mode takes the three exports and their SHA-256 fingerprints, plus the existing historical module's SHA-256. It writes only the enrichment module.
 
 Local marketing shows SimBank matches pending verification when a private projection matches the historical dataset version. Adopting a lead creates a session-only verification task. The public initializer supplies an empty marketing module alongside the synthetic dataset. Historical matches are retrospective assessments.
+
+The marketing workspace can show source-backed, admitted historical advice and archive dispositions. Historical advice, SimBank matches, and manual follow-up are stored separately. Confirmed variants of the same opportunity share one adoption. Manual tasks and edits last for the current session. The legacy initializer requires fingerprinted archive and admission inputs and writes a Git-ignored local module.
 
 Open local intelligence review from Profile or an intelligence detail. Rejection hides affected brief categories and marketing leads, and flags adopted tasks for renewed verification. Reviews last for the current session and preserve the original data and brief totals.
 

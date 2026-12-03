@@ -6,21 +6,27 @@ const { latestIntelDate, rankIntel } = require('./intel-ranking');
 const review = require('./intel-review');
 const { applyEnrichment, sourceLink } = require('./intel-enrichment');
 const geography = require('./intel-geography');
+const { readLegacyProjection, opportunityKey, eventCards } = require('./legacy-marketing');
 const copy = value => JSON.parse(JSON.stringify(value));
 const historical = dataset.mode === 'HISTORICAL';
 const browseIndustries = historical ? [...new Set([...config.industries, ...dataset.industryTags])] : config.industries;
 const storedEnrichment = (() => {
   try { return require('../demo-data/active-enrichment'); } catch { return null; }
 })();
+const storedLegacyMarketing = (() => {
+  try { return require('../demo-data/active-legacy-marketing'); } catch { return null; }
+})();
 const briefDates = Object.freeze(historical ? Object.keys(dataset.briefs) : [dataset.date]);
 const historicalOperations = new Set([
   'settings', 'saveSettings', 'listIntel', 'intelDetail', 'brief', 'briefSources', 'consumeIntelSelection',
-  'marketingReady', 'listLeads', 'leadMatch', 'listTodos', 'adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo',
+  'marketingReady', 'listLeads', 'leadMatch', 'getLead', 'editLead', 'listTodos', 'adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo',
   'intelAvailable', 'listFavorites', 'isFavorite', 'toggleFavorite',
   'intelCopy', 'regionChoices', 'industryThemes', 'priorityIndustries',
   'briefDate', 'selectBriefDate', 'operatorMode', 'setOperatorMode', 'reviewList', 'reviewDetail', 'submitReview'
 ]);
-const historicalActions = new Set(['adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo']);
+const historicalLeadActions = new Set(['adoptLead', 'ignoreLead', 'getLead', 'editLead']);
+const todoFields = ['title', 'targetOrg', 'deadline', 'location', 'remark'];
+const leadFields = ['title', 'remark', 'actionPlan', 'urgency'];
 const reviewOperations = new Set(['reviewList', 'reviewDetail', 'submitReview']);
 const tabs = Object.freeze({ intel: '/pages/intel/intel', marketing: '/pages/marketing/marketing', profile: '/pages/profile/profile' });
 const pages = Object.freeze({ brief: '/pages/brief/brief', favorites: '/pages/favorites/favorites', about: '/pages/about/about' });
@@ -80,7 +86,14 @@ function start() {
   } else {
     briefs[dataset.date].stats = syntheticStats(briefs[dataset.date], intel);
   }
-  const leads = historical ? readMarketing(visible) : copy(dataset.leads);
+  const official = historical ? readMarketing(visible) : [];
+  const archived = historical ? readLegacyProjection(dataset, storedLegacyMarketing, visible, official) : [];
+  const leads = historical ? [...official.map(lead => ({ ...lead, origin: 'simbank' })), ...archived].map(lead => {
+    const source = visible.get(lead.sourceIntelId);
+    return { ...lead, subjectCompany: lead.subjectCompany || source.subjectCompany || '', city: source.city,
+      district: source.district || '', park: lead.park || source.park || '',
+      chainHits: source.chainHits || [], sasacHits: source.sasacHits || [] };
+  }) : copy(dataset.leads);
   state = {
     intel, priority, themes, directory, cities, latestIntelDate: latestIntelDate(intel), briefs, ...review.initReview(intel, ++reviewSession),
     leads, marketingReady: !historical || leads.length > 0, todos: historical ? [] : copy(dataset.todos),
@@ -161,7 +174,9 @@ function row(rows, id) {
 
 function availableLead(id) {
   const lead = row(state.leads, id);
-  if (lead.sourceInvalidated) refuse('此线索来源已剔除');
+  if (lead.sourceInvalidated || (historical && !state.intel.some(item => item._id === lead.sourceIntelId))) {
+    refuse('此线索来源已剔除');
+  }
   return lead;
 }
 
@@ -169,6 +184,11 @@ function pendingLead(id) {
   const lead = availableLead(id);
   if (lead.status !== 'pending') refuse(historical ? '此历史线索已处理' : '此商机样例已处理');
   return lead;
+}
+
+function pendingOpportunity(lead) {
+  const key = opportunityKey(lead);
+  return state.leads.filter(item => item.status === 'pending' && !item.sourceInvalidated && opportunityKey(item) === key);
 }
 
 function matchesSearch(item, query) {
@@ -291,7 +311,12 @@ const operations = Object.freeze({
     return id;
   },
   marketingReady: () => state.marketingReady,
-  listLeads: () => copy(state.leads.filter(item => item.status === 'pending' && !item.sourceInvalidated)),
+  listLeads({ view = 'pending' }) {
+    choose(view, historical ? ['pending', 'adopted', 'ignored'] : ['pending']);
+    const leads = historical ? eventCards(state.leads, view)
+      : state.leads.filter(item => item.status === 'pending' && !item.sourceInvalidated);
+    return copy(leads);
+  },
   leadMatch({ id, matchId }) {
     const lead = pendingLead(id);
     const match = lead.matches?.find(item => item.id === matchId);
@@ -299,49 +324,59 @@ const operations = Object.freeze({
     return copy({ lead, match });
   },
   getLead: ({ id }) => copy(pendingLead(id)),
-  editLead({ id, title, description, urgency, products }) {
+  editLead(input) {
+    const { id, title, description, urgency, products, remark, actionPlan } = input;
     const item = pendingLead(id);
-    const patch = { title: needTitle(title), description: clean(description, 500),
-      urgency: choose(urgency, ['urgent', 'normal', 'watch']), products: listChoices(products, config.serviceOptions, 5) };
-    Object.assign(item, patch);
+    if (historical) {
+      if (Object.keys(input).some(key => key !== 'id' && !leadFields.includes(key))) refuse('只可修改人工跟进内容');
+      item.followUp = { title: clean(title, 80), remark: clean(remark, 300), actionPlan: clean(actionPlan, 300),
+        urgency: choose(urgency, ['', 'urgent', 'normal', 'watch']) };
+    } else {
+      const patch = { title: needTitle(title), description: clean(description, 500),
+        urgency: choose(urgency, ['urgent', 'normal', 'watch']), products: listChoices(products, config.serviceOptions, 5) };
+      Object.assign(item, patch);
+    }
     return copy(item);
   },
   ignoreLead({ id }) {
-    pendingLead(id).status = 'ignored';
+    const lead = pendingLead(id);
+    for (const item of pendingOpportunity(lead)) item.status = 'ignored';
   },
   adoptLead({ id }) {
     const lead = availableLead(id);
     if (lead.status === 'adopted') return { outcome: 'ALREADY_ADOPTED' };
     pendingLead(id);
+    const group = pendingOpportunity(lead);
+    const primary = group.find(item => item.origin === 'simbank') || lead;
+    const followUp = lead.followUp || primary.followUp || group.find(item => item.followUp)?.followUp || {};
     const todo = historical ? {
-      _id: 'follow-up-' + id, title: '核实跟进', targetOrg: lead.subjectCompany,
-      deadline: '', location: '', remark: '', products: copy(lead.products),
-      sourceIntelId: lead.sourceIntelId, sourceTitle: lead.intelTitle, infoDate: lead.infoDate,
-      knowledgeVersion: lead.knowledgeVersion, createdAt: today(), completed: false,
-      matchStatus: 'verify', productIds: lead.matches.filter(match => match.status === 'verify').map(match => match.id)
+      _id: 'follow-up-' + opportunityKey(lead), title: followUp.title || '核实跟进', targetOrg: primary.subjectCompany,
+      deadline: '', location: '', remark: [followUp.remark, followUp.actionPlan].filter(Boolean).join(' · '),
+      products: copy(primary.products), sourceIntelId: primary.sourceIntelId, sourceTitle: primary.intelTitle,
+      infoDate: primary.infoDate, origin: primary.origin, createdAt: today(), completed: false,
+      ...(primary.origin === 'simbank' ? { knowledgeVersion: primary.knowledgeVersion, matchStatus: 'verify',
+        productIds: primary.matches.filter(match => match.status === 'verify').map(match => match.id) } : {})
     } : {
       _id: 'follow-up-' + id, title: '跟进：' + lead.title, targetOrg: lead.subjectCompany, deadline: lead.deadline,
       location: '', remark: lead.description, products: copy(lead.products), sourceIntelId: lead.sourceIntelId,
       sourceTitle: lead.intelTitle, createdAt: dataset.date, completed: false
     };
     state.todos.push(todo);
-    lead.status = 'adopted';
+    for (const item of group) item.status = 'adopted';
     return { outcome: 'ADOPTED', todoId: todo._id };
   },
   listTodos: () => state.todos.map(viewTodo),
   getTodo: ({ id }) => viewTodo(row(state.todos, id)),
   saveTodo(input) {
-    const { id, title, targetOrg, deadline, location, remark } = input;
-    if (historical) {
-      if (!id || Object.keys(input).some(key => !['id', 'deadline', 'remark'].includes(key))) refuse('只可修改核实待办的截止日期与备注');
-      const patch = { deadline: day(deadline), remark: clean(remark, 300) };
-      return viewTodo(Object.assign(row(state.todos, id), patch));
-    }
+    const { id } = input;
+    if (Object.keys(input).some(key => key !== 'id' && !todoFields.includes(key))) refuse('只可修改待办表单内容');
+    const existing = id ? row(state.todos, id) : null;
+    const { title, targetOrg = '', deadline = '', location = '', remark = '' } = { ...existing, ...input };
     const patch = { title: needTitle(title, 100), targetOrg: clean(targetOrg, 80), deadline: day(deadline),
-      location: clean(location, 80), remark: clean(remark, 300) };
-    if (id) return viewTodo(Object.assign(row(state.todos, id), patch));
-    const item = { ...patch, _id: 'manual-' + state.nextTodo++, completed: false, products: [],
-      sourceIntelId: '', sourceTitle: '', createdAt: dataset.date };
+      location: clean(location, 80), remark: clean(remark, historical ? 603 : 300) };
+    if (existing) return viewTodo(Object.assign(existing, patch));
+    const item = { ...patch, _id: 'manual-' + state.nextTodo++, origin: 'manual',
+      completed: false, products: [], sourceIntelId: '', sourceTitle: '', createdAt: today() };
     state.todos.push(item);
     return copy(item);
   },
@@ -357,7 +392,7 @@ const operations = Object.freeze({
 
 function request(operation, input = {}) {
   if (typeof operation !== 'string' || !Object.prototype.hasOwnProperty.call(operations, operation)) refuse('此操作尚未接入本地演示');
-  if (historical && (!historicalOperations.has(operation) || (!state.marketingReady && historicalActions.has(operation)))) {
+  if (historical && (!historicalOperations.has(operation) || (!state.marketingReady && historicalLeadActions.has(operation)))) {
     refuse('历史营销数据尚未接入或未准备好');
   }
   if (!input || Object.getPrototypeOf(input) !== Object.prototype) refuse('操作参数有误');

@@ -123,7 +123,7 @@ test('initializer fingerprints its inputs and Git ignores only the exact active 
   assert.deepEqual(verifiedInput(__filename, hash(bytes)), bytes);
   assert.throws(() => verifiedInput(__filename, 'f'.repeat(64)), /FINGERPRINT_MISMATCH/);
   const cwd = path.resolve(__dirname, '../..');
-  const privatePaths = ['project.private.config.json', 'miniprogram/demo-data/active-dataset.js', 'miniprogram/demo-data/active-marketing.js', 'miniprogram/demo-data/active-enrichment.js'];
+  const privatePaths = ['project.private.config.json', 'miniprogram/demo-data/active-dataset.js', 'miniprogram/demo-data/active-marketing.js', 'miniprogram/demo-data/active-enrichment.js', 'miniprogram/demo-data/active-legacy-marketing.js'];
   assert.deepEqual(execFileSync('git', ['check-ignore', '--', ...privatePaths], { cwd, encoding: 'utf8' })
     .trim().split('\n'), privatePaths);
   assert.throws(() => execFileSync('git', ['check-ignore', '--', 'miniprogram/demo-data/another-dataset.js'], { cwd }),
@@ -135,7 +135,7 @@ test('initializer fingerprints its inputs and Git ignores only the exact active 
   assert.equal(execFileSync('git', ['ls-files', '--', ...privatePaths], { cwd, encoding: 'utf8' }), '');
 });
 
-test('public initialization from an isolated clean repo prepares all three modules and preserves existing private data', t => {
+test('public initialization from an isolated clean repo prepares all four modules and preserves existing private data', t => {
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
@@ -161,20 +161,26 @@ test('public initialization from an isolated clean repo prepares all three modul
   assert.equal(require(marketingModule), null);
   const enrichmentModule = path.join(repo, 'miniprogram/demo-data/active-enrichment.js');
   assert.equal(require(enrichmentModule), null);
+  const legacyModule = path.join(repo, 'miniprogram/demo-data/active-legacy-marketing.js');
+  assert.equal(require(legacyModule), null);
   const applicationData = fs.readFileSync(datasetModule, 'utf8');
   const existingMarketing = fs.readFileSync(marketingModule, 'utf8').replace('null;', '{"mode":"HISTORICAL"};');
   fs.writeFileSync(marketingModule, existingMarketing);
   const existingEnrichment = fs.readFileSync(enrichmentModule, 'utf8').replace('null;', '{"mode":"HISTORICAL"};');
   fs.writeFileSync(enrichmentModule, existingEnrichment);
+  const existingLegacy = fs.readFileSync(legacyModule, 'utf8').replace('null;', '{"mode":"HISTORICAL"};');
+  fs.writeFileSync(legacyModule, existingLegacy);
   assert.deepEqual(JSON.parse(initialize()), { mode: 'SYNTHETIC' });
   assert.equal(fs.readFileSync(marketingModule, 'utf8'), existingMarketing);
   assert.equal(fs.readFileSync(enrichmentModule, 'utf8'), existingEnrichment);
+  assert.equal(fs.readFileSync(legacyModule, 'utf8'), existingLegacy);
   const existingDataset = applicationData.replace(/module\.exports = .*/, 'module.exports = {"mode":"HISTORICAL"};');
   fs.writeFileSync(datasetModule, existingDataset);
   assert.throws(initialize, /EXISTING_DATASET_PRESERVED/);
   assert.equal(fs.readFileSync(datasetModule, 'utf8'), existingDataset);
   assert.equal(fs.readFileSync(marketingModule, 'utf8'), existingMarketing);
   assert.equal(fs.readFileSync(enrichmentModule, 'utf8'), existingEnrichment);
+  assert.equal(fs.readFileSync(legacyModule, 'utf8'), existingLegacy);
 });
 
 test('multiple briefs retain archive statistics and reject an otherwise valid reference from another date', () => {
