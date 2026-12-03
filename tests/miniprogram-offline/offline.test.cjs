@@ -11,6 +11,7 @@ const mini = path.join(root, 'miniprogram');
 const activeDataset = path.join(mini, 'demo-data/active-dataset.js');
 const activeMarketing = path.join(mini, 'demo-data/active-marketing.js');
 const activeEnrichment = path.join(mini, 'demo-data/active-enrichment.js');
+const legacyMarketing = path.join(mini, 'demo-data/active-legacy-marketing.js');
 const names = ['intel', 'brief', 'source', 'marketing', 'profile', 'review', 'favorites', 'about'];
 const routes = names.map(name => 'pages/' + name + '/' + name);
 const read = rel => fs.readFileSync(path.join(mini, rel), 'utf8');
@@ -27,11 +28,11 @@ function modulePath(parent, request) {
   const candidate = path.resolve(path.dirname(parent), request);
   const file = candidate.endsWith('.js') ? candidate : candidate + '.js';
   assert(file.startsWith(mini + path.sep), 'Module escaped the mini program');
-  assert([activeDataset, activeMarketing, activeEnrichment].includes(file) || fs.statSync(file).isFile(), 'Missing local module ' + request);
+  assert([activeDataset, activeMarketing, activeEnrichment, legacyMarketing].includes(file) || fs.statSync(file).isFile(), 'Missing local module ' + request);
   return file;
 }
 
-function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOverride) {
+function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOverride, legacyOverride) {
   const modules = new Map();
   const definitions = new Map();
   const calls = [];
@@ -87,12 +88,13 @@ function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOve
 
   function load(file) {
     if (modules.has(file)) return modules.get(file).exports;
+    if (file === legacyMarketing && legacyOverride === undefined) throw new Error('Missing legacy marketing fixture');
     if (file === activeEnrichment && enrichmentOverride === undefined) throw new Error('Missing local enrichment fixture');
     if (file === activeMarketing && marketingOverride === undefined) throw new Error('Missing local marketing fixture');
     const source = file === activeDataset
       ? datasetOverride ? 'module.exports = ' + JSON.stringify(datasetOverride)
         : "module.exports = { ...require('./fixtures'), mode: 'SYNTHETIC' };"
-      : file === activeMarketing ? 'module.exports = ' + JSON.stringify(marketingOverride) : file === activeEnrichment ? 'module.exports = ' + JSON.stringify(enrichmentOverride) : fs.readFileSync(file, 'utf8');
+      : file === activeMarketing ? 'module.exports = ' + JSON.stringify(marketingOverride) : file === activeEnrichment ? 'module.exports = ' + JSON.stringify(enrichmentOverride) : file === legacyMarketing ? 'module.exports = ' + JSON.stringify(legacyOverride) : fs.readFileSync(file, 'utf8');
     const module = { exports: {} };
     modules.set(file, module);
     const factory = new vm.Script('(function(require,module,exports){\n' + source + '\n})', { filename: file }).runInContext(context);
@@ -633,7 +635,7 @@ test('historical marketing cards and product details retain status, context and 
   assert.equal(lastCall(h, 'tab').url, '/pages/intel/intel');
   assert.equal(h.page('intel').data.detailItem._id, partner.sourceIntelId);
   assert.throws(() => h.api.navigate('intel', 'rejected'), /不存在/);
-  assert.throws(() => h.api.getLead(equity._id), /尚未接入/);
+  assert.deepEqual(plain(h.api.getLead(equity._id).matches), plain(equity.matches));
 });
 
 test('historical adoption links verified-output metadata to an editable in-memory verification todo exactly once', () => {
@@ -661,7 +663,9 @@ test('historical adoption links verified-output metadata to an editable in-memor
   assert.deepEqual(todo.productIds, lead.matches.filter(row => row.status === 'verify').map(row => row.id));
   assert.throws(() => h.api.saveTodo(h.input({ id: todo._id, matchStatus: 'priority', deadline: '', remark: '' })), /只可修改/);
   page.onNewTodo();
-  assert.equal(page.data.showTodoForm, false);
+  assert.equal(page.data.showTodoForm, true);
+  assert.equal(page.data.editTodoId, '');
+  page.onCancelForm();
   page.onEditTodo(tap({ id: todo._id }));
   page.onFormInput(input('人工备注', { f: 'remark' }));
   page.onDateChange(input('2026-11-30'));
@@ -720,8 +724,8 @@ test('workspace code contains only the allowlisted local native calls and remove
   const forbidden = /\b(?:https?|wss?):\/\/|\bwx[a-f\d]{16}\b|REAL_INTEL_READONLY|INTEL_CLOUD_ENV|recovery-(?:transport|session)|\b(?:wsToken|wsUrl|envId|apiKey|secretId|cloudfunctionRoot)\b|上海银行|上银|Bank of Shanghai|bosc\.(?:cn|com)|本行|我行|行内|深蓝|内部体验|申请体验|科创投联贷|选择权贷款|远期共赢利息贷款|安企贷|孵化贷|@import\s+['"]https?/i;
   const unconnected = /\/pages\/(?:agent|monitor|approval|webview|feedback|welcome)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
-    ![activeDataset, activeMarketing, activeEnrichment].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 48);
+    ![activeDataset, activeMarketing, activeEnrichment, legacyMarketing].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
+  assert.equal(code.length, 49);
   assert(code.includes('demo-data/dataset.js'));
   assert(code.includes('utils/intel-ranking.js'));
   for (const rel of code) {
@@ -1159,7 +1163,10 @@ test('historical pages retain original statistics and roles, reject inaccessible
   assert.equal(marketing.data.historical, true);
   assert.deepEqual(marketing.data.displayLeads, []);
   assert.deepEqual(marketing.data.pagedTodos, []);
-  assert.throws(() => h.api.saveTodo(h.input({ title: '不会写入' })), /尚未接入/);
+  const manual = h.api.saveTodo(h.input({ title: '本机人工事项' }));
+  assert.equal(manual.sourceIntelId, '');
+  assert.equal(manual.origin, 'manual');
+  assert.deepEqual(plain(manual.products), []);
   assert.deepEqual(h.forbidden, []);
 });
 
@@ -1347,4 +1354,108 @@ test('copy actions share the visible ID gate across intel, source and favorites'
   assert.equal(h.calls.filter(call => call.kind === 'clipboard').length, count);
   assert(!h.api.isFavorite(id));
   assert.deepEqual(h.forbidden, []);
+});
+
+function legacyWorkspace() {
+  const { dataset, marketing } = historyMarketingFixture();
+  const { archiveModule, sha256 } = require('../../miniprogram/utils/dataset-fingerprint');
+  const sim = marketing.leads[0];
+  const source = dataset.intel.find(item => item._id !== sim.sourceIntelId);
+  const lead = (number, sourceIntelId, extra = {}) => ({
+    _id: 'legacy-' + String(number).repeat(32), sourceIntelId, legacyStatus: 'pending', archiveDate: '2026-07-20',
+    originalInfoDate: '07-19', urgency: 'high', title: '合成历史建议 ' + number, description: '有来源的合成说明',
+    actionSuggestion: '核对披露依据', deadlineHint: '本季度内', subjectCompany: '合成企业', park: '',
+    targetType: '企业', products: ['历史产品方向'], hasChain: false, hasSasac: false, group: '', match: '', ...extra
+  });
+  const match = { id: sim._id, scopeSha256: sha256(JSON.stringify(['subject','transaction','project','purpose'].map(k => sim.scope[k]))) };
+  const rows = [lead(1, sim.sourceIntelId, { match }), lead(2, sim.sourceIntelId), lead(3, source._id, { legacyStatus: 'adopted' }),
+    lead(4, source._id, { legacyStatus: 'ignored' })];
+  const projection = { schema: 1, mode: 'HISTORICAL', datasetVersion: dataset.version, datasetSha256: sha256(archiveModule(dataset)),
+    archiveSha256: 'c'.repeat(64), leads: rows };
+  return { dataset, marketing, projection, rows, sim };
+}
+
+test('same-event legacy advice shares one adoption with a verified official match and histories stay read-only', () => {
+  const { dataset, marketing, projection, rows, sim } = legacyWorkspace();
+  const h = harness(dataset, marketing, Date, undefined, projection);
+  const page = h.page('marketing');
+  const formal = h.api.listLeads().find(item => item._id === sim._id);
+  assert.equal(formal.alternatives[0]._id, rows[0]._id);
+  assert.equal(formal.origin, 'simbank');
+  assert(formal.sameSourceUnconfirmed);
+  assert(h.api.listLeads().some(item => item._id === rows[1]._id));
+  page.onLeadView(tap({ view: 'adopted' }));
+  assert.equal(page.data.displayLeads[0]._id, rows[2]._id);
+  assert.throws(() => h.api.getLead(rows[2]._id), /已处理/);
+  assert.throws(() => h.api.adoptLead(rows[2]._id), /已处理/);
+  page.onLeadView(tap({ view: 'ignored' }));
+  assert.equal(page.data.displayLeads[0]._id, rows[3]._id);
+  assert.equal(h.api.listTodos().length, 0);
+  const result = h.api.adoptLead(rows[0]._id);
+  assert.equal(h.api.adoptLead(sim._id).outcome, 'ALREADY_ADOPTED');
+  const todo = h.api.getTodo(result.todoId);
+  assert.equal(todo.matchStatus, 'verify');
+  assert.equal(todo.deadline, '');
+  assert.deepEqual(plain(todo.productIds), sim.matches.filter(row => row.status === 'verify').map(row => row.id));
+  h.api.deleteTodo(todo._id);
+  assert.equal(h.api.adoptLead(rows[0]._id).outcome, 'ALREADY_ADOPTED');
+  assert(h.api.listLeads().some(item => item._id === rows[1]._id));
+});
+
+test('manual lead edits leave original advice and matcher evidence intact, and reject stale edits after review', () => {
+  const { dataset, marketing, projection, rows, sim } = legacyWorkspace();
+  const h = harness(dataset, marketing, Date, undefined, projection);
+  const page = h.page('marketing');
+  const initial = plain(h.api.leadMatch(sim._id, sim.matches[0].id).match);
+  page.onEditLead(tap({ id: sim._id }));
+  page.onEditFormInput(input('人工标题', { f: 'title' }));
+  page.onEditFormInput(input('人工备注', { f: 'remark' }));
+  page.onEditFormInput(input('确认公示', { f: 'actionPlan' }));
+  page.onEditUrgency(tap({ u: 'urgent' }));
+  page.onSaveEdit();
+  assert.equal(h.api.getLead(sim._id).followUp.title, '人工标题');
+  assert.deepEqual(plain(h.api.leadMatch(sim._id, sim.matches[0].id).match), initial);
+  assert.throws(() => h.api.editLead(h.input({ id: sim._id, products: ['改写'] })), /只可修改/);
+  assert.equal(h.api.getLead(rows[0]._id).actionSuggestion, '核对披露依据');
+  page.onEditLead(tap({ id: rows[0]._id }));
+  assert(page.data.showEditForm);
+  h.api.setOperatorMode(true);
+  submitReview(h, sim.sourceIntelId, 'rejected');
+  page.onShow();
+  assert.equal(page.data.showEditForm, false);
+  for (const id of [rows[0]._id, rows[1]._id, sim._id]) {
+    assert.throws(() => h.api.getLead(id), /来源已剔除/);
+    assert.throws(() => h.api.adoptLead(id), /来源已剔除/);
+    assert.throws(() => h.api.editLead(h.input({ id })), /来源已剔除/);
+  }
+  assert(!h.api.listLeads().some(item => item.sourceIntelId === sim.sourceIntelId));
+});
+
+test('manual historical todos remain available without any valid lead projection and reject evidence mutation', () => {
+  const { dataset, projection } = legacyWorkspace();
+  const h = harness(dataset, undefined, Date, undefined, { ...projection, datasetVersion: 'stale' });
+  const page = h.page('marketing');
+  assert.equal(page.data.marketingReady, false);
+  page.onTabSwitch(tap({ tab: 'todos' }));
+  page.onNewTodo();
+  for (const [field, value] of Object.entries({ title: '手工任务', targetOrg: '合成主体', location: '手录地点', remark: '待核' })) {
+    page.onFormInput(input(value, { f: field }));
+  }
+  page.onSaveTodo();
+  const [todo] = h.api.listTodos();
+  assert.equal(todo.origin, 'manual');
+  assert.equal(todo.sourceIntelId, '');
+  assert.equal(todo.deadline, '');
+  assert.equal(todo.location, '手录地点');
+  assert.throws(() => h.api.saveTodo(h.input({ id: todo._id, sourceIntelId: 'fake' })), /只可修改/);
+  page.onEditTodo(tap({ id: todo._id }));
+  page.onFormInput(input('改名', { f: 'title' }));
+  page.onSaveTodo();
+  assert.equal(h.api.getTodo(todo._id).title, '改名');
+  page.onToggleTodo(tap({ id: todo._id }));
+  assert(h.api.getTodo(todo._id).completed);
+  page.onToggleTodo(tap({ id: todo._id }));
+  assert(!h.api.getTodo(todo._id).completed);
+  page.onDeleteTodo(tap({ id: todo._id }));
+  assert.equal(h.api.listTodos().length, 0);
 });

@@ -4,21 +4,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const relative = 'miniprogram/demo-data/active-marketing.js';
-const header = "'use strict';\n// Local marketing projection, excluded from Git.\nmodule.exports = ";
-const empty = header + 'null;\n';
-
-function writeMarketing(repo, data = null) {
+function writeProjection(repo, relative, comment, data) {
+  const header = "'use strict';\n// " + comment + ", excluded from Git.\nmodule.exports = ";
+  const empty = header + 'null;\n';
   const git = args => execFileSync('git', ['--no-optional-locks', ...args], { cwd: repo, encoding: 'utf8' }).trim();
   const output = path.join(repo, relative);
   if (git(['rev-parse', '--show-toplevel']) !== repo || git(['ls-files', '--', relative]) ||
-      git(['check-ignore', '--', relative]) !== relative || fs.realpathSync(path.dirname(output)) !== path.dirname(output)) {
+      !git(['check-ignore', '-v', '--', relative]).endsWith(':/' + relative + '\t' + relative) || fs.realpathSync(path.dirname(output)) !== path.dirname(output)) {
     throw new Error('MARKETING_OUTPUT_MUST_BE_PRIVATE');
   }
   const tmp = path.join(repo, 'tmp');
   fs.mkdirSync(tmp, { recursive: true, mode: 0o700 });
   if (fs.realpathSync(tmp) !== tmp) throw new Error('UNSAFE_TEMP_DIRECTORY');
-  const lock = path.join(tmp, 'active-marketing.lock');
+  const lock = path.join(tmp, path.basename(relative, '.js') + '.lock');
   const fd = fs.openSync(lock, 'wx', 0o600);
   try {
     const body = data === null ? empty : header + JSON.stringify(data).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') + ';\n';
@@ -47,4 +45,12 @@ function writeMarketing(repo, data = null) {
   }
 }
 
-module.exports = { writeMarketing };
+function writeMarketing(repo, data = null) {
+  return writeProjection(repo, 'miniprogram/demo-data/active-marketing.js', 'Local marketing projection', data);
+}
+
+function writeLegacyMarketing(repo, data = null) {
+  return writeProjection(repo, 'miniprogram/demo-data/active-legacy-marketing.js', 'Local legacy marketing projection', data);
+}
+
+module.exports = { writeMarketing, writeLegacyMarketing };

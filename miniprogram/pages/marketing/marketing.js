@@ -7,6 +7,9 @@ const util = require('../../utils/util');
 const perPage = 10;
 const fields = ['title', 'targetOrg', 'deadline', 'location', 'remark'];
 const emptyTodo = () => ({ title: '', targetOrg: '', deadline: '', location: '', remark: '' });
+const emptyFollowUp = () => ({ title: '', remark: '', actionPlan: '', urgency: '' });
+const urgencyLabels = { urgent: '紧急', high: '高', normal: '关注', medium: '中', watch: '参考', low: '低' };
+const leadViews = [{ key: 'pending', label: '待处理' }, { key: 'adopted', label: '历史已采纳' }, { key: 'ignored', label: '历史已忽略' }];
 const evidenceLabels = {
   borrower: '借款主体', equity_paid: '股权款到账', verified_budget: '用途预算', repayment: '偿债来源', fund_controls: '资金控制',
   entity_verified: '主体核验', account_roles: '账户权限', treasury_scope: '财资范围', insurable_evidence: '可保与交付资料',
@@ -27,7 +30,8 @@ Page({
     brandLogo: util.legacyImage(api.historical, 'dolphin-smile.png'),
     emptyImage: util.legacyImage(api.historical, 'dolphin-cheer.png'),
     capsuleBottom: 64, headerHeight: 112, activeTab: 'leads', displayLeads: [], sortedTodos: [], pagedTodos: [],
-    leadSearchText: '', todoSearchText: '', refreshing: false, todoPage: 1, todoTotalPages: 1,
+    leadSearchText: '', leadViews, leadView: 'pending', leadPage: 1, leadTotalPages: 1,
+    todoSearchText: '', refreshing: false, todoPage: 1, todoTotalPages: 1, todoSourceInvalidated: false,
     showTodoForm: false, editTodoId: '', todoForm: emptyTodo(), showEditForm: false, editLeadId: '',
     editForm: {}, editProductMap: {}, serviceOptions: config.serviceOptions, showProductInfo: false, productInfo: {}
   },
@@ -42,15 +46,30 @@ Page({
   loadLists() {
     const leadQuery = this.data.leadSearchText.trim().toLowerCase();
     const todoQuery = this.data.todoSearchText.trim().toLowerCase();
-    const leads = api.listLeads();
+    const leads = api.listLeads(this.data.leadView);
+    const pending = this.data.leadView === 'pending' ? leads : api.listLeads();
+    const pendingIds = new Set(pending.flatMap(lead => [lead, ...(lead.alternatives || [])]).map(lead => lead._id));
     const { leadId } = this.data.productInfo;
-    if (leadId && !leads.some(lead => lead._id === leadId)) this.onCloseProductInfo();
-    const displayLeads = leads.filter(item =>
-      [item.title, item.subjectCompany, item.description, ...item.products].join(' ').toLowerCase().includes(leadQuery))
-      .map(item => !this.data.historical ? item : { ...item,
-        pendingText: evidenceText([...new Set(item.matches.filter(match => match.status === 'verify').flatMap(match => match.pending))].slice(0, 4)) });
+    if (leadId && !pendingIds.has(leadId)) this.onCloseProductInfo();
+    if (this.data.editLeadId && !pendingIds.has(this.data.editLeadId)) this.onCancelEdit();
+    const allTodos = api.listTodos();
+    if (this.data.editTodoId) {
+      const todo = allTodos.find(item => item._id === this.data.editTodoId);
+      if (!todo) this.onCancelForm();
+      else this.setData({ todoSourceInvalidated: Boolean(todo.sourceInvalidated) });
+    }
+    const decorate = item => ({ ...item, urgencyLabel: urgencyLabels[item.urgency], manualPriority: urgencyLabels[item.followUp?.urgency],
+      pendingText: evidenceText([...new Set((item.matches || []).filter(match => match.status === 'verify')
+        .flatMap(match => match.pending))].slice(0, 4)) });
+    const filtered = leads.filter(item => [item, ...(item.alternatives || [])].some(lead =>
+      [lead.title, lead.subjectCompany, lead.description, lead.actionSuggestion, lead.followUp?.title, ...lead.products]
+        .join(' ').toLowerCase().includes(leadQuery)));
+    const leadTotalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    const leadPage = Math.max(1, Math.min(leadTotalPages, this.data.leadPage));
+    const displayLeads = filtered.slice((leadPage - 1) * perPage, leadPage * perPage)
+      .map(item => ({ ...decorate(item), alternatives: (item.alternatives || []).map(decorate) }));
     const today = api.today();
-    const sortedTodos = api.listTodos()
+    const sortedTodos = allTodos
       .filter(item => [item.title, item.targetOrg].join(' ').toLowerCase().includes(todoQuery))
       .sort((a, b) => Number(a.completed) - Number(b.completed) ||
         (a.deadline || '9999').localeCompare(b.deadline || '9999') || a._id.localeCompare(b._id))
@@ -59,7 +78,7 @@ Page({
         countdownText: item.completed ? '已完成' : this.data.historical && item.deadline && item.deadline < today ? '已逾期' : '' }));
     const todoTotalPages = Math.max(1, Math.ceil(sortedTodos.length / perPage));
     const todoPage = Math.max(1, Math.min(todoTotalPages, this.data.todoPage));
-    this.setData({ marketingReady: api.marketingReady(), displayLeads, sortedTodos, todoPage, todoTotalPages, refreshing: false,
+    this.setData({ marketingReady: api.marketingReady(), displayLeads, leadPage, leadTotalPages, sortedTodos, todoPage, todoTotalPages, refreshing: false,
       pagedTodos: sortedTodos.slice((todoPage - 1) * perPage, todoPage * perPage) });
   },
 
@@ -68,7 +87,15 @@ Page({
     if (activeTab === 'leads' || activeTab === 'todos') this.setData({ activeTab });
   },
   onRefresh() { this.loadLists(); },
-  onLeadSearchInput(event) { this.setData({ leadSearchText: event.detail.value }); this.loadLists(); },
+  onLeadSearchInput(event) { this.setData({ leadSearchText: event.detail.value, leadPage: 1 }); this.loadLists(); },
+  onLeadView(event) {
+    const view = event.currentTarget.dataset.view;
+    if (!leadViews.some(item => item.key === view)) return;
+    this.setData({ leadView: view, leadPage: 1 });
+    this.loadLists();
+  },
+  onLeadPrev() { this.setData({ leadPage: this.data.leadPage - 1 }); this.loadLists(); },
+  onLeadNext() { this.setData({ leadPage: this.data.leadPage + 1 }); this.loadLists(); },
   onLeadSearchConfirm() { this.loadLists(); },
   onTodoSearchInput(event) { this.setData({ todoSearchText: event.detail.value, todoPage: 1 }); this.loadLists(); },
   onTodoSearchConfirm() { this.loadLists(); },
@@ -121,6 +148,10 @@ Page({
   onEditLead(event) {
     util.action(() => {
       const lead = api.getLead(event.currentTarget.dataset.id);
+      if (this.data.historical) {
+        this.setData({ showEditForm: true, editLeadId: lead._id, editForm: lead.followUp || emptyFollowUp() });
+        return;
+      }
       const editProductMap = {};
       for (const name of lead.products) editProductMap[name] = true;
       this.setData({ showEditForm: true, editLeadId: lead._id,
@@ -129,51 +160,52 @@ Page({
   },
   onEditFormInput(event) {
     const { f } = event.currentTarget.dataset;
-    if (f === 'title' || f === 'description') this.setData({ editForm: { ...this.data.editForm, [f]: event.detail.value } });
+    const allowed = this.data.historical ? ['title', 'remark', 'actionPlan'] : ['title', 'description'];
+    if (allowed.includes(f)) this.setData({ editForm: { ...this.data.editForm, [f]: event.detail.value } });
   },
   onEditUrgency(event) {
     const urgency = event.currentTarget.dataset.u;
-    if (['urgent', 'normal', 'watch'].includes(urgency)) this.setData({ editForm: { ...this.data.editForm, urgency } });
+    const choices = this.data.historical ? ['', 'urgent', 'normal', 'watch'] : ['urgent', 'normal', 'watch'];
+    if (choices.includes(urgency)) this.setData({ editForm: { ...this.data.editForm, urgency } });
   },
   onEditProductToggle(event) {
     const name = event.currentTarget.dataset.p;
-    if (config.serviceOptions.includes(name)) this.setData({ editProductMap: { ...this.data.editProductMap,
+    if (!this.data.historical && config.serviceOptions.includes(name)) this.setData({ editProductMap: { ...this.data.editProductMap,
       [name]: !this.data.editProductMap[name] } });
   },
-  onCancelEdit() { this.setData({ showEditForm: false, editLeadId: '' }); },
+  onCancelEdit() { this.setData({ showEditForm: false, editLeadId: '', editForm: {} }); },
   onSaveEdit() {
     util.action(() => {
       api.editLead({ id: this.data.editLeadId, ...this.data.editForm,
-        products: config.serviceOptions.filter(name => this.data.editProductMap[name]) });
+        ...(this.data.historical ? {} : { products: config.serviceOptions.filter(name => this.data.editProductMap[name]) }) });
       this.onCancelEdit();
       this.loadLists();
     });
   },
 
   onNewTodo() {
-    if (!this.data.historical) this.setData({ showTodoForm: true, editTodoId: '', todoForm: emptyTodo() });
+    this.setData({ showTodoForm: true, editTodoId: '', todoForm: emptyTodo(), todoSourceInvalidated: false });
   },
   onEditTodo(event) {
     util.action(() => {
       const item = api.getTodo(event.currentTarget.dataset.id);
       const todoForm = emptyTodo();
-      for (const field of fields) todoForm[field] = item[field];
-      this.setData({ showTodoForm: true, editTodoId: item._id, todoForm });
+      for (const field of fields) todoForm[field] = item[field] || '';
+      this.setData({ showTodoForm: true, editTodoId: item._id, todoForm, todoSourceInvalidated: Boolean(item.sourceInvalidated) });
     });
   },
   onFormInput(event) {
     const { f } = event.currentTarget.dataset;
-    if (fields.includes(f) && (!this.data.historical || f === 'remark')) {
+    if (fields.includes(f)) {
       this.setData({ todoForm: { ...this.data.todoForm, [f]: event.detail.value } });
     }
   },
   onDateChange(event) { this.setData({ todoForm: { ...this.data.todoForm, deadline: event.detail.value } }); },
   onClearDeadline() { this.onDateChange({ detail: { value: '' } }); },
-  onCancelForm() { this.setData({ showTodoForm: false, editTodoId: '' }); },
+  onCancelForm() { this.setData({ showTodoForm: false, editTodoId: '', todoForm: emptyTodo(), todoSourceInvalidated: false }); },
   onSaveTodo() {
     util.action(() => {
-      const { remark, deadline } = this.data.todoForm;
-      api.saveTodo({ id: this.data.editTodoId, ...(this.data.historical ? { remark, deadline } : this.data.todoForm) });
+      api.saveTodo({ id: this.data.editTodoId, ...this.data.todoForm });
       this.onCancelForm();
       this.loadLists();
     });

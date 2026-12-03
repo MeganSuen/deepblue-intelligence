@@ -121,3 +121,9 @@
 .pip-field.link { color: #1e5090; text-decoration: underline; }
 .pip-close { margin-top: 12rpx; padding: 14rpx; text-align: center; color: #fff; background: #0f2a4a; border-radius: 10rpx; }
 .source-invalidated { color: #9a4c2b; font-weight: 600; }
+
+.lead-view-tabs { display: flex; margin: 8rpx 24rpx 18rpx; gap: 8rpx; color: #bed5ee; }
+.lead-view-tabs text { flex: 1; text-align: center; padding: 12rpx 2rpx; font-size: 24rpx; }
+.lead-view-tabs .lead-view-active { color: #e8c77a; border-bottom: 2rpx solid #e8c77a; }
+.lc-meta, .lead-related { color: #49617a; font-size: 23rpx; line-height: 1.55; margin-top: 12rpx; }
+.lead-related { padding: 12rpx; border-radius: 8rpx; background: #eaf0f8; }
