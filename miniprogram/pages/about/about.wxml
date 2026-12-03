@@ -13,6 +13,7 @@
       <view class="ab-li">{{historical ? '当前展示历史存档。日期沿用原记录，内容为非实时演示。' : '当前使用合成示例，内容为非实时演示。'}}</view>
       <view class="ab-li">SimBank（上海科技银行）是模拟银行。历史营销匹配为事后研判，待核条件、研究储备及合作方咨询应分别理解。分析仅供参考。</view>
       <view class="ab-li">昵称、收藏、偏好、待办及复核只保留在本次运行中，重启后清空。历史档案原件保留。</view>
+      <view wx:if="{{historical}}" class="ab-li">关注区域和园区来自当前档案的实际覆盖，范围以页面选项为准。产业链和国资标签反映档案中的字典匹配，仅供核实。</view>
       <view class="ab-sec-title">运营演示</view>
       <view class="ab-li">启用后可在「我的」或情报详情进入人工复核。此开关只控制本机演示入口，云端权限与真实银行身份不受影响。</view>
       <view class="ab-toggle" bindtap="onToggleOperator">{{operator ? '关闭运营演示' : '启用运营演示'}}</view>

@@ -1,0 +1,30 @@
+'use strict';
+
+const cityName = /^[\u3400-\u9fff]{2,12}$/;
+const unspecified = new Set(['无', '市', '区', '全市', '市级', '市辖区', '其他', '未知', '不限', '不详']);
+const singlePlace = value => typeof value === 'string' && value.trim() === value && value.length > 0 && !unspecified.has(value) &&
+  !/[,，、/／;；|+＋\s]/.test(value);
+
+function coverage(intel) {
+  const cities = new Map();
+  for (const { city, district, park } of intel) {
+    if (city === '全国' || !cityName.test(city) || !singlePlace(district)) continue;
+    if (!cities.has(city)) cities.set(city, new Map());
+    const districts = cities.get(city);
+    if (!districts.has(district)) districts.set(district, new Set());
+    if (singlePlace(park)) districts.get(district).add(park);
+  }
+  return cities;
+}
+
+function choices(directory, city, district) {
+  const byCity = directory.get(city);
+  return { districts: [...(byCity?.keys() ?? [])].sort(), parks: [...(byCity?.get(district) ?? [])].sort() };
+}
+
+function matchesRegion(item, { city, district, parks }) {
+  if (city === '全国' || item.city === '全国') return true;
+  return item.city === city && (!district || item.district === district) && (!parks.length || parks.includes(item.park));
+}
+
+module.exports = { coverage, choices, matchesRegion };

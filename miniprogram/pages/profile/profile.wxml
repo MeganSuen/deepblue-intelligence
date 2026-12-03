@@ -27,6 +27,14 @@
           <text class="sr-label">所在城市</text>
           <view class="sr-val"><text>{{currentCity}}</text><text class="sr-arrow">›</text></view>
         </view>
+        <view wx:if="{{districts.length}}" class="setting-row" bindtap="openDistrict">
+          <text class="sr-label">关注区域</text>
+          <view class="sr-val"><text>{{district || '不限'}}</text><text class="sr-arrow">›</text></view>
+        </view>
+        <view wx:if="{{parkOptions.length}}" class="setting-row" bindtap="openPark">
+          <text class="sr-label">关注园区</text>
+          <view class="sr-val"><text>{{parks.length ? '已选 ' + parks.length + ' 个' : '不限'}}</text><text class="sr-arrow">›</text></view>
+        </view>
         <view class="setting-row" bindtap="openRole">
           <text class="sr-label">我的角色</text>
           <view class="sr-val"><text>{{currentRole}}</text><text class="sr-arrow">›</text></view>
@@ -44,6 +52,13 @@
       </view>
       <text wx:if="{{operator}}" class="sec-title">运营演示</text>
       <view wx:if="{{operator}}" class="setting-group">
+        <view wx:if="{{priorityIndustries.length}}" class="setting-row" style="display:block">
+          <text class="sr-label">历史重点产业权重</text>
+          <view class="priority-note">影响情报推荐，同条情报仅取最高权重。</view>
+          <view class="priority-tags">
+            <text wx:for="{{priorityIndustries}}" wx:key="industry" class="industry-mini-tag">{{item.industry}} +{{item.weight}}</text>
+          </view>
+        </view>
         <view class="setting-row" bindtap="openReview">
           <text class="sr-label">人工情报复核</text>
           <text class="sr-arrow">›</text>
@@ -63,8 +78,34 @@
     <view wx:if="{{showCityPicker}}" class="mask" bindtap="closePicker">
       <view class="sheet" catchtap="stopPropagation">
         <text class="sheet-title">选择城市</text>
-        <view class="grid-options">
+        <scroll-view scroll-y class="ind-scroll"><view class="grid-options">
           <view class="grid-item {{currentCity === item ? 'grid-active' : ''}}" wx:for="{{cities}}" wx:key="*this" data-v="{{item}}" bindtap="selectCity">{{item}}</view>
+        </view></scroll-view>
+      </view>
+    </view>
+
+    <view wx:if="{{showDistrictPicker}}" class="mask" bindtap="closePicker">
+      <view class="sheet" catchtap="stopPropagation">
+        <text class="sheet-title">选择关注区域</text>
+        <scroll-view scroll-y class="ind-scroll"><view class="grid-options">
+          <view class="grid-item {{district ? '' : 'grid-active'}}" data-v="" bindtap="selectDistrict">不限</view>
+          <view wx:for="{{districts}}" wx:key="*this" class="grid-item {{district === item ? 'grid-active' : ''}}"
+            data-v="{{item}}" bindtap="selectDistrict">{{item}}</view>
+        </view></scroll-view>
+      </view>
+    </view>
+
+    <view wx:if="{{showParkPicker}}" class="mask" bindtap="closePicker">
+      <view class="sheet sheet-tall" catchtap="stopPropagation">
+        <text class="sheet-title">关注园区（已选 {{parkDraft.length}}）</text>
+        <scroll-view scroll-y class="ind-scroll"><view class="grid-options">
+          <view wx:for="{{parkOptions}}" wx:key="*this" class="grid-item {{parkDraftMap[item] ? 'grid-active' : ''}}"
+            data-v="{{item}}" bindtap="togglePark">{{item}}</view>
+        </view></scroll-view>
+        <view class="ind-actions">
+          <view class="ind-secondary" bindtap="clearParks">清空</view>
+          <view class="ind-secondary" bindtap="closePicker">取消</view>
+          <view class="ind-confirm" bindtap="saveParks">确定</view>
         </view>
       </view>
     </view>

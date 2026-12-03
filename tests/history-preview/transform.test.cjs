@@ -123,17 +123,19 @@ test('initializer fingerprints its inputs and Git ignores only the exact active 
   assert.deepEqual(verifiedInput(__filename, hash(bytes)), bytes);
   assert.throws(() => verifiedInput(__filename, 'f'.repeat(64)), /FINGERPRINT_MISMATCH/);
   const cwd = path.resolve(__dirname, '../..');
-  const privatePaths = ['project.private.config.json', 'miniprogram/demo-data/active-dataset.js', 'miniprogram/demo-data/active-marketing.js'];
+  const privatePaths = ['project.private.config.json', 'miniprogram/demo-data/active-dataset.js', 'miniprogram/demo-data/active-marketing.js', 'miniprogram/demo-data/active-enrichment.js'];
   assert.deepEqual(execFileSync('git', ['check-ignore', '--', ...privatePaths], { cwd, encoding: 'utf8' })
     .trim().split('\n'), privatePaths);
   assert.throws(() => execFileSync('git', ['check-ignore', '--', 'miniprogram/demo-data/another-dataset.js'], { cwd }),
     { status: 1 });
   assert.throws(() => execFileSync('git', ['check-ignore', '--', 'miniprogram/demo-data/another-marketing.js'], { cwd }),
     { status: 1 });
+  assert.throws(() => execFileSync('git', ['check-ignore', '--', 'miniprogram/demo-data/another-enrichment.js'], { cwd }),
+    { status: 1 });
   assert.equal(execFileSync('git', ['ls-files', '--', ...privatePaths], { cwd, encoding: 'utf8' }), '');
 });
 
-test('public initialization from an isolated clean repo prepares both modules and preserves existing private data', t => {
+test('public initialization from an isolated clean repo prepares all three modules and preserves existing private data', t => {
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
@@ -142,7 +144,8 @@ test('public initialization from an isolated clean repo prepares both modules an
   const repo = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'history-init-test-'));
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
   for (const relative of ['.gitignore', 'scripts/prepare-history-preview.cjs', 'scripts/history/transform.cjs',
-    'scripts/history/marketing-module.cjs', 'miniprogram/demo-data/fixtures.js', 'miniprogram/utils/config.js',
+    'scripts/history/marketing-module.cjs', 'scripts/history/enrichment.cjs', 'miniprogram/demo-data/fixtures.js',
+    'miniprogram/utils/config.js', 'miniprogram/utils/dataset-fingerprint.js', 'miniprogram/utils/intel-enrichment.js',
     'server/crawl-recovery/dictionary/interface.cjs', 'server/crawl-recovery/workflow/failure-contract.cjs',
     'server/crawl-recovery/workflow/model-port.cjs', 'server/crawl-recovery/workflow/budget.cjs']) {
     fs.mkdirSync(path.dirname(path.join(repo, relative)), { recursive: true });
@@ -156,16 +159,22 @@ test('public initialization from an isolated clean repo prepares both modules an
   const marketingModule = path.join(repo, 'miniprogram/demo-data/active-marketing.js');
   assert.equal(require(datasetModule).mode, 'SYNTHETIC');
   assert.equal(require(marketingModule), null);
+  const enrichmentModule = path.join(repo, 'miniprogram/demo-data/active-enrichment.js');
+  assert.equal(require(enrichmentModule), null);
   const applicationData = fs.readFileSync(datasetModule, 'utf8');
   const existingMarketing = fs.readFileSync(marketingModule, 'utf8').replace('null;', '{"mode":"HISTORICAL"};');
   fs.writeFileSync(marketingModule, existingMarketing);
+  const existingEnrichment = fs.readFileSync(enrichmentModule, 'utf8').replace('null;', '{"mode":"HISTORICAL"};');
+  fs.writeFileSync(enrichmentModule, existingEnrichment);
   assert.deepEqual(JSON.parse(initialize()), { mode: 'SYNTHETIC' });
   assert.equal(fs.readFileSync(marketingModule, 'utf8'), existingMarketing);
+  assert.equal(fs.readFileSync(enrichmentModule, 'utf8'), existingEnrichment);
   const existingDataset = applicationData.replace(/module\.exports = .*/, 'module.exports = {"mode":"HISTORICAL"};');
   fs.writeFileSync(datasetModule, existingDataset);
   assert.throws(initialize, /EXISTING_DATASET_PRESERVED/);
   assert.equal(fs.readFileSync(datasetModule, 'utf8'), existingDataset);
   assert.equal(fs.readFileSync(marketingModule, 'utf8'), existingMarketing);
+  assert.equal(fs.readFileSync(enrichmentModule, 'utf8'), existingEnrichment);
 });
 
 test('multiple briefs retain archive statistics and reject an otherwise valid reference from another date', () => {

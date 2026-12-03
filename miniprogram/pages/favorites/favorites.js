@@ -26,6 +26,7 @@ Page({
       this.refresh();
     });
   },
+  onCopyIntel: util.copyIntel,
   onFavoriteTap(event) {
     const { id } = event.currentTarget.dataset;
     if (api.isFavorite(id)) util.action(() => { api.toggleFavorite(id); this.refresh(); });

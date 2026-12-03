@@ -12,6 +12,20 @@
         <view class="detail-tag {{detailItem.categoryStyle}}">{{detailItem.category}}</view>
         <text class="detail-title">{{detailItem.title}}</text>
         <text class="detail-time">{{detailItem.source}} · {{detailItem.timeText}}</text>
+        <view class="archive-detail">
+          <view wx:if="{{detailItem.subjectCompany}}">企业主体 · {{detailItem.subjectCompany}}</view>
+          <view wx:if="{{detailItem.district || detailItem.park}}">{{detailItem.city}} {{detailItem.district}} {{detailItem.park}}</view>
+          <view wx:if="{{detailItem.chainHits.length || detailItem.sasacHits.length}}" class="archive-associations">
+            <view wx:if="{{detailItem.chainHits.length}}">产业链匹配：<text wx:for="{{detailItem.chainHits}}" wx:key="*this">{{index ? '、' : ''}}{{item}}</text></view>
+            <view wx:if="{{detailItem.sasacHits.length}}">国资匹配：<text wx:for="{{detailItem.sasacHits}}" wx:key="*this">{{index ? '、' : ''}}{{item}}</text></view>
+            <text>历史字典命中，企业关系与性质待核实。</text>
+          </view>
+          <view class="archive-copy-actions">
+            <text class="archive-copy-button" data-id="{{detailItem._id}}" data-kind="content" bindtap="onCopyIntel">复制情报</text>
+            <text wx:if="{{detailItem.originalUrl}}" class="archive-copy-button" data-id="{{detailItem._id}}" data-kind="source" bindtap="onCopyIntel">复制原文链接</text>
+            <text wx:else class="archive-no-link">暂无原文链接</text>
+          </view>
+        </view>
         <view class="detail-content detail-md" user-select>
           <block wx:if="{{detailParts.length > 0}}">
             <block wx:for="{{detailParts}}" wx:for-item="part" wx:key="idx">

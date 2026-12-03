@@ -13,7 +13,8 @@ Page({
     capsuleBottom: 64, headerHeight: 112, cities: config.cities, roles: config.roles,
     industryGroups: config.industryGroups, industryLimit: config.industryPreferenceLimit,
     currentCity: '全国', currentRole: config.roles[0], selectedIndustries: [], draftIndustries: [], draftIndustryMap: {},
-    showCityPicker: false, showRolePicker: false, showIndustryPicker: false
+    district: '', parks: [], districts: [], parkOptions: [], parkDraft: [], parkDraftMap: {}, priorityIndustries: [],
+    showCityPicker: false, showRolePicker: false, showIndustryPicker: false, showDistrictPicker: false, showParkPicker: false
   },
 
   onLoad() {
@@ -23,8 +24,11 @@ Page({
   },
   onShow() { this.sync(); },
   sync() {
-    const { city, role, industries, nickname } = api.settings();
-    this.setData({ nickname, operator: api.operatorMode(), currentCity: city, currentRole: role, selectedIndustries: industries });
+    const { city, district, parks, role, industries, nickname } = api.settings();
+    const { cities, districts, parks: parkOptions } = api.regionChoices();
+    const operator = api.operatorMode();
+    this.setData({ nickname, operator, currentCity: city, currentRole: role, selectedIndustries: industries,
+      cities, district, parks, districts, parkOptions, priorityIndustries: operator ? api.priorityIndustries() : [] });
   },
   setIndustryDraft(draftIndustries) {
     const draftIndustryMap = {};
@@ -40,6 +44,31 @@ Page({
   onNicknameInput(event) { this.setData({ nicknameInput: event.detail.value }); },
   saveNickname() { this.saveChoice({ nickname: this.data.nicknameInput }); },
   selectCity(event) { this.saveChoice({ city: event.currentTarget.dataset.v }); },
+  openDistrict() {
+    if (!this.data.districts.length) return util.toast('当前城市暂无档案区域');
+    this.setData({ showDistrictPicker: true });
+  },
+  selectDistrict(event) {
+    const selected = event.currentTarget.dataset.v;
+    this.saveChoice({ district: selected === this.data.district ? '' : selected });
+  },
+  openPark() {
+    if (!this.data.district) return util.toast('请先选择关注区域');
+    if (!this.data.parkOptions.length) return util.toast('当前区域暂无档案园区');
+    this.setParkDraft(this.data.parks);
+    this.setData({ showParkPicker: true });
+  },
+  setParkDraft(parkDraft) {
+    this.setData({ parkDraft, parkDraftMap: Object.fromEntries(parkDraft.map(name => [name, true])) });
+  },
+  togglePark(event) {
+    const name = event.currentTarget.dataset.v;
+    if (!this.data.parkOptions.includes(name)) return;
+    const draft = this.data.parkDraft;
+    this.setParkDraft(draft.includes(name) ? draft.filter(park => park !== name) : [...draft, name]);
+  },
+  clearParks() { this.setParkDraft([]); },
+  saveParks() { this.saveChoice({ parks: this.data.parkDraft }); },
   openRole() { this.setData({ showRolePicker: true }); },
   selectRole(event) { this.saveChoice({ role: event.currentTarget.dataset.v }); },
   openIndustry() {
@@ -58,7 +87,8 @@ Page({
   saveIndustry() { this.saveChoice({ industries: this.data.draftIndustries }); },
   saveChoice(patch) { util.action(() => { api.saveSettings(patch); this.closePicker(); }); },
   closePicker() {
-    this.setData({ showCityPicker: false, showRolePicker: false, showIndustryPicker: false, showNicknamePicker: false });
+    this.setData({ showCityPicker: false, showRolePicker: false, showIndustryPicker: false, showNicknamePicker: false,
+      showDistrictPicker: false, showParkPicker: false });
     this.sync();
   },
   stopPropagation() {}

@@ -4,14 +4,20 @@ const dataset = require('../demo-data/dataset');
 const config = require('./config');
 const { latestIntelDate, rankIntel } = require('./intel-ranking');
 const review = require('./intel-review');
+const { applyEnrichment, sourceLink } = require('./intel-enrichment');
+const geography = require('./intel-geography');
 const copy = value => JSON.parse(JSON.stringify(value));
 const historical = dataset.mode === 'HISTORICAL';
 const browseIndustries = historical ? [...new Set([...config.industries, ...dataset.industryTags])] : config.industries;
+const storedEnrichment = (() => {
+  try { return require('../demo-data/active-enrichment'); } catch { return null; }
+})();
 const briefDates = Object.freeze(historical ? Object.keys(dataset.briefs) : [dataset.date]);
 const historicalOperations = new Set([
   'settings', 'saveSettings', 'listIntel', 'intelDetail', 'brief', 'briefSources', 'consumeIntelSelection',
   'marketingReady', 'listLeads', 'leadMatch', 'listTodos', 'adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo',
   'intelAvailable', 'listFavorites', 'isFavorite', 'toggleFavorite',
+  'intelCopy', 'regionChoices', 'industryThemes', 'priorityIndustries',
   'briefDate', 'selectBriefDate', 'operatorMode', 'setOperatorMode', 'reviewList', 'reviewDetail', 'submitReview'
 ]);
 const historicalActions = new Set(['adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo']);
@@ -61,9 +67,12 @@ function today() {
 }
 
 function start() {
-  const intel = copy(dataset.intel).filter(item =>
+  const baseIntel = copy(dataset.intel).filter(item =>
     (!historical || item.admission === 'APPROVED_PRIVATE') &&
     !item.rejected && !item.isHidden && !item.isReverseExample && item.reviewStatus !== 'rejected');
+  const { intel, priority, themes } = applyEnrichment(dataset, baseIntel, storedEnrichment, browseIndustries);
+  const directory = geography.coverage(intel);
+  const cities = [...new Set([...config.cities, ...[...directory.keys()].sort()])];
   const briefs = historical ? copy(dataset.briefs) : { [dataset.date]: copy(dataset.brief) };
   const visible = new Map(intel.map(item => [item._id, item]));
   if (historical) {
@@ -73,9 +82,9 @@ function start() {
   }
   const leads = historical ? readMarketing(visible) : copy(dataset.leads);
   state = {
-    intel, latestIntelDate: latestIntelDate(intel), briefs, ...review.initReview(intel, ++reviewSession),
+    intel, priority, themes, directory, cities, latestIntelDate: latestIntelDate(intel), briefs, ...review.initReview(intel, ++reviewSession),
     leads, marketingReady: !historical || leads.length > 0, todos: historical ? [] : copy(dataset.todos),
-    settings: { city: '全国', role: config.roles[0], industries: [], nickname: '' },
+    settings: { city: '全国', district: '', parks: [], role: config.roles[0], industries: [], nickname: '' },
     briefDate: dataset.date, operator: false, favorites: new Set(), read: new Set(), pendingIntel: null, nextTodo: 1
   };
 }
@@ -162,6 +171,11 @@ function pendingLead(id) {
   return lead;
 }
 
+function matchesSearch(item, query) {
+  return [item.title, item.summary, ...item.industries, item.subjectCompany, item.district, item.park,
+    item.source, ...(item.sources || []).map(source => source.name)].join(' ').toLowerCase().includes(query);
+}
+
 function viewIntel(item) {
   return { ...copy(item), isRead: state.read.has(item._id), isFavorited: state.favorites.has(item._id) };
 }
@@ -173,10 +187,22 @@ function viewTodo(todo) {
 const operations = Object.freeze({
   settings: () => copy(state.settings),
   saveSettings(patch) {
-    const allowed = ['city', 'role', 'industries', 'nickname'];
+    const allowed = ['city', 'district', 'parks', 'role', 'industries', 'nickname'];
     if (Object.keys(patch).some(key => !allowed.includes(key))) refuse('此设置不可修改');
     const updated = copy(state.settings);
-    if ('city' in patch) updated.city = choose(patch.city, config.cities);
+    if ('city' in patch && patch.city !== updated.city) {
+      updated.city = choose(patch.city, state.cities);
+      updated.district = '';
+      updated.parks = [];
+    }
+    if ('district' in patch && patch.district !== updated.district) {
+      updated.district = choose(patch.district, ['', ...geography.choices(state.directory, updated.city).districts]);
+      updated.parks = [];
+    }
+    if ('parks' in patch) {
+      const { parks } = geography.choices(state.directory, updated.city, updated.district);
+      updated.parks = listChoices(patch.parks, parks, parks.length);
+    }
     if ('role' in patch) updated.role = choose(patch.role, config.roles);
     if ('nickname' in patch) updated.nickname = clean(patch.nickname, 20);
     if ('industries' in patch) {
@@ -185,30 +211,51 @@ const operations = Object.freeze({
     state.settings = updated;
     return copy(updated);
   },
-  listIntel({ category = '全部', search = '', industry = '' }) {
+  regionChoices() {
+    const { city, district } = state.settings;
+    return { cities: state.cities.slice(), ...geography.choices(state.directory, city, district) };
+  },
+  industryThemes: () => copy(state.themes),
+  priorityIndustries() {
+    requireOperator();
+    return Object.entries(state.priority).map(([industry, weight]) => ({ industry, weight }));
+  },
+  listIntel({ category = '全部', search = '', industry = '', theme = '' }) {
     choose(category, ['全部', '只看重要', ...config.categories]);
     if (industry) choose(industry, browseIndustries);
     const query = clean(search, 100).toLowerCase();
-    const city = state.settings.city;
+    if (theme) choose(theme, state.themes.map(entry => entry.industry));
     const matches = state.intel.filter(item =>
       (category === '全部' || (category === '只看重要' ? item.importance === 'important' : item.category === category)) &&
-      (!industry || (item.industries.includes(industry) && (!historical || !item.themeExcluded))) &&
-      (city === '全国' || item.city === '全国' || item.city === city) &&
-      (!query || [item.title, item.summary, ...item.industries].join(' ').toLowerCase().includes(query))
+      (!industry || item.industries.includes(industry)) &&
+      (!theme || (item.industries.includes(theme) && item.themeExcluded !== true)) &&
+      geography.matchesRegion(item, state.settings) &&
+      (!query || matchesSearch(item, query))
     );
-    return rankIntel(matches, state.settings, state.latestIntelDate).map(viewIntel);
+    return rankIntel(matches, state.settings, state.latestIntelDate, state.priority).map(viewIntel);
   },
   intelDetail({ id }) {
     const item = row(state.intel, id);
     state.read.add(id);
     return viewIntel(item);
   },
+  intelCopy({ id, kind }) {
+    const item = row(state.intel, id);
+    if (kind === 'source') {
+      const link = sourceLink(item.originalUrl);
+      if (!link) refuse('暂无原文链接');
+      return link;
+    }
+    if (kind !== 'content') refuse('复制类型无效');
+    return [item.title, [item.source, item.publishDate].filter(Boolean).join(' · '),
+      item.detail || item.summary, item.analysis && '【AI 分析，仅供参考】\n' + item.analysis].filter(Boolean).join('\n\n');
+  },
   intelAvailable: ({ id }) => state.intel.some(item => item._id === id),
   listFavorites({ search = '' }) {
     const query = clean(search, 100).toLowerCase();
     const visible = new Map(state.intel.map(item => [item._id, item]));
     return [...state.favorites].reverse().map(id => visible.get(id))
-      .filter(item => item && (!query || [item.title, item.summary, item.detail, item.source].join(' ').toLowerCase().includes(query)))
+      .filter(item => item && (!query || (matchesSearch(item, query) || (item.detail || '').toLowerCase().includes(query))))
       .map(viewIntel);
   },
   isFavorite: ({ id }) => state.favorites.has(id),
