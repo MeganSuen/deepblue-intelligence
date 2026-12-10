@@ -1,5 +1,6 @@
 'use strict';
 
+const { cityBadge } = require('../../utils/intel-geography');
 const api = require('../../utils/api');
 const config = require('../../utils/config');
 const util = require('../../utils/util');
@@ -96,7 +97,7 @@ Page({
       const linkedIds = new Set(api.pendingLeadIntelIds());
       this.setData({ currentPage, totalPages, jumpPage: '', refreshing: false, listLoading: false, listError: '',
         hasUnreadIntel,
-        intelList: rows.map(item => ({ ...util.card(item), hasLinkedLead: linkedIds.has(item._id) })) },
+        intelList: rows.map(item => ({ ...util.card(item), cityBadge: cityBadge(item, this.data.currentCity), hasLinkedLead: linkedIds.has(item._id) })) },
       reset ? () => this.resetListScroll() : undefined);
     };
     const failed = () => {

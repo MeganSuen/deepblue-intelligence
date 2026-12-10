@@ -64,7 +64,7 @@ test('source trust/cache/failure are run-local and errors cannot create a positi
 });
 test('entity insurance matches the acting subject, not incidental article mentions; caps and city checks apply',async()=>{
  const s=f.scenario(),c=context(s),d=f.rig([s]).dictionary;
- let tags=await tagging(c,async()=>s.responses.generateTags,d);assert.deepEqual(tags.chainHits,['合成芯源公司']);assert.equal(tags.district,'浦东新区');assert.equal(tags.park,'合成科技园');
+ let tags=await tagging(c,async()=>s.responses.generateTags,d);assert.deepEqual(tags.chainHits,['合成芯源公司']);assert.equal(tags.district,'');assert.equal(tags.park,'');
  tags=await tagging(c,async()=>({...s.responses.generateTags,subjectCompany:'无关合成企业',district:'上海市浦东新区，浦东新区',park:'甲园，甲园'}),d);assert.deepEqual(tags.chainHits,[]);assert.equal(tags.district,'浦东新区');assert.equal(tags.park,'甲园');
  tags=await tagging({...c,extracted:{...c.extracted,city:'北京'}},async()=>({...s.responses.generateTags,district:'浦东新区',park:'合成科技园'}),d);assert.equal(tags.park,'');assert.equal(tags.district,'');
  tags=await tagging(c,async()=>({...s.responses.generateTags,subjectCompany:'无关主体',district:'甲、乙、丙、丁、戊、己',park:'甲、乙、丙、丁'}),d);assert.equal(tags.district,'');assert.equal(tags.park,'');

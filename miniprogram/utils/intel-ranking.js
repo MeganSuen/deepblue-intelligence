@@ -1,6 +1,6 @@
 'use strict';
 
-const { placeLabels } = require('./intel-geography');
+const { cityLabels, locations } = require('./intel-geography');
 
 const dayMs = 86400000;
 const roleWeights = {
@@ -25,7 +25,7 @@ function dateNumber(date) {
 }
 
 function effectiveDate(item, evidence) {
-  if (evidence) return evidence.ingestedAt;
+  if (Number.isSafeInteger(evidence?.ingestedAt)) return evidence.ingestedAt;
   const enteredAt = typeof item.createdAt === 'string' ? Date.parse(item.createdAt) : NaN;
   return Number.isFinite(enteredAt) ? enteredAt : dateNumber(item.ingestedDate) ?? dateNumber(item.publishDate);
 }
@@ -39,24 +39,16 @@ function latestIntelDate(items, evidence) {
   return latest;
 }
 
-function geographyScore(item, { city, district, parks = [] }, directory, evidence) {
-  if (item.city === '全国') return 6;
-  if (city === '全国' || item.city !== city) return 0;
-  const districts = placeLabels(item.district || evidence?.district);
-  const tags = placeLabels(item.park || evidence?.park);
-  const inDistrict = Boolean(district && districts.includes(district));
-  const matchingParks = parks.filter(park => {
-    if (districts.length && !inDistrict) return false;
-    const byDistrict = directory?.get(city);
-    const locations = [...(byDistrict || [])].filter(([, names]) => [...names].includes(park));
-    if (inDistrict && districts.length === 1) {
-      return !locations.length || locations.some(([name]) => name === district);
-    }
-    return locations.length === 1 && locations[0][0] === district;
-  });
-  if (tags.some(tag => matchingParks.includes(tag))) return 25;
-  if (!tags.length && matchingParks.length) {
-    const text = [item.title, item.summary, item.detail].join('\n');
+function geographyScore(item, { city, district, parks = [] }, directory) {
+  const labels = cityLabels(item.city);
+  if (labels.includes('全国')) return 6;
+  if (city === '全国' || !labels.includes(city)) return 0;
+  const places = locations(item, city, directory);
+  const inDistrict = Boolean(district && places.areas.has(district));
+  const matchingParks = parks.filter(park => places.matches(park, district));
+  if (places.parks.some(tag => matchingParks.includes(tag))) return 25;
+  if (!places.parks.length && labels.length === 1 && matchingParks.length) {
+    const text = [item.title, item.summary, item.detail?.split('【AI 分析')[0]].join('\n');
     if (matchingParks.some(park => text.includes(park) ||
       (city === '上海' && dalinghaowan.has(park) && text.includes('大零号湾')))) return 15;
   }
@@ -75,10 +67,11 @@ function rankIntel(items, settings, latestDate, priority = {}, directory, eviden
     const important = item.importance === 'important';
     const age = date === null || latestDate === null ? Infinity : Math.max(0, (latestDate - date) / dayMs);
     const freshness = Math.max(-20, 28 - 1.8 * age * (important ? 0.6 : 1));
-    const outside = regions && !regions.has(item.city) && !regions.has(provinces[item.city]);
+    const cities = cityLabels(item.city);
+    const outside = regions && cities.length > 0 && !cities.some(city => regions.has(city) || regions.has(provinces[city]));
     const score = 100 + (roleWeights[settings.role]?.[item.category] ?? 0) + industryScore + priorityScore +
-      geographyScore(item, settings, directory, archived) + (important ? 10 : 0) + freshness +
-      (item.sasacHits?.length || archived?.sasac ? 12 : 0) + (item.chainHits?.length || archived?.chain ? 10 : 0) +
+      geographyScore(item, settings, directory) + (important ? 10 : 0) + freshness +
+      (archived?.sasacHits?.length ? 12 : 0) + (archived?.chainHits?.length ? 10 : 0) +
       (!important && outside ? -40 : 0);
     return { item, date: date ?? -Infinity, score };
   }).sort((a, b) => b.score - a.score || b.date - a.date ||
@@ -86,4 +79,4 @@ function rankIntel(items, settings, latestDate, priority = {}, directory, eviden
   ).map(({ item }) => item);
 }
 
-module.exports = { latestIntelDate, rankIntel };
+module.exports = { geographyScore, latestIntelDate, rankIntel };

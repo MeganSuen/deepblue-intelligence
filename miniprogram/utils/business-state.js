@@ -3,7 +3,7 @@
 const config = require('./config');
 const { latestIntelDate, rankIntel } = require('./intel-ranking');
 const review = require('./intel-review');
-const { applyEnrichment, sourceLink } = require('./intel-enrichment');
+const { displayIntel, applyEnrichment, sourceLink } = require('./intel-enrichment');
 const geography = require('./intel-geography');
 const { readLegacyProjection, opportunityKey, eventCards } = require('./legacy-marketing');
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -97,8 +97,7 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
     const leads = historical ? [...official.map(lead => ({ ...lead, origin: 'simbank' })), ...archived].map(lead => {
       const source = visible.get(lead.sourceIntelId);
       return { ...lead, subjectCompany: lead.subjectCompany || source.subjectCompany || '', city: source.city,
-        district: source.district || '', park: lead.park || source.park || '',
-        chainHits: source.chainHits || [], sasacHits: source.sasacHits || [] };
+        district: source.district || '', park: lead.park || source.park || '' };
     }) : copy(dataset.leads);
     state = {
       intel, priority, themes, directory, cities, latestIntelDate: latestIntelDate(intel, rankingEvidence), briefs, ...review.initReview(intel, ++reviewSession),
@@ -260,7 +259,7 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
   }
 
   function viewIntel(item) {
-    return { ...copy(item), isRead: state.read.has(item._id), isFavorited: state.favorites.has(item._id) };
+    return { ...copy(displayIntel(item)), isRead: state.read.has(item._id), isFavorited: state.favorites.has(item._id) };
   }
 
   function filterIntel({ category = '全部', search = '', industry = '', theme = '' } = {}) {
@@ -402,7 +401,10 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
       }
     },
     reviewList: filters => review.listReview(state, filters),
-    reviewDetail: input => copy(review.reviewDetail(state, input)),
+    reviewDetail(input) {
+      const detail = review.reviewDetail(state, input);
+      return copy({ ...detail, record: displayIntel(detail.record) });
+    },
     submitReview(input) {
       const { ingestedDate } = state.reviewRecords.get(input.id) || {};
       state = review.applyReview(state, input, clock().toISOString(), config.categories);

@@ -118,7 +118,9 @@ test('SQLite after review and reopen exposes kept only through the existing feed
   assert.equal(first.runId, replay.runId);
   assert.equal(replay.replayed, true);
   assert.equal(store.feed('intelPage', { page: 1 }).total, 1);
-  assert.equal(store.feed('intelDetail', { id }).eventChainId, eventChainId);
+  assert.ok(eventChainId);
+  assert.equal(store.readSnapshot().rows.find(row => row._id === id).eventChainId, eventChainId);
+  assert.equal(Object.hasOwn(store.feed('intelDetail', { id }), 'eventChainId'), false);
   assert.equal(store.reviewDetail({ id, status: 'kept' }).review.reviewStatus, 'kept');
   store.applyReview({ id, transition: 'rejected', expectedState: 'kept', session, rejectReasons: ['DUPLICATE'] }, now);
   assert.equal(store.listReview({ status: 'rejected' }).reasonCounts.DUPLICATE, 1);

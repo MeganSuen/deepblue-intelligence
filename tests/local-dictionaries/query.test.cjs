@@ -196,8 +196,8 @@ test('the operations dictionary prepares bounded local context and normalizes Sh
   assert.equal(dictionary.prefilter({ url: 'https://news.example.org/a' }), true);
   assert.equal(dictionary.trusted('https://extra.example.org/a'), false);
   assert.equal(dictionary.trusted('https://news.example.org/a'), true);
-  assert.equal(dictionary.normalizeCity('上海市'), '上海');
-  assert.equal(dictionary.normalizeCity('上海/北京'), '上海/北京');
+  const { cityLabels } = require('../../miniprogram/utils/intel-geography');
+  assert.deepEqual(cityLabels('上海市/北京、上海'), ['上海', '北京']);
   assert.deepEqual(dictionary.normalizeGeography('上海', '上海市示例、示例区', '上海市同名园'), {
     districts: ['示例区'], parks: ['同名园']
   });
@@ -212,7 +212,7 @@ test('the operations dictionary prepares bounded local context and normalizes Sh
       assert.equal(payload.dictionaryContext.investHits[0].name, '合成创投');
       return { subjectCompany: enterprise, district: '', park: '', eventFingerprint: '合成机构参加公开研讨会' };
     }, dictionary);
-  assert.equal((await result('上海')).park, '同名园');
+  assert.equal((await result('上海')).park, '');
   assert.equal((await result('北京')).park, '');
 });
 

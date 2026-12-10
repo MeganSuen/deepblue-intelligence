@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { createBusiness } = require('../../miniprogram/utils/business-state');
 const { categories } = require('../../miniprogram/utils/config');
-const { latestIntelDate, rankIntel } = require('../../miniprogram/utils/intel-ranking');
+const { latestIntelDate, rankIntel, geographyScore } = require('../../miniprogram/utils/intel-ranking');
 const { regionScope, fromCityParks } = require('../../miniprogram/utils/intel-geography');
 
 const settings = { city: '北京', district: '西城区', parks: ['示例园', '备选园'] };
@@ -83,8 +83,8 @@ test('legacy geography uses a single exact regional contribution, with disambigu
   ];
   const rank = prefs => rankIntel(regionScope(items, prefs).rows, { ...prefs, industries: [] },
     latestIntelDate(items), {}, directory).map(row => row._id);
-  assert.deepEqual(rank(settings), ['multi-tag', 'tagged', 'district', 'text-only', 'national', 'unlocated', 'wrong-district']);
-  assert.deepEqual(rank({ ...settings, district: '东城区' }).slice(0, 2), ['wrong-district', 'district']);
+  assert.deepEqual(rank(settings), ['composite-city', 'multi-tag', 'tagged', 'district', 'text-only', 'national', 'unlocated', 'wrong-district']);
+  assert.deepEqual(rank({ ...settings, district: '东城区' }).slice(0, 2), ['wrong-district', 'composite-city']);
 });
 
 test('ranking uses original +12 SASAC and +10 chain boosts and changes with user industry preferences', () => {
@@ -93,11 +93,46 @@ test('ranking uses original +12 SASAC and +10 chain boosts and changes with user
     record('chain'), record('sasac'), record('later', { publishDate: '2026-07-21' })
   ];
   const evidence = new Map([
-    ['chain', { ingestedAt: Date.UTC(2026, 6, 20), chain: true }],
-    ['sasac', { ingestedAt: Date.UTC(2026, 6, 20), sasac: true }]
+    ['chain', { ingestedAt: Date.UTC(2026, 6, 20), chainHits: ['confirmed'] }],
+    ['sasac', { ingestedAt: Date.UTC(2026, 6, 20), sasacHits: ['confirmed'] }]
   ]);
   const rank = industries => rankIntel(items, { city: '北京', industries }, latestIntelDate(items, evidence), {}, undefined, evidence)
     .map(row => row._id);
   assert.deepEqual(rank([]), ['sasac', 'chain', 'later', 'industry-fit', 'regular']);
   assert.deepEqual(rank(['生物医药']), ['industry-fit', 'sasac', 'chain', 'later', 'regular']);
+});
+
+test('complete city membership is independent of the stable three-city badge', () => {
+  const { cityBadge } = require('../../miniprogram/utils/intel-geography');
+  const item = record('four', { city: '北京市、上海/苏州，深圳、北京' });
+  const original = item.city;
+  const all = cityBadge(item, '全国');
+  assert.match(all, /^[^、]+、[^、]+、[^、]+等$/);
+  assert.equal(all, cityBadge({ ...item, city: '深圳、苏州、上海、北京' }, '全国'));
+  for (const selected of ['北京', '深圳', '南京', '全国']) {
+    assert.equal(regionScope([item], { city: selected }).rows.length, selected === '南京' ? 0 : 1);
+    if (['北京','深圳'].includes(selected)) {
+      assert.ok(cityBadge(item, selected).startsWith(selected + '、'));
+      assert.equal(geographyScore(item, { city: selected }), 6);
+    }
+  }
+  assert.equal(item.city, original);
+  for (const [value, expected] of [['', ''], ['全国', '全国'], ['北京市', '北京'], ['北京、上海','上海、北京']]) {
+    assert.equal(cityBadge({ ...item, city:value }, '上海'), expected);
+  }
+  assert.deepEqual(cityBadge({ ...item, city:'北京、上海、苏州' }, '上海').split('、').sort(), ['上海','北京','苏州'].sort());
+  assert.equal(cityBadge({ ...item, city:original+'、杭州' }, '杭州').split('、').length, 3);
+});
+
+test('unknown has no territory penalty, conflicted tags cannot obtain a text bonus', () => {
+  const unknown = record('a', { city: '' });
+  assert.deepEqual(regionScope([unknown], settings).rows, []);
+  assert.deepEqual(regionScope([unknown], {city:'全国'}).rows, [unknown]);
+  assert.equal(geographyScore(unknown, settings), 0);
+  const known = record('b');
+  assert.deepEqual(rankIntel([known,unknown], {city:'全国',role:'总行管理层',industries:[]}, null), [unknown,known]);
+  const directory = fromCityParks({ 北京:{ 西城区:[], 东城区:['示例园'] } });
+  const conflict = record('x',{district:'西城区',park:'示例园',summary:'在示例园'});
+  assert.equal(geographyScore(conflict, settings, directory), 6);
+  assert.equal(geographyScore(conflict, {...settings,district:'东城区'}, directory), 6);
 });

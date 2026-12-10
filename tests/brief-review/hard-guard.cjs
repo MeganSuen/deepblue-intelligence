@@ -7,7 +7,7 @@ for(const [id,methods] of Object.entries({http:['request','get','createServer'],
 require('node:net').Socket.prototype.connect=denied;
 const nativeLoad=Module._load;
 Module._load=function(id,...args){const parent=String(args[0]?.filename||'').replaceAll('\\','/');
-  if(/\/server\/(cloudbase-recovery\/(security|management)|crawl-recovery\/(brief|workflow|dictionary))\//.test(parent) && !/^(?:\.\.\/|\.\/)[a-zA-Z0-9/.-]+\.cjs$/.test(id))return denied();
+  if(/\/server\/(cloudbase-recovery\/(security|management)|crawl-recovery\/(brief|workflow|dictionary))\//.test(parent) && !['../../../miniprogram/utils/config.js','../../../miniprogram/utils/intel-geography.js'].includes(id) && !/^(?:\.\.\/|\.\/)[a-zA-Z0-9/.-]+\.cjs$/.test(id))return denied();
   if(!id.startsWith('.')&&forbidden.test(id))return denied();return nativeLoad.call(this,id,...args);
 };
 globalThis.fetch=denied;if('WebSocket' in globalThis)globalThis.WebSocket=denied;

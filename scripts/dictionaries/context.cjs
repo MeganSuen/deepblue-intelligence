@@ -1,5 +1,37 @@
 'use strict';
 
+const { nameKey } = require('./archive.cjs');
+const { cityLabels, placeLabels } = require('../../miniprogram/utils/intel-geography');
+
+// An archived tag identifies a candidate. Require an independent anchor in
+// the headline/lead and do not transfer the parent's identity to its subsidiary.
+function verifiedPrincipal(item) {
+  const name = item.subjectCompany?.trim();
+  const key = nameKey(name);
+  if (!key || key.length < 2) return '';
+  const lead = [item.title, item.summary, item.detail?.split(/\n\s*\n/)[0]]
+    .map(value => String(value || '').normalize('NFKC').toLowerCase());
+  const anchored = lead.some(text => text.startsWith(key) ||
+    text.split(/[，,。；：\n]/).some(clause => clause.trim().startsWith(key)));
+  if (!anchored || lead.some(text => {
+    return text.split(key).slice(1).some(tail =>
+      /^(?:的)?(?:全资|控股|旗下|下属)?(?:子公司|子企业|分公司|股东.{0,18}(?:转让|减持|增持))/.test(tail));
+  })) return '';
+  return name;
+}
+
+const relationFields = { chainHits: 'enterprise-chain', sasacHits: 'enterprise-sasac' };
+
+function effectiveFields(item, dictionaries) {
+  const subjectCompany = verifiedPrincipal(item);
+  const fields = { subjectCompany };
+  for (const [field, kind] of Object.entries(relationFields)) {
+    const result = subjectCompany && dictionaries?.subject(kind, subjectCompany);
+    fields[field] = result?.status === 'MATCH' ? [result.candidates[0].name] : [];
+  }
+  return fields;
+}
+
 const contextKinds = [
   ['chainHits', 'enterprise-chain', 5, ['industry', 'subField']],
   ['sasacHits', 'enterprise-sasac', 3, ['industry', 'parentGroup']],
@@ -11,14 +43,30 @@ const contextKinds = [
 function dictionaryContext(archive, rows, { strict = false } = {}) {
   return Object.fromEntries(contextKinds.map(([field, kind, limit, fields]) => {
     const chosen = new Map();
-    for (const { text, city } of rows) {
-      if (kind === 'enterprise-parks' && city && city !== '上海') continue;
-      const result = archive.mentions(kind, text, limit);
+    for (const row of rows) {
+      const { text, city, principal, district } = row;
+      const cities = cityLabels(city).filter(name => name !== '全国');
+      if (kind === 'enterprise-parks' && cities.length && !cities.includes('上海')) continue;
+      const corporate = ['enterprise-chain', 'enterprise-sasac', 'enterprise-parks'].includes(kind);
+      if (corporate && row.bound && !principal) continue;
+      const result = corporate && principal && archive.subject
+        ? archive.subject(kind, principal) : archive.mentions(kind, text, limit);
       if (strict && ['MISSING', 'INVALID_ASSET'].includes(result.status)) throw Error('OPERATIONS_DICTIONARY_INVALID');
-      for (const candidate of result.candidates ?? []) {
+      if (result.status && result.status !== 'MATCH') continue;
+      const candidates = result.candidates || [];
+      if (corporate && candidates.length !== 1) continue;
+      for (const candidate of candidates) {
         const [{ values }] = candidate.variants;
-        if (kind === 'enterprise-parks' && values.city !== '上海' ||
-          kind === 'cluster-parks' && city && city !== '全国' && values.city !== city) continue;
+        if (corporate && !principal && !verifiedPrincipal({ title: text, subjectCompany: candidate.name })) continue;
+        if (kind === 'enterprise-parks' && (values.city !== '上海' || !values.park || !text.includes(values.park))) continue;
+        if (kind === 'cluster-parks' && cities.length && !cities.includes(values.city)) continue;
+        const districts = placeLabels(district);
+        if (values.district && districts.length && !districts.includes(values.district)) continue;
+        if (row.advice) {
+          const anchor = kind === 'enterprise-parks' ? values.park : candidate.name;
+          if (!row.advice.includes(anchor)) continue;
+          if (kind === 'invest-institutions' && !values.fields?.length) continue;
+        }
         if (chosen.size < limit && !chosen.has(candidate.name)) {
           const selected = Object.fromEntries(fields.filter(key => values[key] !== undefined).map(key => {
             const value = values[key];
@@ -75,4 +123,4 @@ function withDictionaryReference(context, scope, build, fits) {
   return request;
 }
 
-module.exports = { dictionaryContext, withDictionaryReference };
+module.exports = { relationFields, effectiveFields, verifiedPrincipal, dictionaryContext, withDictionaryReference };

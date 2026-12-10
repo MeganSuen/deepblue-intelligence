@@ -27,10 +27,7 @@ const fields = Object.freeze({
 const verificationErrors = new Set(['DICTIONARY_MANIFEST_MISMATCH', 'DICTIONARY_DIGEST_MISMATCH', 'DICTIONARY_COUNT_MISMATCH',
   'FILE_SIZE_INVALID', 'FILE_SIZE_CHANGED', 'UNSAFE_PACKAGE_PATH', 'INVALID_DICTIONARY_LITERAL', 'INVALID_DICTIONARY_RECORD']);
 
-function nameKey(text) {
-  if (typeof text !== 'string' || text.length > 180 || /[\p{Cc}\p{Cf}]/u.test(text)) return '';
-  return text.normalize('NFC').trim().replace(/ +/g, ' ').toLowerCase();
-}
+const { nameKey } = require('../../server/crawl-recovery/dedupe/index.cjs');
 
 function hostKey(text) {
   if (typeof text !== 'string' || text.length > 4096 || /[\s\\\p{Cc}\p{Cf}]/u.test(text)) return '';
@@ -171,29 +168,18 @@ function openDictionaries(directory) {
         source: old.source, candidates } };
   }
   function subject(kind, value) {
-    const exact = lookup(kind, value, true);
-    if (exact.status !== 'NO_MATCH') return exact;
-    const key = nameKey(value);
-    const { index } = load(kind);
-    const prefix = [...index.shortKeys.keys()].filter(term =>
-      key.startsWith(term) && /^(?:集团|股份|控股|有限|总公司)/u.test(key.slice(term.length)));
-    const forward = [...prefix, ...[...index.keys.keys()].filter(term => term.length >= 4 && key.includes(term))];
-    const reverse = !forward.length && ['enterprise-chain', 'enterprise-sasac'].includes(kind) && key.length >= 4 &&
-      !/^(?:有限责任公司|股份有限公司|集团有限公司|科技有限公司|有限股份公司)$/u.test(key)
-      ? [...index.keys.keys()].filter(term => term.length > key.length && term.startsWith(key) &&
-        /^(?:集团|股份|控股|有限|总公司)/u.test(term.slice(key.length))) : [];
-    const terms = forward.length ? forward.filter(term => !forward.some(other => other.length > term.length && other.includes(term))) : reverse;
-    const results = terms.map(term => lookup(kind, term, true));
-    if (!results.length) return exact;
-    const names = new Set(results.flatMap(result => result.candidates.map(candidate => candidate.name)));
-    return names.size === 1 && results.every(result => result.status === 'MATCH') ? results[0]
-      : { ...exact, status: 'AMBIGUOUS' };
+    const result = lookup(kind, value, true);
+    if (result.status !== 'MATCH') return result;
+    if (['MISSING', 'INVALID_ASSET'].includes(result.comparison?.status)) {
+      return { ...result, status: result.comparison.status, candidates: [] };
+    }
+    return result;
   }
   function mentions(kind, value, limit) {
     const active = load(kind);
     if (!active.index) return lookup(kind, 'archive-check');
     const { index } = active;
-    const text = String(value ?? '').slice(0, 3500).normalize('NFC').toLowerCase();
+    const text = String(value ?? '').slice(0, 3500).normalize('NFKC').toLowerCase();
     const hits = [];
     for (const [key, candidates] of index.keys) {
       if (key.length < 4 || kind === 'enterprise-parks' && !candidates.some(item => item.basis === 'EXACT_NAME')) continue;
@@ -211,18 +197,20 @@ function openDictionaries(directory) {
     }
     hits.sort((a, b) => a.start - b.start || b.key.length - a.key.length);
     const names = new Map();
+    const unresolved = new Set();
     let end = -1;
     for (const { key, start } of hits) {
       if (start < end) continue;
       end = start + key.length;
-      const result = lookup(kind, key, true);
+      const result = subject(kind, key);
       if (result.status === 'MATCH') {
         const [candidate] = result.candidates;
         names.set(candidate.name, candidate);
-      }
+      } else unresolved.add(result.status);
       if (names.size >= limit) break;
     }
-    return { status: 'MATCH', candidates: [...names.values()] };
+    const status = names.size ? 'MATCH' : unresolved.values().next().value || 'NO_MATCH';
+    return { status, candidates: [...names.values()], ...(unresolved.size && { unresolved: [...unresolved] }) };
   }
   function trusted(value) {
     const host = hostKey(value).replace(/^www\./, '');
@@ -235,7 +223,25 @@ function openDictionaries(directory) {
     });
     return domain ? lookup('trusted-domains', domain) : result;
   }
-  return { lookup, subject, mentions, trusted };
+  function sameEntity(left, right) {
+    if (!nameKey(left) || !nameKey(right)) return false;
+    if (nameKey(left) === nameKey(right)) return true;
+    let common = false;
+    for (const kind of ['enterprise-parks', 'enterprise-chain', 'enterprise-sasac', 'invest-institutions']) {
+      const a = subject(kind, left), b = subject(kind, right);
+      if ([a,b].some(result => ['AMBIGUOUS','CONFLICT'].includes(result.status))) return false;
+      if (a.status !== 'MATCH' || b.status !== 'MATCH') continue;
+      if (a.candidates[0].name !== b.candidates[0].name) return false;
+      common = true;
+    }
+    return common;
+  }
+  function edition() {
+    const sources = [...Object.keys(frozen).map(kind => load(kind)), load('enterprise-sasac', true)];
+    check(sources.every(entry => entry.index), 'DICTIONARY_EDITION_INCOMPLETE');
+    return hash(JSON.stringify(sources.map(entry => entry.source)));
+  }
+  return { lookup, subject, mentions, trusted, edition, sameEntity };
 }
 
-module.exports = { openDictionaries, buildIndex, find, archiveRoot };
+module.exports = { nameKey, openDictionaries, buildIndex, find, archiveRoot };

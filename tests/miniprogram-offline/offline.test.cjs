@@ -810,7 +810,7 @@ test('profile persists only in-memory city, industries and role across the five 
   assert.equal(page.data.showIndustryPicker, false);
 });
 
-test('the three product groups and both preference validators match the unique R1 industry vocabulary', () => {
+test('the three product groups and both preference validators use 19 preferences and retain 21 professional industries', () => {
   const h = harness();
   const page = h.page('profile');
   const frontend = require('../../miniprogram/utils/config');
@@ -823,8 +823,8 @@ test('the three product groups and both preference validators match the unique R
   ]);
   assert.equal(frontend.industries.length, 19);
   assert.equal(new Set(frontend.industries).size, 19);
-  assert.deepEqual([...frontend.industries].sort(), [...dictionary.INDUSTRIES].sort());
-  assert.deepEqual(schema.INDUSTRIES, dictionary.INDUSTRIES);
+  assert.deepEqual([...frontend.industries, '养老科技', '碳中和与绿色金融'].sort(), [...dictionary.INDUSTRIES].sort());
+  assert.deepEqual([...schema.INDUSTRIES].sort(), [...frontend.industries].sort());
   assert.equal(page.data.industryLimit, 5);
   for (const label of frontend.industries) {
     assert.deepEqual(plain(h.api.saveSettings(h.input({ industries: [label] })).industries), [label]);
@@ -1943,7 +1943,7 @@ test('independent location pickers save single choices and discard unsaved park 
   profile.openCity();
   profile.selectCity(tap({ v: '北京' }));
   assert.equal(h.api.settings().district, '');
-  assert(!ids().includes('combined-city'));
+  assert(ids().includes('combined-city'));
   assert.throws(() => h.api.saveSettings(h.input({ district: '示例西区' })), /范围/);
   assert.deepEqual(Array.from(h.api.listIntel(h.input({ search: '示例器件公司' }))), []);
   profile.openCity();

@@ -1,7 +1,19 @@
 "use strict";
 const { requireRule } = require('../workflow/failure-contract.cjs');
 const { frozenCopy } = require('../workflow/model-port.cjs');
-const INDUSTRIES = Object.freeze(['集成电路','生物医药','人工智能','低空经济','新型储能','智能机器人','航空航天','大模型','量子科技','生物制造','绿色氢能与核聚变能','脑机接口','具身智能','6G','深海空天','新能源汽车','新材料','高端装备制造','医疗器械']);
+const { industryGroups } = require('../../../miniprogram/utils/config.js');
+// Preserve the archive's tag order independently of the preference picker layout.
+const [leading, key, emerging] = industryGroups.map(group => group.values);
+const INDUSTRIES = Object.freeze([...leading, ...key.slice(0, 4), ...emerging, ...key.slice(4),
+  '养老科技', '碳中和与绿色金融']);
+const aliases = new Map(Object.entries({
+  量子计算: '量子科技', 第六代移动通信: '6G', 银发经济: '养老科技',
+  高端装备: '高端装备制造', 机器人: '智能机器人'
+}));
+function industryName(value) {
+  const name = typeof value === 'string' ? value.trim() : value;
+  return aliases.get(name) || name;
+}
 const SUBJECTS = Object.freeze(['企业','银行','政府','机构','高校','协会','媒体观点','其他']);
 const deny = () => { throw Error('DICTIONARY_PORT_DENIED'); };
 const DENY_DICTIONARY = Object.freeze({ prefilter: deny, trusted: deny, context: deny, blacklist: deny, entities: deny, displaySources: deny, overrideContext: deny, knownCity: deny });
@@ -28,4 +40,4 @@ function createSyntheticDictionary(fixture) {
     displaySources(sources) { return sources.filter(s => /[\u4e00-\u9fff]/.test(s.name) && !includes(data.smallPlaces, s.name)); }
   });
 }
-module.exports = { INDUSTRIES, SUBJECTS, DENY_DICTIONARY, createSyntheticDictionary };
+module.exports = { INDUSTRIES, industryName, SUBJECTS, DENY_DICTIONARY, createSyntheticDictionary };

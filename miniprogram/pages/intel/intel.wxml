@@ -104,7 +104,7 @@
             <view class="card-top">
               <view class="dot {{item.importance === 'important' ? 'dot-red' : 'dot-blue'}}"></view>
               <view class="tag {{item.categoryStyle}}">{{item.category}}</view>
-              <text wx:if="{{item.isNational}}" class="geo-tag">全国</text>
+              <text wx:if="{{item.cityBadge}}" class="geo-tag">{{item.cityBadge}}</text>
             </view>
             <view class="card-title">{{item.title}}</view>
             <view class="card-summary">{{item.summary}}</view>

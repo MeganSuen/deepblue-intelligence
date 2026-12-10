@@ -14,16 +14,9 @@ function similarity(a, b) {
   const x = grams(a), y = grams(b), common = [...x].filter(g => y.has(g)).length;
   return x.size + y.size - common ? common / (x.size + y.size - common) : 0;
 }
-function localDedupe() {
-  let rows = [];
-  return {
-    accept(card) {
-      if (rows.some(r => r.originalUrl === card.originalUrl || (r.title === card.title && r.sourcesDisplay === card.sourcesDisplay) ||
-        r.eventFingerprint === card.eventFingerprint || similarity(r.title, card.title) > 0.5)) return false;
-      rows.push({ originalUrl: card.originalUrl, title: card.title, sourcesDisplay: card.sourcesDisplay, eventFingerprint: card.eventFingerprint });
-      return true;
-    },
-    clear() { rows = []; }
-  };
+function nameKey(text) {
+  if (typeof text !== 'string' || text.length > 180 || /[\p{Cc}\p{Cf}]/u.test(text)) return '';
+  return text.normalize('NFKC').trim().replace(/ +/g, ' ').toLowerCase();
 }
-module.exports = { hash, normalizeFingerprint, grams, similarity, localDedupe };
+
+module.exports = { nameKey, hash, normalizeFingerprint, grams, similarity };

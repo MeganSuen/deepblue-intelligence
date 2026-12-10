@@ -35,4 +35,7 @@ function inputSnapshot(rows, { date, complete = true, manual = false } = {}) {
   return freeze({ kind: 'BriefInputSnapshot', dataClass: 'SYNTHETIC', ...range,
     stats: statsFor(population), cards: structuredClone(population.filter(eligible)) });
 }
-module.exports = { TIMEZONE, shanghaiDate, dayRange, resolveDate, statsFor, inputSnapshot };
+function currentBrief(brief, rows) {
+  return { ...brief, stats: statsFor(rows), unavailable: [] };
+}
+module.exports = { currentBrief, TIMEZONE, shanghaiDate, dayRange, resolveDate, statsFor, inputSnapshot };
