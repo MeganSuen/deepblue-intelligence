@@ -609,14 +609,28 @@ test('staged advice uses the admitted article alone when optional matching evide
       },
       prepareMatch: ({ payload }) => ({ source: {}, payload }),
       match(_pack, { payload }) {
-        assert.deepEqual(payload.scope, { subject: '合成甲公司', transaction: summary, project: '未披露', purpose: '未披露' });
-        assert.equal(payload.signals.order_signed.ref, 'intel:news#detail:p1');
+        assert.deepEqual(payload.scope, { subject: '合成甲公司', transaction: source.summary, project: '未披露', purpose: '未披露' });
+        assert.equal(payload.signals.order_signed.ref, 'intel:news#'+(change.observations?.[0].ref.split('#')[0] || 'detail:p1'));
         throw Error('MATCH_REACHED');
       }
     }).run({ kind: 'lead', sourceId: 'news', mode: 'standard', grant: { leadPipeline: true },
       rejected, signal: new AbortController().signal });
   }
   await assert.rejects(run(), /MATCH_REACHED/);
+  // The real signal reaches formal matching only for a grounded actor.
+  const declared = { ...article, subjectCompany:'合成甲有限公司',
+    detail:detail+'\n\n合成甲有限公司（简称“合成甲公司”）披露采购安排。' };
+  await assert.rejects(run({}, {source:declared}), /MATCH_REACHED/);
+  const joint = { ...article, subjectCompany:'合成乙公司', summary:'近日，合成甲公司与合成乙公司已签订采购合同。' };
+  await assert.rejects(run({observations:[{...order,ref:'summary#1'}]}, {source:joint}), /MATCH_REACHED/);
+  for (const source of [
+    {...article,subjectCompany:'其他公司'},
+    {...declared,detail:declared.detail+'另一个有限公司（简称“合成甲公司”）另有采购。'}
+  ]) {
+    const fallback = await run({}, {source});
+    assert.equal(fallback.leadReview.matching,'rejected_evidence');
+    assert.ok(fallback.lead);
+  }
   for (const change of [
     { event: 'ref#1' },
     { observations: [{ ...order, ref: 'ref#1' }] },
@@ -982,4 +996,41 @@ test('final agent requests add bounded historical references only for chat and l
   const second = await run('advise', 'standard', tight);
   assert.equal(second.dictionaryReference, undefined);
   assert.deepEqual(first.sent, second.sent);
+});
+
+test('staged advice preserves an explicitly named alias outside the dictionaries', async () => {
+  const { createHistoricalReview } = require('../../scripts/dictionaries/historical.cjs');
+  const { verifiedPrincipal } = require('../../scripts/dictionaries/context.cjs');
+  const article = { _id:'news', admission:'APPROVED_PRIVATE', publishDate:'2026-09-01', sources:[{name:'合成来源'}],
+    title:'研发项目公告', summary:'星海科技宣布启动项目报名工作。',
+    detail:'星海科技有限公司（以下简称“星海科技”）发布项目报名公告。', subjectCompany:'星海科技有限公司' };
+  const dataset = { mode:'HISTORICAL', intel:[article] };
+  const missing = () => ({ status:'NO_MATCH', candidates:[] });
+  const review = createHistoricalReview(dataset,{lookup:missing,mentions:missing,sameEntity:()=>undefined},dataset.intel);
+  const stages = [];
+  const result = await createWorkflow({ dataset, dictionaryReview:review, search:()=>[],
+    pack:{verify(){},asset:()=>({bytes:Buffer.from('{"rules":[]}')})},
+    async *generate({stage,messages}) {
+      stages.push(stage);
+      if(stage==='extract') yield JSON.stringify({subject:'summary#1',event:'summary#1',observations:[]});
+      else {
+        assert.equal(JSON.parse(messages.at(-1).content).extraction.scope.subject,'星海科技');
+        yield JSON.stringify({ title:'项目服务机会',todoTitle:'核对企业报名材料',description:'可协助梳理项目报名材料。',
+          urgency:'medium',targetType:'企业',actionSuggestion:'向企业了解报名准备情况。' });
+      }
+    }
+  }).run({kind:'lead',sourceId:'news',mode:'standard',grant:{leadPipeline:true},rejected:new Set(),signal:new AbortController().signal});
+  assert.deepEqual(stages,['extract','advise']);
+  assert.equal(result.lead.subjectCompany,'星海科技');
+  assert.equal(review.samePrincipal('news','星海科技',new Set()),true);
+  assert.equal(review.samePrincipal('news','其他机构',new Set()),undefined);
+  for (const prefix of ['', '近日', '近日，', '6月22日，']) {
+    assert.equal(verifiedPrincipal({...article,detail:prefix+'星海科技有限公司宣布项目启动。'}),article.subjectCompany);
+  }
+  const { supportsActor,sourceIdentity } = require('../../scripts/dictionaries/context.cjs');
+  const target = {...article,subjectCompany:'标的公司'};
+  assert.equal(supportsActor(target,'投资公司','近日，投资公司拟收购标的公司股权。',{}),true);
+  assert.equal(supportsActor(target,'投资公司','投资公司拟收购标的公司旗下子公司。',{}),false);
+  assert.equal(sourceIdentity(article,'其他有限公司','星海科技',{}),false);
+  assert.equal(verifiedPrincipal({...article,subjectCompany:'星海'}),'');
 });

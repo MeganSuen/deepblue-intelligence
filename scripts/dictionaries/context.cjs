@@ -1,23 +1,92 @@
 'use strict';
 
-const { nameKey } = require('./archive.cjs');
+const { nameKey, declaration, actorClause, withoutDeclaration } = require('../../server/crawl-recovery/dedupe/index.cjs');
 const { cityLabels, placeLabels } = require('../../miniprogram/utils/intel-geography');
 
-// An archived tag identifies a candidate. Require an independent anchor in
-// the headline/lead and do not transfer the parent's identity to its subsidiary.
+// Only admitted reporting can establish a local alias. Never use the analysis
+// section, a shared substring, or an unrelated article as an identity source.
+const factText = item => [item.title, item.summary, item.detail?.split('【AI 分析')[0]]
+  .filter(Boolean).join('\n').normalize('NFKC');
+const clause = /[,。;:!?\n]/u;
+
+// A name may follow a role or an organization description inside a clause.
+// Require a boundary on the left; a suffix of another legal name is not an alias.
+function actorBoundary(prefix) {
+  return !actorClause(prefix) || /(?:企业|厂商|主体为|子公司|旗下|与|联合|携手|同意|[“「"\s])$/u.test(prefix);
+}
+function sourceIdentity(item, left, right, dictionaries) {
+  const a = nameKey(left), b = nameKey(right);
+  if (!a || !b) return undefined;
+  const owners = new Set();
+  for (const match of factText(item).toLowerCase().matchAll(declaration)) {
+    const alias = nameKey(match[1]);
+    if (alias !== a && alias !== b) continue;
+    const full = alias === a ? b : a;
+    const before = match.input.slice(0, match.index).split(clause).at(-1).trim();
+    owners.add(before.endsWith(full) && actorBoundary(before.slice(0, -full.length)) ? full : before);
+  }
+  if (owners.size > 1) return undefined;
+  if (a === b) return true;
+  if (owners.has(a) || owners.has(b)) return true;
+  if (owners.size) {
+    const owner = [...owners][0];
+    const legal = /(?:有限公司|有限责任公司|股份公司)$/;
+    return legal.test(owner) && (legal.test(a) || legal.test(b)) &&
+      !owner.endsWith(a) && !owner.endsWith(b) ? false : undefined;
+  }
+  return dictionaries.sameEntity?.(left, right);
+}
+
+// A different actor is legitimate only when the cited clause connects both
+// named parties. Co-occurrence elsewhere in the article is insufficient.
+function transactionParty(quote, actor, principal) {
+  const text = withoutDeclaration(quote.normalize('NFKC')).toLowerCase();
+  const from = nameKey(actor), to = nameKey(principal);
+  if (!from || !to) return false;
+  const sentence = actorClause(text);
+  if (!sentence.startsWith(from)) return false;
+  const rest = sentence.slice(from.length);
+  // Bind the object to the transaction verb, not a mention in another clause.
+  const link = /^(?:(?:公告|披露)(?:称)?,?)?(?:已|拟|宣布|计划|完成|正式|将|共同|联合|支付完毕|以[\d.]+[万亿]?元)*(收购|出售|受让|转让|投资|领投|跟投|增资|与|向|对)(?:了|对|向)?\s*/u.exec(rest);
+  if (!link) return false;
+  const object = rest.slice(link[0].length);
+  if (!object.startsWith(to)) return false;
+  const tail = object.slice(to.length);
+  if (!/^(?:$|[,。;:\s\d]|的|股权|股份比例|已签|签|达成|开展|完成|合作|增资|投资|收购)/u.test(tail)) return false;
+  return !['与','向','对'].includes(link[1]) || /签|合作|增资|投资|收购|转让/.test(tail.split(clause)[0]);
+}
+
+function supportsActor(item, actor, quote, dictionaries) {
+  const principal = item.subjectCompany;
+  if (sourceIdentity(item, actor, actor, dictionaries) !== true) return false;
+  return !principal || sourceIdentity(item, principal, actor, dictionaries) === true ||
+    transactionParty(quote, actor, principal);
+}
+
 function verifiedPrincipal(item) {
   const name = item.subjectCompany?.trim();
   const key = nameKey(name);
   if (!key || key.length < 2) return '';
-  const lead = [item.title, item.summary, item.detail?.split(/\n\s*\n/)[0]]
-    .map(value => String(value || '').normalize('NFKC').toLowerCase());
-  const anchored = lead.some(text => text.startsWith(key) ||
-    text.split(/[，,。；：\n]/).some(clause => clause.trim().startsWith(key)));
-  if (!anchored || lead.some(text => {
-    return text.split(key).slice(1).some(tail =>
-      /^(?:的)?(?:全资|控股|旗下|下属)?(?:子公司|子企业|分公司|股东.{0,18}(?:转让|减持|增持))/.test(tail));
-  })) return '';
-  return name;
+  const lead = factText({ ...item, detail: item.detail?.split(/\n\s*\n/)[0] }).toLowerCase();
+  let anchored = false;
+  for (const part of lead.split(clause)) {
+    for (let i = part.indexOf(key); i >= 0; i = part.indexOf(key, i + key.length)) {
+      const prefix = part.slice(0, i), tail = part.slice(i + key.length);
+      if (/^[a-z0-9]/.test(key) && /[a-z0-9]$/.test(prefix) ||
+          /[a-z0-9]$/.test(key) && /^[a-z0-9]/.test(tail)) continue;
+      // A target becoming the buyer's subsidiary does not disqualify the buyer.
+      if (/^(?:的)?(?:全资|控股|旗下|下属)?(?:子公司|子企业|分公司|股东.{0,18}(?:转让|减持|增持))/.test(tail)) {
+        if (!/成为$/.test(prefix)) return '';
+        continue;
+      }
+      // A longer named organization acting here is not the shorter candidate.
+      if (/^(?:科技|实业|控股|集团|股份|有限|投资|发展|产业)*(?:有限公司|有限责任公司|集团公司|股份公司)/.test(tail) ||
+          /^(?:科技|集团|控股|股份|银行)(?=宣布|完成|发布|签署|拟|已|获)/.test(tail)) continue;
+      if (!actorBoundary(prefix)) continue;
+      if (!actorClause(prefix) || /^(?:完成|宣布|发布|签署|成立|于|获|启动|达成|[“”"():])/.test(actorClause(tail))) anchored = true;
+    }
+  }
+  return anchored ? name : '';
 }
 
 const relationFields = { chainHits: 'enterprise-chain', sasacHits: 'enterprise-sasac' };
@@ -123,4 +192,4 @@ function withDictionaryReference(context, scope, build, fits) {
   return request;
 }
 
-module.exports = { relationFields, effectiveFields, verifiedPrincipal, dictionaryContext, withDictionaryReference };
+module.exports = { supportsActor, sourceIdentity, relationFields, effectiveFields, verifiedPrincipal, dictionaryContext, withDictionaryReference };

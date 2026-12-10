@@ -224,17 +224,17 @@ function openDictionaries(directory) {
     return domain ? lookup('trusted-domains', domain) : result;
   }
   function sameEntity(left, right) {
-    if (!nameKey(left) || !nameKey(right)) return false;
+    if (!nameKey(left) || !nameKey(right)) return undefined;
     if (nameKey(left) === nameKey(right)) return true;
-    let common = false;
+    let relation;
     for (const kind of ['enterprise-parks', 'enterprise-chain', 'enterprise-sasac', 'invest-institutions']) {
       const a = subject(kind, left), b = subject(kind, right);
-      if ([a,b].some(result => ['AMBIGUOUS','CONFLICT'].includes(result.status))) return false;
       if (a.status !== 'MATCH' || b.status !== 'MATCH') continue;
-      if (a.candidates[0].name !== b.candidates[0].name) return false;
-      common = true;
+      const same = a.candidates[0].name === b.candidates[0].name;
+      if (relation !== undefined && relation !== same) return undefined;
+      relation = same;
     }
-    return common;
+    return relation;
   }
   function edition() {
     const sources = [...Object.keys(frozen).map(kind => load(kind)), load('enterprise-sasac', true)];

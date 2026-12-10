@@ -8,8 +8,7 @@ const { applyEnrichment, sourceLink } = require('../../miniprogram/utils/intel-e
 const { industries } = require('../../miniprogram/utils/config');
 const { openDictionaries } = require('./archive.cjs');
 const { placeLabels } = require('../../miniprogram/utils/intel-geography');
-const { nameKey } = require('./archive.cjs');
-const { dictionaryContext } = require('./context.cjs');
+const { supportsActor, sourceIdentity, dictionaryContext } = require('./context.cjs');
 
 const entityDictionaries = ['enterprise-parks', 'enterprise-chain', 'enterprise-sasac', 'invest-institutions', 'cluster-parks'];
 const repo = path.resolve(__dirname, '../..');
@@ -63,21 +62,25 @@ function createHistoricalReview(dataset, dictionaries, enriched) {
     record(id, rejected);
     return entity(subject, 'SOURCE_ANCHORED_DRAFT_SUBJECT');
   }
-  function samePrincipal(id, subject, rejected) {
-    const name = record(id, rejected).subjectCompany;
-    if (!name || nameKey(name) === nameKey(subject)) return true;
-    return dictionaries.sameEntity?.(name, subject) === true;
+  function acceptsActor(id, actor, quote, rejected) {
+    return supportsActor({ ...approved.get(id), ...record(id, rejected) }, actor, quote, dictionaries);
   }
-  function forContext(ids, question, rejected, { articleOnly = false, advice } = {}) {
+  function samePrincipal(id, subject, rejected) {
+    const row = record(id, rejected);
+    return sourceIdentity({ ...approved.get(id), ...row }, row.subjectCompany, subject, dictionaries);
+  }
+  function forContext(ids, question, rejected, { articleOnly = false, advice, actor } = {}) {
     const rows = ids.slice(0, 3).map(id => {
       const { title, summary, detail, city, district, subjectCompany } = record(id, rejected);
-      return { city, district, principal: subjectCompany, bound: true, advice,
+      // Never attach the counterparty's corporate background to the acting party.
+      const principal = actor !== undefined && samePrincipal(id, actor, rejected) !== true ? '' : subjectCompany;
+      return { city, district, principal, bound: true, advice,
         text: [title, summary, detail?.split('【AI 分析')[0]].join('\n') };
     });
     if (question && !articleOnly) rows.unshift({ text: question.slice(0, 550) });
     return dictionaryContext(dictionaries, rows);
   }
-  return { forIntel, forDraft, forContext, samePrincipal };
+  return { forIntel, forDraft, forContext, acceptsActor, samePrincipal };
 }
 
 if (require.main === module) {

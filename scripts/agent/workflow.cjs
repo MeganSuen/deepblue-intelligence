@@ -1,5 +1,9 @@
 'use strict';
 
+const { actorClause, directSubject } = require('../../server/crawl-recovery/dedupe/index.cjs');
+const { sourceIdentity, supportsActor } = require('../dictionaries/context.cjs');
+
+
 const { cityLabels } = require('../../miniprogram/utils/intel-geography');
 
 const { hash, paths, parse } = require('../simbank/release.cjs');
@@ -130,12 +134,7 @@ function sourceSentences(text) {
     .filter(line => line && (text.length < 450 || /[。；！？]$/.test(line)));
 }
 
-const withoutLeadIn = text => text.replace(/^(?:据报道|近日|日前|(?:\d{4}年)?\d{1,2}月\d{1,2}日)[，,]\s*/, '');
-const directSubject = text => withoutLeadIn(text).match(
-  /^([\p{L}\p{N}（）()·-]{2,34}?)(?=（\d|[：:]|公告|披露|称[，,]|表示|在(?=[\p{L}\p{N}])|拟|计划|筹划|签订|签署|完成|宣布|发布|启动|已|与|通过)/u
-)?.[1];
-
-function readExtraction(draft, fields, allowed) {
+function readExtraction(draft, fields, allowed, sameActor) {
   if (!draft || Object.keys(draft).sort().join() !== 'event,observations,subject' ||
       !Array.isArray(draft.observations) || draft.observations.length > Math.min(4, allowed.length)) invalidLead();
   const lines = new Map(Object.entries(fields).flatMap(([anchor, text]) =>
@@ -145,24 +144,24 @@ function readExtraction(draft, fields, allowed) {
   const subjectLine = lines.get(draft.subject);
   const subject = subjectLine && directSubject(subjectLine.quote);
   let rejected = false;
-  const changesActor = quote => /(?:[，,：:]|公告称|披露称|表示)(?!已|拟)[\p{L}\p{N}（）()]{2,28}(?:公司|集团|企业|股份|银行)(?=已|拟|完成|宣布|签署|签订|正在)/u.test(quote);
+  const changesActor = quote => /(?:[，,：:]|公告称|披露称|表示)(?!已|拟)[\p{L}\p{N}（）()]{2,28}(?:公司|集团|企业|股份|银行)(?=已|拟|完成|宣布|签署|签订|正在)/u.test(actorClause(quote));
   if (draft.subject !== null) {
     if (!subjectLine) invalidLead();
     const adjacent = subjectLine.anchor === event.anchor && subjectLine.index + 1 === event.index &&
       /^(?:该公司|公司)[\u3400-\u9fff（]/.test(event.quote) &&
       !/收购|出售|参股|并购|股权转让|与[^，。；]{0,45}(?:合作|签约)/.test(subjectLine.quote);
-    rejected = !subject || /^(?:该|其|本|上述)|^公司$/.test(subject) || (!adjacent && directSubject(event.quote) !== subject) ||
+    rejected = !subject || /^(?:该|其|本|上述)|^公司$/.test(subject) || (!adjacent && !sameActor(directSubject(event.quote), subject)) ||
       changesActor(subjectLine.quote) || changesActor(event.quote);
   }
   // Cross-field support needs the same named subject and the same distinguishing event clause.
-  const firstClause = quote => withoutLeadIn(quote).split(/[，,。；！？]/, 1)[0];
+  const firstClause = quote => actorClause(quote).split(/[，,。；！？]/, 1)[0];
   const eventClause = firstClause(event.quote);
   const sameEvent = eventClause.startsWith(subject ?? '') ? eventClause.slice(subject?.length ?? 0) : eventClause;
   const linked = ref => {
     if (ref === draft.event) return true;
     const line = lines.get(ref);
     return !!line && !!subject && !changesActor(line.quote) && !/另(?:一|有|行)|其他(?:项目|合同|订单|交易)/.test(line.quote) &&
-      ((sameEvent.length >= 8 && directSubject(line.quote) === subject && firstClause(line.quote) === eventClause) ||
+      ((sameEvent.length >= 8 && sameActor(directSubject(line.quote), subject) && firstClause(line.quote) === eventClause) ||
         (line.anchor === event.anchor && line.index === event.index + 1 &&
           /^(?:该|本|此次|上述)(?:笔|项|次)?(?:交易|收购|并购|项目|合同|订单)/.test(line.quote)));
   };
@@ -480,10 +479,15 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
 
     let draft = readLeadDraft(answer, stagedLead);
     const sentFields = context.intel.find(row => row.id === sourceId).fields;
-    const extraction = stagedLead ? readExtraction(draft, sentFields, context.allowedSignals) : null;
-    const conflict = extraction && extraction.scope.subject !== '未披露' &&
-      dictionaryReview?.samePrincipal?.(sourceId, extraction.scope.subject, rejected) === false;
-    if (conflict) return { lead: null, leadReview: { status: 'unspecified' }, sources, ...internal };
+    const sameActor = (left, right) => sourceIdentity(selected, left, right, {}) === true;
+    let extraction = stagedLead ? readExtraction(draft, sentFields, context.allowedSignals, sameActor) : null;
+    if (extraction && extraction.scope.subject !== '未披露') {
+      const actor = extraction.scope.subject, quote = extraction.evidence.quote;
+      const supported = dictionaryReview?.acceptsActor
+        ? dictionaryReview.acceptsActor(sourceId, actor, quote, rejected)
+        : supportsActor(selected, actor, quote, {});
+      if (!supported) extraction = null;
+    }
     const rejectedEvidence = stagedLead && extraction === null;
     const adviceEvidence = rejectedEvidence ? independentLeadEvidence(selected, sentFields) : extraction?.evidence;
     if (ordinaryLead && !stagedLead) {
@@ -544,7 +548,7 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
     if (stagedLead) {
       const adviceText = [scope.subject, adviceEvidence?.quote, ...proposedSignals.map(item => item.quote)].join('\n');
       reviewedContext = dictionaryReview?.forContext?.(contextIds, '', rejected,
-        { articleOnly: true, advice: adviceText });
+        { articleOnly: true, advice: adviceText, actor: scope.subject });
       const formal = formalForAdvice(pack, formalResult, details, matching);
       const advice = buildAdviceMessages(context, extraction, formal, prior, adviceEvidence);
       pack.verify();
