@@ -289,6 +289,8 @@ test('home and sticky controls share the same tabs, with an unread indicator tie
   assert(home.data.intelList.every(row => row.importance === 'important'));
   home.onSearchInput(input('找不到的合成关键词'));
   assert.equal(home.data.intelList.length, 0);
+  assert.equal(home.data.hasUnreadIntel, false);
+  home.onSearchInput(input(''));
   assert.equal(home.data.hasUnreadIntel, true);
   for (const item of h.api.listIntel()) h.api.intelDetail(item._id);
   home.onShow();
@@ -1911,9 +1913,9 @@ test('independent location pickers save single choices and discard unsaved park 
   profile.savePark();
   assert.deepEqual(profile.data.selectedParks, ['无情报园']);
   home.onShow();
-  assert(home.data.parkScopeEmpty);
-  assert(h.api.listIntel().length > 0);
-  assert(h.api.listIntel().every(item => item.city === '全国'));
+  assert.equal(home.data.regionNote, '所选园区暂无匹配，已扩大到所在区域。');
+  assert(ids().includes('policy-one') && ids().includes('policy-two') && !ids().includes('pending-pool'));
+  assert(h.api.listIntel().some(item => item.city === '全国'));
 
   profile.openPark();
   profile.clearParks();
@@ -1925,7 +1927,7 @@ test('independent location pickers save single choices and discard unsaved park 
   home.setData({ currentPage: 2 });
   home.onShow();
   assert.equal(home.data.currentPage, 1);
-  assert(!home.data.parkScopeEmpty);
+  assert.equal(home.data.regionNote, '');
   profile.openDistrict();
   profile.selectDistrict(tap({ v: '示例西区' }));
   assert.deepEqual(plain(h.api.settings().parks), []);

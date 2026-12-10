@@ -36,9 +36,26 @@ function simulatorDirectory() {
   }
 }
 
-function matchesRegion(item, { city, district, parks }) {
-  if (city === '全国' || item.city === '全国') return true;
-  return item.city === city && (!district || item.district === district) && (!parks.length || parks.includes(item.park));
+function placeLabels(value) {
+  return typeof value === 'string' ? value.split(/[,，、/／;；|+＋\r\n]/).map(label => label.trim())
+    .filter(label => label && !unspecified.has(label)) : [];
 }
 
-module.exports = { coverage, choices, fromCityParks, simulatorDirectory, matchesRegion };
+function regionScope(items, { city, district, parks }) {
+  if (city === '全国') return { rows: items, regionFallback: '' };
+  const nationwide = items.filter(item => item.city === '全国');
+  const local = items.filter(item => item.city === city);
+  const inDistrict = district ? local.filter(item => placeLabels(item.district).includes(district)) : local;
+
+  if (parks.length) {
+    const inParks = inDistrict.filter(item => placeLabels(item.park).some(label => parks.includes(label)));
+    if (inParks.length) return { rows: [...nationwide, ...inParks], regionFallback: '' };
+  }
+  if (district && inDistrict.length) {
+    return { rows: [...nationwide, ...inDistrict], regionFallback: parks.length ? 'district' : '' };
+  }
+  if (!local.length) return { rows: nationwide, regionFallback: 'national' };
+  return { rows: [...nationwide, ...local], regionFallback: district || parks.length ? 'city' : '' };
+}
+
+module.exports = { coverage, choices, fromCityParks, simulatorDirectory, regionScope };

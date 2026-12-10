@@ -9,6 +9,11 @@ const categories = [
   { key: '只看重要', label: '要闻' },
   ...config.categories.map(key => ({ key, label: key }))
 ];
+const regionNotes = {
+  district: '所选园区暂无匹配，已扩大到所在区域。',
+  city: '所选区域或园区暂无匹配，已扩大到所在城市。',
+  national: '本市暂无匹配，当前显示全国情报。'
+};
 
 Page({
   data: {
@@ -19,7 +24,7 @@ Page({
     homeBriefBackground: util.legacyImage(api.historical, 'bg-1.jpg'),
     cities: config.cities, roles: config.roles, currentCity: '全国', currentRole: config.roles[0],
     categories, activeCategory: '全部', hasUnreadIntel: false, agentAvailable: false,
-    hotspots: [], activeHotspot: '', showThemeMenu: false, themeMenuTop: 112, searchText: '', intelList: [], parkScopeEmpty: false,
+    hotspots: [], activeHotspot: '', showThemeMenu: false, themeMenuTop: 112, searchText: '', intelList: [], regionNote: '',
     currentPage: 1, totalPages: 1, jumpPage: '', filterFixed: false, isCollapsed: false,
     refreshing: false, listLoading: false, listError: '', briefVM: null, showDetail: false, detailItem: null, detailAnimClass: '',
     detailParts: [], detailAiParts: [], showCityPicker: false, showRolePicker: false
@@ -90,12 +95,12 @@ Page({
     if (this.searchTimer) clearTimeout(this.searchTimer);
     const request = this.listRequest = (this.listRequest || 0) + 1;
     const { activeCategory, searchText, activeHotspot } = this.data;
-    const render = ({ rows, currentPage, totalPages, hasUnreadIntel, parkScopeEmpty }) => {
+    const render = ({ rows, currentPage, totalPages, hasUnreadIntel, regionFallback, parkScopeEmpty }) => {
       if (request !== this.listRequest) return;
       const reset = currentPage !== this.data.currentPage;
       const linkedIds = new Set(api.pendingLeadIntelIds());
       this.setData({ currentPage, totalPages, jumpPage: '', refreshing: false, listLoading: false, listError: '',
-        hasUnreadIntel, parkScopeEmpty,
+        hasUnreadIntel, regionNote: regionNotes[regionFallback] || (parkScopeEmpty ? '所选园区暂无匹配情报。' : ''),
         intelList: rows.map(item => ({ ...util.card(item), hasLinkedLead: linkedIds.has(item._id) })) },
       reset ? () => this.resetListScroll() : undefined);
     };

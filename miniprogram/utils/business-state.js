@@ -263,7 +263,7 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
     return { ...copy(item), isRead: state.read.has(item._id), isFavorited: state.favorites.has(item._id) };
   }
 
-  function rankedIntel({ category = '全部', search = '', industry = '', theme = '' }) {
+  function filterIntel({ category = '全部', search = '', industry = '', theme = '' } = {}) {
     choose(category, ['全部', '只看重要', ...config.categories]);
     if (industry) choose(industry, browseIndustries);
     const query = clean(search, 100).toLowerCase();
@@ -272,10 +272,14 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
       (category === '全部' || (category === '只看重要' ? item.importance === 'important' : item.category === category)) &&
       (!industry || item.industries.includes(industry)) &&
       (!theme || (item.industries.includes(theme) && item.themeExcluded !== true)) &&
-      geography.matchesRegion(item, state.settings) &&
       (!query || matchesSearch(item, query))
     );
-    return rankIntel(matches, state.settings, state.latestIntelDate, state.priority);
+    return geography.regionScope(matches, state.settings);
+  }
+
+  function rankedIntel(filters) {
+    const { rows, regionFallback } = filterIntel(filters);
+    return { rows: rankIntel(rows, state.settings, state.latestIntelDate, state.priority), regionFallback };
   }
 
   function viewTodo(todo) {
@@ -326,10 +330,10 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
       requireOperator();
       return Object.entries(state.priority).map(([industry, weight]) => ({ industry, weight }));
     },
-    listIntel: filters => rankedIntel(filters).map(viewIntel),
+    listIntel: filters => rankedIntel(filters).rows.map(viewIntel),
     intelPage({ page, ...filters }) {
       if (!Number.isSafeInteger(page) || page < 1) refuse('情报页码无效');
-      const rows = rankedIntel(filters);
+      const { rows, regionFallback } = rankedIntel(filters);
       const totalPages = Math.max(1, Math.ceil(rows.length / intelPageSize));
       const currentPage = Math.min(page, totalPages);
       const pageRows = rows.slice((currentPage - 1) * intelPageSize, currentPage * intelPageSize)
@@ -337,9 +341,9 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
           _id, category, city, importance, title, summary, source, publishDate,
           isRead: state.read.has(_id), isFavorited: state.favorites.has(_id)
         }));
-      return { rows: pageRows,
-        total: rows.length, totalPages, currentPage, pageSize: intelPageSize, hasUnreadIntel: operations.hasUnreadIntel(),
-        parkScopeEmpty: state.settings.parks.length > 0 && !rows.some(item => item.city !== '全国') };
+      return { rows: pageRows, total: rows.length, totalPages, currentPage, pageSize: intelPageSize, regionFallback,
+        hasUnreadIntel: rows.some(item => !state.read.has(item._id)),
+        parkScopeEmpty: state.settings.parks.length > 0 && regionFallback === 'national' };
     },
     intelDetail({ id }) {
       const item = row(state.intel, id);
@@ -420,7 +424,7 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
       state.pendingIntel = null;
       return id;
     },
-    hasUnreadIntel: () => state.intel.some(item => !state.read.has(item._id) && geography.matchesRegion(item, state.settings)),
+    hasUnreadIntel: filters => filterIntel(filters).rows.some(item => !state.read.has(item._id)),
     pendingLeadIntelIds,
     consumeLeadIntelSelection() {
       const id = state.pendingLeadIntel;

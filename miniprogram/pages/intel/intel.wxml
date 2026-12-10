@@ -94,7 +94,7 @@
       </view>
       <view wx:if="{{listError || (listLoading && !intelList.length)}}" class="cloud-data-status">{{listError || '正在加载情报…'}}</view>
       <view wx:if="{{!listError}}" class="intel-list">
-        <view wx:if="{{parkScopeEmpty && intelList.length}}" class="region-result-note">所选园区暂无匹配情报，仍显示全国情报。</view>
+        <view wx:if="{{regionNote && intelList.length}}" class="region-result-note">{{regionNote}}</view>
         <view
           class="intel-card {{item.isRead ? 'card-read' : ''}} {{item.importance === 'important' ? 'card-important' : ''}}"
           wx:for="{{intelList}}" wx:key="_id"
@@ -128,7 +128,7 @@
 
       <view wx:if="{{!listError && !listLoading && !intelList.length}}" class="empty-state">
         <image wx:if="{{emptyImage}}" class="empty-dolphin" src="{{emptyImage}}" mode="aspectFit" />
-        <view class="empty-text">{{parkScopeEmpty ? '所选园区暂无匹配情报' : '没有符合条件的情报'}}</view>
+        <view class="empty-text">没有符合条件的情报</view>
       </view>
       <view wx:if="{{!listError && intelList.length > 0 && totalPages > 1}}" class="pagination">
         <view class="pg-btn {{currentPage <= 1 ? 'pg-disabled' : ''}}" bindtap="onPrevPage"><text>＜</text></view>
