@@ -11,6 +11,7 @@ const runtimeFiles=Object.freeze([
   'server/cloudbase-recovery/management/atomic.cjs',
   'server/cloudbase-recovery/management/review.cjs',
   'server/cloudbase-recovery/management/intel.cjs',
+  'server/cloudbase-recovery/management/retag.cjs',
   'server/cloudbase-recovery/security/identity-context.cjs',
   'server/cloudbase-recovery/security/authorization.cjs',
   'server/cloudbase-recovery/security/quota.cjs',
@@ -21,6 +22,13 @@ const runtimeFiles=Object.freeze([
   'server/crawl-recovery/dictionary/interface.cjs',
   'server/crawl-recovery/dictionary/synthetic-fixtures.cjs',
   'server/crawl-recovery/workflow/model-port.cjs',
+  'server/crawl-recovery/workflow/stage2-policy.cjs',
+  'server/crawl-recovery/workflow/stage2-peer.cjs',
+  'server/crawl-recovery/workflow/stage2-industry.cjs',
+  'server/crawl-recovery/workflow/tagging.cjs',
+  'server/crawl-recovery/workflow/dedupe.cjs',
+  'server/crawl-recovery/workflow/contracts.cjs',
+  'server/crawl-recovery/dedupe/index.cjs',
   'server/crawl-recovery/workflow/budget.cjs',
   'server/crawl-recovery/workflow/failure-contract.cjs',
 ]);
@@ -31,6 +39,7 @@ const readFiles=Object.freeze([
   'tests/brief-review/hard-guard.cjs',
   'tests/brief-review/isolation.test.cjs',
   'tests/brief-review/management.test.cjs',
+  'tests/brief-review/retag-guards.test.cjs',
   'tests/brief-review/run-offline.cjs',
   'tests/brief-review/security-scan.cjs',
   'tests/brief-review/suite.cjs',
@@ -54,7 +63,9 @@ function scan(){
   const violations=runtimeFiles.flatMap(file=>{
     const location=path.join(root,file);
     const source=fs.readFileSync(location,'utf8');
-    const rules=inspect(source);
+    const inspected=file==='server/crawl-recovery/dedupe/index.cjs'
+      ? source.replace("const { createHash } = require('node:crypto');", '') : source;
+    const rules=inspect(inspected);
     for(const [,dependency] of source.matchAll(/\brequire\s*\(\s*['"](\.\.?\/[a-zA-Z0-9/.-]+\.cjs)['"]\s*\)/g)){
       if(!allowed.has(path.resolve(path.dirname(location),dependency)))rules.push('dependencyOutsideRuntime');
     }

@@ -7,16 +7,35 @@
   </view>
   <scroll-view scroll-y class="ab-scroll">
     <view class="ab-body">
-      <view class="ab-app-title">科技金融情报智能体</view>
-      <view class="ab-intro">查阅科创与科技金融领域的政策、同业和行业情报，按角色阅读简报，并从待核营销线索安排跟进。</view>
-      <view class="ab-sec-title">数据与使用边界</view>
-      <view class="ab-li">{{historical ? '当前展示历史存档。日期沿用原记录，内容为非实时演示。' : '当前使用合成示例，内容为非实时演示。'}}</view>
-      <view class="ab-li">SimBank（上海科技银行）是模拟银行。历史营销匹配为事后研判，待核条件、研究储备及合作方咨询应分别理解。分析仅供参考。</view>
-      <view class="ab-li">昵称、收藏、偏好、待办及复核只保留在本次运行中，重启后清空。历史档案原件保留。</view>
-      <view wx:if="{{historical}}" class="ab-li">关注区域和园区来自当前档案的实际覆盖，范围以页面选项为准。产业链和国资标签反映档案中的字典匹配，仅供核实。</view>
-      <view class="ab-sec-title">运营演示</view>
-      <view class="ab-li">启用后可在「我的」或情报详情进入人工复核。此开关只控制本机演示入口，云端权限与真实银行身份不受影响。</view>
-      <view class="ab-toggle" bindtap="onToggleOperator">{{operator ? '关闭运营演示' : '启用运营演示'}}</view>
+      <view class="ab-app-title">{{title}}</view>
+      <view class="ab-intro">科创金融资讯与商机助手</view>
+      <view class="ab-li ab-summary">面向银行公司管理层、研究员及营销人员，提供科创金融领域的政策研究、产业洞察、经营研判及商机发现支持。</view>
+      <view class="ab-sec-title">使用指南</view>
+      <view class="ab-section">
+        <view class="ab-topic">政策与同业</view>
+        <view class="ab-li">了解国家及地方科创金融政策、产业扶持举措，查看同业银行的创新产品、服务模式及经营举措。</view>
+      </view>
+      <view class="ab-section">
+        <view class="ab-topic">产业与区域</view>
+        <view class="ab-li">跟踪产业技术、产业链及龙头企业动态，按所在城市、区域及关注园区或行业筛选情报。</view>
+      </view>
+      <view class="ab-section">
+        <view class="ab-topic">每日科创金融讯息</view>
+        <view class="ab-li"><text class="ab-role">公司管理层</text>　经营战略、政策机遇与资源配置。</view>
+        <view class="ab-li"><text class="ab-role">研究员</text>　产业趋势、技术演进与竞争格局。</view>
+        <view class="ab-li"><text class="ab-role">营销人员</text>　目标客群、金融需求与业务机会。</view>
+      </view>
+      <view class="ab-section">
+        <view class="ab-topic">智能体咨询</view>
+        <view class="ab-li">在「问深蓝」查看离线指南。标准快答、深度分析及连续追问需要有效的模型体验授权。</view>
+      </view>
+      <view class="ab-section">
+        <view class="ab-topic">商机发现</view>
+        <view class="ab-li">通过情报闪电查看关联已有线索，也可在营销助手安排跟进事项。根据情报或咨询发现新商机需要模型体验授权，候选线索需人工确认。</view>
+      </view>
+      <view class="ab-sec-title">特别说明</view>
+      <view class="ab-li">上海科技银行（模拟）为虚构银行。当前情报为{{historical ? '历史存档' : '合成示例'}}，相关分析及金融服务建议仅供业务参考，不作为授信审批依据。</view>
+      <view class="ab-li">{{cloud ? '收藏、偏好及跟进事项保存在已授权的云端账户中。' : '收藏、偏好及跟进事项仅在本次本地体验期间保留。'}}</view>
     </view>
   </scroll-view>
 </view>

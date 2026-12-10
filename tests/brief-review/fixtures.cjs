@@ -61,7 +61,8 @@ function rig(subject='admin-A',rows=records(),options={}) {
   return {security,ports,store,semantic,
     brief:require('../../server/crawl-recovery/brief/engine.cjs').createBriefService(ports,options),
     review:require('../../server/cloudbase-recovery/management/review.cjs').createReviewService(ports),
-    management:require('../../server/cloudbase-recovery/management/intel.cjs').createManagementService(ports,options)
+    management:require('../../server/cloudbase-recovery/management/intel.cjs').createManagementService(ports,options),
+    retag:require('../../server/cloudbase-recovery/management/retag.cjs').createRetagService(ports,options)
   };
 }
 async function seeded(options={}){const r=rig('admin-A',records(),options),out=await r.brief.generate({requestId:'seed'});check(out.ok,'SEED_FAILED');await r.store.simulate(out.plan);r.semantic.calls=[];return r;}

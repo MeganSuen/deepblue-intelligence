@@ -29,7 +29,10 @@
               <text class="meta-source">{{item.source}}</text>
               <text class="meta-time">{{item.timeText}}</text>
             </view>
-            <text class="favorite-control star-on" data-id="{{item._id}}" catchtap="onFavoriteTap" aria-label="取消收藏">★</text>
+            <view class="actions">
+              <text class="favorite-control star-on" data-id="{{item._id}}" catchtap="onFavoriteTap" aria-label="取消收藏">★</text>
+              <text class="lightning" data-id="{{item._id}}" catchtap="onLinkedLeadTap" aria-role="button" aria-label="营销线索">⚡︎</text>
+            </view>
           </view>
         </view>
       </view>

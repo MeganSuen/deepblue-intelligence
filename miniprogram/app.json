@@ -1,19 +1,22 @@
 {
   "pages": [
+    "pages/welcome/welcome",
     "pages/intel/intel",
     "pages/brief/brief",
+    "pages/agent/agent",
     "pages/source/source",
     "pages/marketing/marketing",
     "pages/profile/profile",
     "pages/review/review",
     "pages/favorites/favorites",
-    "pages/about/about"
+    "pages/about/about",
+    "pages/monitor/monitor"
   ],
   "window": {
     "navigationStyle": "custom",
     "backgroundColor": "#F5F6FA",
     "backgroundTextStyle": "dark",
-    "navigationBarTitleText": "科技金融情报智能体"
+    "navigationBarTitleText": "深蓝智研"
   },
   "tabBar": {
     "color": "#999999",

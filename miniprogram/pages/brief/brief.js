@@ -6,8 +6,9 @@ const util = require('../../utils/util');
 
 Page({
   data: {
+    cloudMessage: api.mobileDataMessage(),
     historical: api.historical, statusBarHeight: 20, barHeight: 44, vm: null, role: config.roles[0], roles: config.roles, roleIndex: 0,
-    dates: api.briefDates, dateIndex: api.briefDates.indexOf(api.date),
+    dates: api.briefDates, dateIndex: api.briefDates.indexOf(api.date), operational: false, pendingRecomputes: [],
     showDetail: false, detailAnimClass: '', dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: ''
   },
 
@@ -21,19 +22,23 @@ Page({
   showDate(date) {
     this.brief = api.brief(date);
     const sources = Object.fromEntries(config.categories.map(category => [category, api.briefSources(category, date)]));
-    this.setData({ dateIndex: this.data.dates.indexOf(date), vm: util.briefView(this.brief, sources, api.historical) });
+    const operational = api.isOperationalBrief(date);
+    const pendingRecomputes = operational && api.operatorMode() && api.canManageBrief(date) ?
+      [...new Set([...(this.brief.reviewWithheld || []), ...(this.brief.unavailable || [])])] : [];
+    this.setData({ dateIndex: this.data.dates.indexOf(date), vm: util.briefView(this.brief, sources, api.historical),
+      operational, pendingRecomputes });
   },
 
   onDateChange(event) {
     const index = Number(event.detail.value);
     const date = this.data.dates[index];
-    if (!api.historical || !date || date === this.brief.date) return;
+    if ((!api.historical && !api.isolatedBrief()) || !date || date === this.brief.date) return;
     this.closeDetail();
-    api.selectBriefDate(date);
-    this.showDate(date);
+    util.action(() => api.selectBriefDate(date), () => this.showDate(date));
   },
 
   onShow() {
+    this.setData({ cloudMessage: api.mobileDataMessage(), dates: api.briefDates, isolatedBrief: api.isolatedBrief() });
     this.showDate(api.briefDate());
     this.syncRole();
   },
@@ -47,8 +52,7 @@ Page({
   onRoleChange(event) {
     const role = config.roles[Number(event.detail.value)];
     if (!role) return;
-    api.saveSettings({ role });
-    this.syncRole();
+    util.action(() => api.saveSettings({ role }), () => this.syncRole());
   },
 
   onBack() { api.back(); },
@@ -68,7 +72,19 @@ Page({
     this.setData({ showDetail: false, dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: '' });
   },
   preventTouchMove() {},
+  onRecompute(event) {
+    const category = event.currentTarget.dataset.cat;
+    const { date } = this.brief;
+    if (!this.data.pendingRecomputes.includes(category)) return;
+    wx.showModal({ title: '重算本类简报', content: '按当前有效候补重算本类综合卡和简报要点。', success: ({ confirm }) => {
+      if (confirm) util.action(() => api.briefRecompute({ date, category }), () => {
+        this.showDate(date);
+        util.toast('已重算');
+      });
+    } });
+  },
   onOpenSource(event) {
-    util.action(() => api.navigate('source', event.currentTarget.dataset.cat, api.historical ? this.brief.date : undefined));
+    util.action(() => api.navigate('source', event.currentTarget.dataset.cat,
+      api.historical || api.isolatedBrief() ? this.brief.date : undefined));
   }
 });

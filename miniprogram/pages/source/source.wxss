@@ -234,3 +234,7 @@
 
 /* Keep the familiar actions visible; real-mode handlers reject them before any mutation. */
 .src-readonly .actions, .src-readonly .detail-actions, .src-readonly .detail-tools { opacity: 0.4; }
+
+.detail-panel .md-paragraph { text-indent: 2em; white-space: pre-line; }
+.detail-panel .md-paragraph + .md-paragraph { margin-top: 12rpx; }
+.detail-panel .detail-tools { padding-bottom: max(40rpx, calc(16rpx + env(safe-area-inset-bottom))); min-height: 56rpx; }

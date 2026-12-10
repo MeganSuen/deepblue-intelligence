@@ -1,4 +1,27 @@
 <page-meta page-style="{{showDetail ? 'overflow:hidden' : ''}}"/>
+<template name="intel-controls">
+  <view class="search-bar">
+    <view class="search-input-wrap">
+      <text class="search-icon">🔍</text>
+      <input class="search-input" placeholder="搜索情报..." value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search"/>
+    </view>
+    <view class="ask-capsule" bindtap="onAgentEntry" aria-role="button" aria-label="问深蓝">
+      <image wx:if="{{brandLogo}}" class="ask-dolphin" src="{{brandLogo}}" mode="aspectFit"/>
+      <view class="ask-state"><text class="ask-text">问深蓝</text><text wx:if="{{!agentAvailable}}" class="ask-status">离线指南</text></view>
+    </view>
+  </view>
+  <view class="filter-bar">
+    <view class="filter-track">
+      <view wx:for="{{categories}}" wx:key="key"
+        class="filter-chip {{activeCategory === item.key && !activeHotspot ? 'chip-active' : ''}} {{item.key === '只看重要' ? 'chip-important' : ''}}"
+        data-cat="{{item.key}}" bindtap="onCategoryTap">
+        <view class="filter-label">{{item.label}}<view wx:if="{{item.key === '全部' && hasUnreadIntel}}" class="tab-reddot" aria-label="有未读情报"/></view>
+      </view>
+      <view class="filter-chip chip-theme {{activeHotspot ? 'chip-active' : ''}}" bindtap="toggleHotspotMenu"
+        aria-disabled="{{!hotspots.length}}"><text>产业热点</text><text class="chip-arrow">▾</text></view>
+    </view>
+  </view>
+</template>
 <view class="page-container">
     <view class="page-header" style="padding-top:{{capsuleBottom}}px">
       <view class="header-inner">
@@ -14,26 +37,7 @@
     </view>
 
     <view class="freeze-zone freeze-fixed" style="top:{{headerHeight}}px" hidden="{{!filterFixed}}">
-      <view class="search-bar">
-        <view class="search-input-wrap">
-          <text class="search-icon">🔍</text>
-          <input class="search-input" placeholder="搜索情报..." value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search"/>
-        </view>
-      </view>
-      <scroll-view class="filter-bar" scroll-x show-scrollbar="{{false}}">
-        <view class="filter-track">
-          <view
-            class="filter-chip {{activeCategory === item && !activeTheme && !activeHotspot ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
-            wx:for="{{categories}}" wx:key="*this"
-            data-cat="{{item}}" bindtap="onCategoryTap">{{item}}</view>
-          <view wx:if="{{hotspots.length}}" class="filter-chip chip-theme {{activeHotspot ? 'chip-active' : ''}}"
-            bindtap="toggleHotspotMenu">{{activeHotspotLabel ? '热点 · ' + activeHotspotLabel : '产业热点'}} ▾</view>
-          <view
-            class="filter-chip {{activeTheme === t ? 'chip-active' : ''}}"
-            wx:for="{{themeIndustries}}" wx:for-item="t" wx:key="*this"
-            data-theme="{{t}}" bindtap="onThemeTap">{{t}}</view>
-        </view>
-      </scroll-view>
+      <template is="intel-controls" data="{{searchText, brandLogo, categories, activeCategory, hasUnreadIntel, activeHotspot, hotspots, agentAvailable}}" />
     </view>
 
     <view wx:if="{{showThemeMenu}}" class="theme-menu-mask" bindtap="closeHotspotMenu"></view>
@@ -54,16 +58,18 @@
       bindrefresherrefresh="onRefresh"
       bindscroll="onMainScroll">
 
+      <view wx:if="{{cloudMessage}}" class="cloud-data-status">{{cloudMessage}}</view>
+      <block wx:else>
       <view class="top-zone">
         <block wx:if="{{!isCollapsed}}">
           <view class="brief-card" wx:if="{{briefVM}}" bindtap="onBriefTap">
-            <image wx:if="{{briefVM.background}}" class="brief-bg" src="{{briefVM.background}}" mode="aspectFill" />
+            <image wx:if="{{homeBriefBackground || briefVM.background}}" class="brief-bg" src="{{homeBriefBackground || briefVM.background}}" mode="aspectFill" />
             <view wx:else class="brief-bg"></view>
             <view class="brief-shade"></view>
             <view class="brief-content">
               <view class="brief-kicker">DAILY BRIEF</view>
               <view class="brief-heading">
-                <text class="brief-title">{{historical ? '深蓝简报' : '每日简报'}}</text>
+                <text class="brief-title">每日科创金融讯息</text>
                 <text class="brief-date">{{briefVM.dateLabel}}</text>
               </view>
               <view class="brief-bullet" wx:for="{{briefVM.headlines}}" wx:key="cat">
@@ -84,29 +90,11 @@
       </view>
 
       <view class="freeze-zone">
-      <view class="search-bar">
-        <view class="search-input-wrap">
-          <text class="search-icon">🔍</text>
-          <input class="search-input" placeholder="搜索情报..." value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search"/>
-        </view>
+        <template is="intel-controls" data="{{searchText, brandLogo, categories, activeCategory, hasUnreadIntel, activeHotspot, hotspots, agentAvailable}}" />
       </view>
-
-      <scroll-view class="filter-bar" scroll-x show-scrollbar="{{false}}">
-        <view class="filter-track">
-          <view
-            class="filter-chip {{activeCategory === item && !activeTheme && !activeHotspot ? 'chip-active' : ''}} {{item === '只看重要' ? 'chip-important' : ''}}"
-            wx:for="{{categories}}" wx:key="*this"
-            data-cat="{{item}}" bindtap="onCategoryTap">{{item}}</view>
-          <view wx:if="{{hotspots.length}}" class="filter-chip chip-theme {{activeHotspot ? 'chip-active' : ''}}"
-            bindtap="toggleHotspotMenu">{{activeHotspotLabel ? '热点 · ' + activeHotspotLabel : '产业热点'}} ▾</view>
-          <view
-            class="filter-chip {{activeTheme === t ? 'chip-active' : ''}}"
-            wx:for="{{themeIndustries}}" wx:for-item="t" wx:key="*this"
-            data-theme="{{t}}" bindtap="onThemeTap">{{t}}</view>
-        </view>
-      </scroll-view>
-      </view>
-      <view class="intel-list">
+      <view wx:if="{{listError || (listLoading && !intelList.length)}}" class="cloud-data-status">{{listError || '正在加载情报…'}}</view>
+      <view wx:if="{{!listError}}" class="intel-list">
+        <view wx:if="{{parkScopeEmpty && intelList.length}}" class="region-result-note">所选园区暂无匹配情报，仍显示全国情报。</view>
         <view
           class="intel-card {{item.isRead ? 'card-read' : ''}} {{item.importance === 'important' ? 'card-important' : ''}}"
           wx:for="{{intelList}}" wx:key="_id"
@@ -127,17 +115,22 @@
                 <text class="meta-source">{{item.source}}</text>
                 <text class="meta-time">{{item.timeText}}</text>
               </view>
-              <text class="favorite-control {{item.isFavorited ? 'star-on' : 'star-off'}}" data-id="{{item._id}}" catchtap="onFavoriteTap" aria-label="{{item.isFavorited ? '取消收藏' : '收藏'}}">{{item.isFavorited ? '★' : '☆'}}</text>
+              <view class="actions">
+                <text wx:if="{{operator && activeHotspot}}" class="review-detail-link" data-id="{{item._id}}" catchtap="onDemoteTheme">移出热点</text>
+                <text class="favorite-control {{item.isFavorited ? 'star-on' : 'star-off'}}" data-id="{{item._id}}" catchtap="onFavoriteTap" aria-label="{{item.isFavorited ? '取消收藏' : '收藏'}}">{{item.isFavorited ? '★' : '☆'}}</text>
+                <text class="lightning" catchtap="onLinkedLeadTap" data-id="{{item._id}}"
+                  aria-role="button" aria-label="{{item.hasLinkedLead ? '查看已有营销线索' : '发现营销线索'}}">⚡︎</text>
+              </view>
             </view>
           </view>
         </view>
       </view>
 
-      <view wx:if="{{!intelList.length}}" class="empty-state">
+      <view wx:if="{{!listError && !listLoading && !intelList.length}}" class="empty-state">
         <image wx:if="{{emptyImage}}" class="empty-dolphin" src="{{emptyImage}}" mode="aspectFit" />
-        <view class="empty-text">没有符合条件的情报</view>
+        <view class="empty-text">{{parkScopeEmpty ? '所选园区暂无匹配情报' : '没有符合条件的情报'}}</view>
       </view>
-      <view wx:if="{{intelList.length > 0 && totalPages > 1}}" class="pagination">
+      <view wx:if="{{!listError && intelList.length > 0 && totalPages > 1}}" class="pagination">
         <view class="pg-btn {{currentPage <= 1 ? 'pg-disabled' : ''}}" bindtap="onPrevPage"><text>＜</text></view>
         <block wx:if="{{totalPages <= 5}}">
           <view wx:for="{{totalPages}}" wx:key="*this" class="pg-num {{currentPage === index + 1 ? 'pg-active' : ''}}" data-p="{{index + 1}}" bindtap="onPageTap"><text>{{index + 1}}</text></view>
@@ -158,6 +151,7 @@
         </view>
       </view>
 
+      </block>
     </scroll-view>
     <view wx:if="{{showCityPicker}}" class="mask" bindtap="closeCityPicker">
       <view class="sheet" catchtap="stopPropagation">

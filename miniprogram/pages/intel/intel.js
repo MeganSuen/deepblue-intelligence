@@ -4,29 +4,38 @@ const api = require('../../utils/api');
 const config = require('../../utils/config');
 const util = require('../../utils/util');
 
-const pageSize = 6;
-const themes = api.industryTags;
+const categories = [
+  { key: '全部', label: '最新' },
+  { key: '只看重要', label: '要闻' },
+  ...config.categories.map(key => ({ key, label: key }))
+];
 
 Page({
   data: {
+    cloudMessage: api.mobileDataMessage(),
     historical: api.historical, title: config.title, todayDate: api.date, capsuleBottom: 64, headerHeight: 112, scrollHeight: 480,
     brandLogo: util.legacyImage(api.historical, 'dolphin-smile.png'),
     emptyImage: util.legacyImage(api.historical, 'dolphin-hello.png'), operator: false,
+    homeBriefBackground: util.legacyImage(api.historical, 'bg-1.jpg'),
     cities: config.cities, roles: config.roles, currentCity: '全国', currentRole: config.roles[0],
-    categories: ['全部', ...config.categories, '只看重要'], activeCategory: '全部',
-    themeIndustries: themes, activeTheme: '', hotspots: [], activeHotspot: '', activeHotspotLabel: '', showThemeMenu: false, themeMenuTop: 112, searchText: '', intelList: [],
+    categories, activeCategory: '全部', hasUnreadIntel: false, agentAvailable: false,
+    hotspots: [], activeHotspot: '', showThemeMenu: false, themeMenuTop: 112, searchText: '', intelList: [], parkScopeEmpty: false,
     currentPage: 1, totalPages: 1, jumpPage: '', filterFixed: false, isCollapsed: false,
-    refreshing: false, briefVM: null, showDetail: false, detailItem: null, detailAnimClass: '',
+    refreshing: false, listLoading: false, listError: '', briefVM: null, showDetail: false, detailItem: null, detailAnimClass: '',
     detailParts: [], detailAiParts: [], showCityPicker: false, showRolePicker: false
   },
 
   onLoad() {
     const { capsuleBottom, headerHeight, windowHeight } = util.metrics();
     this.setData({ capsuleBottom, headerHeight, scrollHeight: Math.max(0, windowHeight - headerHeight) });
-    this.syncPreferences();
+    if (!api.mobileEnabled) this.syncPreferences();
   },
 
   onShow() {
+    const cloudMessage = api.mobileDataMessage();
+    this.setData({ cloudMessage });
+    if (cloudMessage) return;
+    util.syncAgent(this);
     this.syncPreferences();
     const date = api.briefDate();
     this.setData({ operator: api.operatorMode(), todayDate: date, briefVM: util.briefView(api.brief(date), {}, api.historical) });
@@ -42,13 +51,16 @@ Page({
     const page = this.preferenceKey === preferenceKey ? this.data.currentPage : 1;
     this.preferenceKey = preferenceKey;
     this.setData({ currentCity: prefs.city, cities: api.regionChoices().cities,
-      currentRole: prefs.role, hotspots: api.industryThemes(),
-      themeIndustries: [...prefs.industries.filter(name => themes.includes(name)), ...themes.filter(name => !prefs.industries.includes(name))] });
+      currentRole: prefs.role, hotspots: api.industryThemes() });
     this.loadList(page);
   },
 
   onReady() { this.measureSticky(); },
   onResize() { this.measureSticky(); },
+  onUnload() {
+    this.listRequest = (this.listRequest || 0) + 1;
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+  },
 
   measureSticky() {
     const query = wx.createSelectorQuery().in(this);
@@ -75,32 +87,74 @@ Page({
   },
 
   loadList(requestedPage) {
-    const rows = api.listIntel({ category: this.data.activeCategory, search: this.data.searchText, industry: this.data.activeTheme, theme: this.data.activeHotspot });
-    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-    const currentPage = Math.max(1, Math.min(requestedPage, totalPages));
-    this.setData({ currentPage, totalPages, jumpPage: '', refreshing: false,
-      intelList: rows.slice((currentPage - 1) * pageSize, currentPage * pageSize).map(util.card) });
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    const request = this.listRequest = (this.listRequest || 0) + 1;
+    const { activeCategory, searchText, activeHotspot } = this.data;
+    const render = ({ rows, currentPage, totalPages, hasUnreadIntel, parkScopeEmpty }) => {
+      if (request !== this.listRequest) return;
+      const reset = currentPage !== this.data.currentPage;
+      const linkedIds = new Set(api.pendingLeadIntelIds());
+      this.setData({ currentPage, totalPages, jumpPage: '', refreshing: false, listLoading: false, listError: '',
+        hasUnreadIntel, parkScopeEmpty,
+        intelList: rows.map(item => ({ ...util.card(item), hasLinkedLead: linkedIds.has(item._id) })) },
+      reset ? () => this.resetListScroll() : undefined);
+    };
+    const failed = () => {
+      if (request === this.listRequest) this.setData({ listLoading: false, refreshing: false, listError: '情报加载失败，请下拉重试。' });
+    };
+    const page = api.intelPage({ page: Math.max(1, requestedPage), category: activeCategory, search: searchText, theme: activeHotspot });
+    if (!page?.then) return render(page);
+    this.setData({ listLoading: true, listError: '' });
+    return page.then(render, failed);
   },
 
-  onRefresh() { this.loadList(this.data.currentPage); },
+  resetListScroll() {
+    const top = this.data.filterFixed ? (this.topZoneHeight || 0) + 2 : 0;
+    const query = wx.createSelectorQuery().in(this);
+    const scroll = query.select('.main-scroll');
+    if (typeof scroll.node !== 'function') return;
+    scroll.node(result => result?.node?.scrollTo?.({ top, duration: 0 }));
+    query.exec();
+  },
+
+  onRefresh() {
+    if (api.mobileDataMessage()) return getApp().refreshMobile();
+    this.loadList(this.data.currentPage);
+  },
   onSearchInput(event) {
     this.setData({ searchText: event.detail.value.slice(0, 100) });
-    this.loadList(1);
+    if (!api.mobileEnabled) return this.loadList(1);
+    clearTimeout(this.searchTimer);
+    this.listRequest = (this.listRequest || 0) + 1;
+    this.searchTimer = setTimeout(() => this.loadList(1), 180);
   },
   onSearchConfirm() { this.loadList(1); },
   onCategoryTap(event) {
     const category = event.currentTarget.dataset.cat;
-    if (!this.data.categories.includes(category)) return;
-    this.setData({ activeCategory: category, activeTheme: '', activeHotspot: '', activeHotspotLabel: '' });
+    if (!categories.some(tab => tab.key === category)) return;
+    this.setData({ activeCategory: category, activeHotspot: '', showThemeMenu: false });
     this.loadList(1);
   },
-  onThemeTap(event) {
-    const theme = event.currentTarget.dataset.theme;
-    if (!themes.includes(theme)) return;
-    this.setData({ activeCategory: '全部', activeHotspot: '', activeHotspotLabel: '', activeTheme: this.data.activeTheme === theme ? '' : theme });
-    this.loadList(1);
+  onDemoteTheme(event) {
+    const { id } = event.currentTarget.dataset;
+    const { activeHotspot: theme, intelList } = this.data;
+    if (!api.operatorMode() || !theme || !intelList.some(item => item._id === id)) return;
+    wx.showModal({
+      title: '移出产业热点',
+      content: '情报仍保留在普通分类中。',
+      success: ({ confirm }) => {
+        if (!confirm) return;
+        util.action(() => api.excludeTheme({ id, theme }), () => {
+          if (this.data.activeHotspot !== theme) return;
+          if (this.data.detailItem?._id === id) this.closeDetail();
+          this.loadList(this.data.currentPage);
+          util.toast('已移出产业热点');
+        });
+      }
+    });
   },
   toggleHotspotMenu(event) {
+    if (!this.data.hotspots.length) return;
     const y = event.detail?.y;
     this.setData({ showThemeMenu: !this.data.showThemeMenu,
       themeMenuTop: Number.isFinite(y) && y > 0 ? Math.min(y + 12, this.data.headerHeight + this.data.scrollHeight - 120) : this.data.headerHeight });
@@ -108,11 +162,8 @@ Page({
   closeHotspotMenu() { this.setData({ showThemeMenu: false }); },
   onHotspotTap(event) {
     const industry = event.currentTarget.dataset.industry;
-    const theme = this.data.hotspots.find(item => item.industry === industry);
-    if (!theme) return;
-    const active = this.data.activeHotspot !== industry;
-    this.setData({ activeCategory: '全部', activeTheme: '', showThemeMenu: false,
-      activeHotspot: active ? industry : '', activeHotspotLabel: active ? theme.label : '' });
+    if (!this.data.hotspots.some(item => item.industry === industry)) return;
+    this.setData({ activeCategory: '全部', activeHotspot: industry, showThemeMenu: false });
     this.loadList(1);
   },
   onPrevPage() { this.loadList(this.data.currentPage - 1); },
@@ -126,21 +177,23 @@ Page({
   },
 
   onBriefTap() { api.navigate('brief'); },
+  onAgentEntry() { api.navigate('agent'); },
+  onDetailAsk: util.askIntel,
+  onLinkedLeadTap: util.openIntelLead,
   onReviewIntel() {
     if (this.data.detailItem) util.action(() => api.navigate('review', this.data.detailItem._id));
   },
   onCopyIntel: util.copyIntel,
   onFavoriteTap(event) {
-    util.action(() => {
-      api.toggleFavorite(event.currentTarget.dataset.id);
+    util.action(() => api.toggleFavorite(event.currentTarget.dataset.id), () => {
       util.syncDetailFavorite(this);
       this.loadList(this.data.currentPage);
     });
   },
   onIntelTap(event) { this.openIntel(event.currentTarget.dataset.id); },
   openIntel(id) {
-    util.action(() => {
-      this.setData(util.detail(api.intelDetail(id)));
+    util.action(() => api.intelDetail(id), item => {
+      this.setData(util.detail(item));
       this.loadList(this.data.currentPage);
     });
   },
@@ -151,8 +204,7 @@ Page({
   onCityTap() { this.setData({ showCityPicker: true }); },
   closeCityPicker() { this.setData({ showCityPicker: false }); },
   onCitySelect(event) {
-    util.action(() => {
-      api.saveSettings({ city: event.currentTarget.dataset.city });
+    util.action(() => api.saveSettings({ city: event.currentTarget.dataset.city }), () => {
       this.setData({ showCityPicker: false });
       this.syncPreferences();
     });
@@ -160,8 +212,7 @@ Page({
   onRoleTap() { this.setData({ showRolePicker: true }); },
   closeRolePicker() { this.setData({ showRolePicker: false }); },
   onRoleSelect(event) {
-    util.action(() => {
-      api.saveSettings({ role: event.currentTarget.dataset.role });
+    util.action(() => api.saveSettings({ role: event.currentTarget.dataset.role }), () => {
       this.setData({ showRolePicker: false });
       this.syncPreferences();
     });

@@ -5,7 +5,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { parseArgs } = require('node:util');
 const { hash, jsonLines, prepare } = require('./history/transform.cjs');
-const { writeMarketing, writeLegacyMarketing } = require('./history/marketing-module.cjs');
+const { writeMarketing, writeLegacyMarketing, writeProductDetails, writeAgentAccess } = require('./history/marketing-module.cjs');
 const { prepareEnrichment, writeEnrichment } = require('./history/enrichment.cjs');
 const { header: generatedHeader, datasetModule } = require('../miniprogram/utils/dataset-fingerprint');
 
@@ -85,6 +85,8 @@ function build({ synthetic, enrich, intel, brief, admin, 'intel-sha256': intelHa
     }
     writeMarketing(repo);
     writeLegacyMarketing(repo);
+    writeProductDetails(repo);
+    writeAgentAccess(repo);
     writeEnrichment(repo);
     if (!present) writeModule(syntheticExpression, true);
     return { mode: 'SYNTHETIC' };
@@ -96,6 +98,8 @@ function build({ synthetic, enrich, intel, brief, admin, 'intel-sha256': intelHa
   const content = JSON.stringify(dataset).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   writeMarketing(repo);
   writeLegacyMarketing(repo);
+  writeProductDetails(repo);
+  writeAgentAccess(repo);
   writeEnrichment(repo);
   writeModule(content);
   return { mode: dataset.mode, date: dataset.date, version: dataset.version, total: rows.length, displays: dataset.intel.length,

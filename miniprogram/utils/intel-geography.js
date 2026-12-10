@@ -19,7 +19,21 @@ function coverage(intel) {
 
 function choices(directory, city, district) {
   const byCity = directory.get(city);
-  return { districts: [...(byCity?.keys() ?? [])].sort(), parks: [...(byCity?.get(district) ?? [])].sort() };
+  return { districts: [...(byCity?.keys() ?? [])], parks: [...(byCity?.get(district) ?? [])] };
+}
+
+function fromCityParks(cityParks) {
+  return new Map(Object.entries(cityParks).map(([city, districts]) => [city, new Map(Object.entries(districts))]));
+}
+
+function simulatorDirectory() {
+  try {
+    if (wx.getDeviceInfo?.()?.platform !== 'devtools') return new Map();
+    const { cityParks } = wx.getStorageSync('deepblue:city-parks:2026-08-14');
+    return fromCityParks(cityParks);
+  } catch {
+    return new Map();
+  }
 }
 
 function matchesRegion(item, { city, district, parks }) {
@@ -27,4 +41,4 @@ function matchesRegion(item, { city, district, parks }) {
   return item.city === city && (!district || item.district === district) && (!parks.length || parks.includes(item.park));
 }
 
-module.exports = { coverage, choices, matchesRegion };
+module.exports = { coverage, choices, fromCityParks, simulatorDirectory, matchesRegion };

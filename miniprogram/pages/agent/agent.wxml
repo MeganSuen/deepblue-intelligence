@@ -1,0 +1,165 @@
+<template name="user-message">
+  <view class="msg-row msg-user"><view class="user-bubble">
+    <view wx:if="{{turn.quote}}" class="user-quote-ref">{{turn.quote.label}}：{{turn.quote.title}}</view>
+    <text>{{turn.question}}</text>
+  </view></view>
+</template>
+<template name="reply-markdown">
+  <view class="ai-md" user-select="{{selectable}}">
+    <block wx:for="{{parts}}" wx:for-item="part" wx:key="idx">
+      <text wx:if="{{part.type === 'text'}}" class="md-text">{{part.text}}</text>
+      <text wx:elif="{{part.type === 'bold'}}" class="md-bold">{{part.text}}</text>
+      <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
+      <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item">
+        <text class="md-bullet">{{part.prefix}}</text>
+        <view class="md-list-text">
+          <text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
+        </view>
+      </view>
+      <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
+      <text wx:elif="{{part.type === 'break'}}" class="md-break">{{'\n'}}</text>
+      <scroll-view wx:elif="{{part.type === 'table'}}" scroll-x class="md-table-scroll">
+        <view class="md-table" style="min-width: {{part.headers.length * 112}}rpx">
+          <view class="md-tr md-thead">
+            <view class="md-th" wx:for="{{part.headers}}" wx:for-item="cell" wx:key="column">
+              <text wx:for="{{cell.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
+            </view>
+          </view>
+          <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
+            <view class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="column">
+              <text wx:for="{{cell.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </block>
+  </view>
+</template>
+<view class="agent-page">
+  <view class="page-header" style="padding-top:{{capsuleBottom}}px">
+    <view class="agent-header">
+      <view class="agent-back" bindtap="onBack">←</view>
+      <image wx:if="{{brandLogo}}" class="agent-avatar" src="{{brandLogo}}" mode="aspectFit"/>
+      <view class="agent-info" bindtap="toggleModePicker" aria-role="button">
+        <text class="agent-name">问深蓝</text>
+        <text class="agent-mode">{{deepSelected ? '深度分析' : '标准快答'}} ▾</text>
+      </view>
+      <view wx:if="{{messages.length || guide || quote}}" class="clear-btn" bindtap="clearChat"><text class="clear-text">清空</text></view>
+    </view>
+    <view wx:if="{{showModePicker}}" class="mode-picker">
+      <view class="mode-item {{deepSelected ? '' : 'mode-current'}}" bindtap="selectStandard">标准快答{{dailyQuota ? ' · 今日剩余 ' + dailyQuota.standard + ' 次' : ''}}</view>
+      <view class="mode-item {{deepReady ? '' : 'mode-unavailable'}} {{deepSelected ? 'mode-current' : ''}}" bindtap="selectDeep">深度分析{{dailyQuota ? ' · 今日剩余 ' + dailyQuota.deep + ' 次' : deepReady ? '' : ' · 尚未开放'}}</view>
+    </view>
+  </view>
+  <scroll-view scroll-y class="chat-scroll" scroll-top="{{scrollTop}}" scroll-into-view="{{scrollTarget}}">
+    <view class="privacy-tip">请勿输入客户敏感信息或内部涉密数据。</view>
+    <block wx:if="{{!guide && !messages.length && !busy && !failedTurn}}">
+      <view wx:if="{{welcomeImage}}" class="dolphin-welcome anim-fade">
+        <image class="dw-img" src="{{welcomeImage}}" mode="aspectFit"/>
+        <view class="dw-bubble">科创金融人，一起冲！</view>
+      </view>
+      <view class="welcome-block">
+        <text class="welcome-text">我是深蓝，你的科创金融情报助手。</text>
+        <view class="preset-q" bindtap="onPresetGuide" aria-role="button">👉 {{guideQuestion}}</view>
+      </view>
+    </block>
+    <view wx:if="{{guide}}" class="offline-guide">
+      <view class="msg-row msg-user"><view class="user-bubble">{{guideQuestion}}</view></view>
+      <view class="msg-row msg-ai"><view class="ai-body guide-body">
+        <text class="guide-label">离线使用指南</text>
+        <view class="ai-text" user-select>
+          <block wx:for="{{guide.parts}}" wx:for-item="part" wx:key="idx">
+            <view wx:if="{{part.type === 'table'}}" class="guide-table">
+              <view class="guide-row guide-heading">
+                <text wx:for="{{part.headers}}" wx:for-item="header" wx:key="*this">{{header}}</text>
+              </view>
+              <view wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx" class="guide-row">
+                <text wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
+              </view>
+            </view>
+            <view wx:elif="{{part.type === 'break'}}" class="guide-break"></view>
+            <text wx:else>{{part.text}}</text>
+          </block>
+          <text wx:if="{{guide.typing}}" class="guide-cursor">▍</text>
+        </view>
+      </view></view>
+    </view>
+    <block wx:for="{{messages}}" wx:key="id">
+      <view id="{{item.anchor}}" style="{{item.anchor === latestAnchor ? 'min-height:' + readingHeight + 'px' : ''}}">
+      <template is="user-message" data="{{turn: item}}"/>
+      <view class="msg-row msg-ai"><view class="ai-body answer-body">
+          <text wx:if="{{item.historicalReplay}}" class="guide-label">真实历史回答回放</text>
+          <template is="reply-markdown" data="{{parts: item.parts, selectable: true}}"/>
+          <view wx:if="{{item.citations.length}}" class="reply-references">
+            <view class="reference-toggle" bindtap="toggleReferences" data-id="{{item.id}}" aria-role="button">
+              <text class="reference-icon" aria-hidden="true">▤</text>
+              <text>参考资料（{{item.citations.length}}）</text>
+              <view class="reference-chevron {{item.referencesOpen ? 'reference-expanded' : ''}}" aria-hidden="true"></view>
+            </view>
+            <view wx:if="{{item.referencesOpen}}" class="reference-content">
+              <view wx:for="{{item.intelSources}}" wx:key="id" wx:for-item="citation" class="intel-citation">
+                <text class="intel-citation-label">情报来源：</text>
+                <text class="intel-source-name" bindtap="openSource" data-id="{{citation.id}}">{{citation.name || citation.title}}</text>
+                <text wx:if="{{citation.date}}" class="intel-citation-date">{{citation.date}}</text>
+              </view>
+              <block wx:if="{{item.bankSources.length}}">
+                <view class="reference-heading">银行业务资料</view>
+                <view class="source-tags">
+                  <text wx:for="{{item.bankSources}}" wx:key="id" wx:for-item="citation" class="src-tag" bindtap="openKnowledge" data-message="{{item.id}}" data-id="{{citation.id}}">{{citation.title}}</text>
+                </view>
+              </block>
+              <block wx:if="{{item.partnerSources.length}}">
+                <view class="reference-heading">合作方资料</view>
+                <view class="source-tags">
+                  <text wx:for="{{item.partnerSources}}" wx:key="id" wx:for-item="citation" class="src-tag" bindtap="openKnowledge" data-message="{{item.id}}" data-id="{{citation.id}}">{{citation.title}}</text>
+                </view>
+              </block>
+              <view wx:if="{{item.hasFormalProduct}}" class="reference-footnote">具体产品适用条件需结合企业实际情况核实。</view>
+            </view>
+          </view>
+          <view class="agent-actions" wx:if="{{item.id}}">
+            <button class="agent-action" bindtap="copyReply" data-id="{{item.id}}">
+              <view class="action-icon copy-icon" aria-hidden="true"></view><text>复制</text>
+            </button>
+            <button class="agent-action" bindtap="onFollowUp" data-id="{{item.id}}"
+              disabled="{{!available || busy || (deepSelected && !deepReady) || replayMode || item.historicalReplay || item.contextVersion !== contextVersion}}">
+              <view class="action-icon dialogue-icon" aria-hidden="true"></view><text>追问</text>
+            </button>
+            <button wx:if="{{item.sourceId}}" class="agent-action lead-action" bindtap="onLeadFromReply" data-id="{{item.id}}"
+              disabled="{{!(dailyQuota ? leadReady : available && (!deepSelected || deepReady)) || busy || replayMode || item.historicalReplay || item.contextVersion !== contextVersion}}">
+              <view class="action-icon lightning-icon" aria-hidden="true"></view><text>发现商机</text>
+            </button>
+          </view>
+          </view></view>
+      </view>
+    </block>
+    <view wx:if="{{pendingTurn || failedTurn}}" id="{{pendingTurn ? pendingTurn.anchor : failedTurn.anchor}}" style="{{pendingTurn && pendingTurn.anchor === latestAnchor ? 'min-height:' + readingHeight + 'px' : ''}}">
+      <template is="user-message" data="{{turn: pendingTurn || failedTurn}}"/>
+      <view wx:if="{{pendingTurn && previewParts.length}}" class="msg-row msg-ai">
+        <view class="ai-body answer-body">
+          <text wx:if="{{pendingTurn.historicalReplay}}" class="guide-label">真实历史回答回放</text>
+          <template is="reply-markdown" data="{{parts: previewParts, selectable: false}}"/>
+          <text class="guide-label preview-note">生成中</text>
+        </view>
+      </view>
+      <view wx:elif="{{busy && pendingTurn}}" class="msg-row msg-ai typing-row">
+        <image wx:if="{{thinkingImage}}" class="thinking-dolphin" src="{{thinkingImage}}" mode="aspectFit"/>
+        <view class="typing-dots"><view class="td"/><view class="td"/><view class="td"/></view>
+        <text class="typing-label">{{pendingTurn.historicalReplay ? '真实历史回答回放 · 等待正文' : '正在检索资料并生成回答'}}</text>
+      </view>
+    </view>
+    <view wx:if="{{error}}" class="agent-error">{{error}} <text wx:if="{{available && canRetry && (!deepSelected || deepReady)}}" class="src-tag" bindtap="retry">重试</text></view>
+  </scroll-view>
+  <view wx:if="{{quote}}" class="quote-bar"><text class="quote-text">引用{{quote.label}}：{{quote.title}}</text><text class="quote-close" bindtap="clearQuote">×</text></view>
+  <view class="agent-compose">
+    <view wx:if="{{dailyQuota}}" class="agent-notice">今日剩余 · 标准 {{dailyQuota.standard}} 次 · 深度 {{dailyQuota.deep}} 次</view>
+    <view wx:elif="{{(deepSelected && !deepReady) || notice}}" class="agent-notice">{{(deepSelected && !deepReady) ? '深度分析尚未开放，可切换到标准快答。' : notice}}</view>
+    <view wx:if="{{dailyQuota && !available && notice}}" class="agent-notice">{{notice}}</view>
+    <view class="agent-compose-row">
+      <textarea class="agent-input" maxlength="550" auto-height confirm-type="send" disabled="{{busy || !(deepSelected ? deepReady : standardReady)}}" value="{{draft}}"
+        placeholder="{{(deepSelected ? deepReady : standardReady) ? '输入科创金融问题' : dailyQuota && (deepSelected ? dailyQuota.deep === 0 : dailyQuota.standard === 0) ? '今日所选档位次数已用完' : '业务问答暂不可用'}}" bindinput="onInput" bindconfirm="sendMessage"/>
+      <button wx:if="{{busy}}" class="agent-send" bindtap="cancel">取消</button>
+      <button wx:else class="agent-send" disabled="{{!(deepSelected ? deepReady : standardReady) || !draft}}" bindtap="sendMessage">发送</button>
+    </view>
+  </view>
+</view>

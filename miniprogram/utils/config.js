@@ -14,7 +14,7 @@ const serviceOptions = Object.freeze(['融资需求梳理', '结算服务咨询'
 
 module.exports = Object.freeze({
   RUN_MODE: 'SYNTHETIC',
-  title: '科技金融情报智能体',
+  title: '深蓝智研',
   categories, roles, cities, industryGroups, industries, industryPreferenceLimit, serviceOptions,
   categoryStyle: Object.freeze({ 政策: 'tag-policy', 同业: 'tag-peer', 行业: 'tag-industry' }),
   categoryTone: Object.freeze({ 政策: 'policy', 同业: 'peer', 行业: 'ind' })

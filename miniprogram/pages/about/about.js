@@ -2,14 +2,11 @@
 
 const api = require('../../utils/api');
 const util = require('../../utils/util');
+const config = require('../../utils/config');
 
 Page({
-  data: { capsuleBottom: 64, historical: api.historical, operator: false },
+  data: { capsuleBottom: 64, title: config.title, historical: api.historical, cloud: api.mobileEnabled },
   onLoad() { this.setData({ capsuleBottom: util.metrics().capsuleBottom }); },
-  onShow() { this.setData({ operator: api.operatorMode() }); },
-  onBack() { api.back(); },
-  onToggleOperator() {
-    api.setOperatorMode(!api.operatorMode());
-    this.onShow();
-  }
+  onShow() { this.setData({ historical: api.historical, cloud: api.mobileEnabled || api.cloudConnected() }); },
+  onBack() { api.back(); }
 });

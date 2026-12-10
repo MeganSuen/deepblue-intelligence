@@ -1,0 +1,30 @@
+[Unit]
+Description=DeepBlue historical experience service (deployment example)
+After=network.target
+
+[Service]
+Type=simple
+User=deepblue-app
+Group=deepblue-app
+SupplementaryGroups=deepblue-kb
+WorkingDirectory=/srv/deepblue/current
+ExecStart=/usr/local/bin/node /srv/deepblue/current/scripts/agent/cvm-demo.cjs
+Environment=PATH=/usr/local/bin:/usr/bin:/bin TZ=Asia/Shanghai
+EnvironmentFile=/srv/deepblue/config/history.env
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/deepblue/data/business /srv/deepblue/data/verification /srv/deepblue/data/simbank-runs
+ReadWritePaths=-/srv/deepblue/data/operations
+ProtectHome=yes
+PrivateDevices=yes
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+RestrictAddressFamilies=AF_UNIX AF_INET
+StandardOutput=append:/srv/deepblue/logs/service.log
+StandardError=inherit
+Restart=on-failure
+RestartSec=3s
+
+[Install]
+WantedBy=multi-user.target

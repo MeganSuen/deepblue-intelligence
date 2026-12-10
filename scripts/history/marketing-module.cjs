@@ -53,4 +53,12 @@ function writeLegacyMarketing(repo, data = null) {
   return writeProjection(repo, 'miniprogram/demo-data/active-legacy-marketing.js', 'Local legacy marketing projection', data);
 }
 
-module.exports = { writeMarketing, writeLegacyMarketing };
+function writeProductDetails(repo, data = null) {
+  return writeProjection(repo, 'miniprogram/demo-data/active-product-details.js', 'Local product information', data);
+}
+
+function writeAgentAccess(repo, data = null) {
+  return writeProjection(repo, 'miniprogram/demo-data/active-agent.js', 'Loopback pairing only', data);
+}
+
+module.exports = { writeMarketing, writeLegacyMarketing, writeProductDetails, writeAgentAccess };

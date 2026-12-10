@@ -1,0 +1,36 @@
+<view class="welcome-page">
+  <!-- 深海装饰层(纯氛围,不影响要素位置,不挡点击) -->
+  <view class="wp-mesh"></view>
+  <view class="wp-grid"></view>
+  <view class="wp-ray" style="left:18%;animation-delay:-1s;"></view>
+  <view class="wp-ray" style="left:62%;animation-delay:-2.6s;"></view>
+  <view class="wp-bubble" style="left:16%;width:12rpx;height:12rpx;animation-delay:-0.3s;"></view>
+  <view class="wp-bubble" style="left:28%;width:18rpx;height:18rpx;animation-delay:-1.7s;"></view>
+  <view class="wp-bubble" style="left:44%;width:10rpx;height:10rpx;animation-delay:-2.9s;"></view>
+  <view class="wp-bubble" style="left:58%;width:16rpx;height:16rpx;animation-delay:-0.9s;"></view>
+  <view class="wp-bubble" style="left:71%;width:12rpx;height:12rpx;animation-delay:-2.2s;"></view>
+  <view class="wp-bubble" style="left:83%;width:20rpx;height:20rpx;animation-delay:-3.4s;"></view>
+
+  <!-- 海豚:声呐波纹在后,海豚上下浮动 -->
+  <view class="wp-dolphin-wrap">
+    <view class="wp-sping"></view>
+    <image wx:if="{{welcomeImage}}" class="wp-dolphin" src="{{welcomeImage}}" mode="aspectFit"/>
+  </view>
+
+  <text class="wp-title">欢迎来到深蓝智研</text>
+  <text class="wp-sub">科创金融资讯与商机助手</text>
+  <view class="wp-form">
+    <view class="wp-row">
+      <text class="wp-label">你的昵称</text>
+      <view class="wp-input-wrap"><input class="wp-input" placeholder="给自己起个名字" placeholder-style="color:#7f97b4" maxlength="20" disabled="{{!ready || saving}}" value="{{nickname}}" bindinput="onNicknameInput"/></view>
+    </view>
+    <view class="wp-row">
+      <text class="wp-label">选择角色</text>
+      <view class="wp-roles">
+        <view class="wp-role {{selectedRole === item ? 'wpr-active' : ''}} {{item === '所有角色' ? 'wpr-bold' : ''}}" wx:for="{{roles}}" wx:key="*this" data-role="{{item}}" bindtap="onRoleSelect">{{item}}</view>
+      </view>
+    </view>
+  </view>
+  <view class="wp-hint">后续可在「我的」中更改</view>
+  <view class="wp-btn {{canStart && !saving ? 'wpb-active' : ''}}" bindtap="onStart">开始使用</view>
+</view>
