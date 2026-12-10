@@ -17,6 +17,8 @@ const { dayRange,shanghaiDate,statsFor,currentBrief } = require('../brief/snapsh
 const { categoryOf,eligible,validContent } = require('../brief/contracts.cjs');
 const { RETAG_FIELDS,planRetagFields } = require('../../cloudbase-recovery/management/retag.cjs');
 
+const { cityLabels, normalizeGeography } = require('../../../miniprogram/utils/intel-geography');
+const { sourceIdentity } = require('../../../scripts/dictionaries/context.cjs');
 const { nameKey } = require('../dedupe/index.cjs');
 const directSource = Object.freeze({ id:'gzw-1', name:'上海市国资委', host:'www.gzw.sh.gov.cn',
   listEndpoint:'https://www.gzw.sh.gov.cn/shgzw_zxzx_gqdt/', parserId:'gzwsh', defaultCity:'上海', encoding:'utf-8' });
@@ -48,18 +50,59 @@ function reviewState(file, includeDependencies = false) {
   } finally { db.close(); }
 }
 
+// Ignore ordering, punctuation, duplicate labels and directory-confirmed spelling.
+function conclusionUses(value, predicate) {
+  if (typeof value === 'string') return value.normalize('NFKC').split(/[。;!?\n]/).some(predicate);
+  return Boolean(value && typeof value === 'object' && Object.values(value).some(v => conclusionUses(v, predicate)));
+}
+
+function namesScope(sentence, name, policy) {
+  for (let i = sentence.indexOf(name); i >= 0; i = sentence.indexOf(name, i + name.length)) {
+    const before = sentence.slice(0, i), after = sentence.slice(i + name.length);
+    if (/^(?:银行|证券|大学|分行|日报|交易所)/.test(after)) continue;
+    if (/(?:位于|落地|发生在|注册于|举办地|实施地|适用|面向|覆盖|针对|仅限|限于|范围)(?:于|为|是|包括|:)?\s*$/.test(before) ||
+        /^(?:市|区)?(?:的)?(?:落地|注册|设立|投产|举办|举行|建设|实施|开展|试点)/.test(after)) return true;
+    if (policy && /^(?:市|区)?(?:的)?(?:内|全域|全市|各区|辖区|地区|范围|本地|园区|申报|申请|适用|政策|补贴|可享|符合|[、及和]|[\u3400-\u9fff]{0,8}(?:企业|机构|项目|客户|单位|主体|居民|高校))/.test(after)) return true;
+  }
+  return false;
+}
+
+function changedScope(row, next, dictionary) {
+  const labels = item => {
+    const normalize = dictionary.normalizeGeography || normalizeGeography;
+    const { districts, parks } = normalize(item.city, item.district, item.park);
+    return [cityLabels(item.city), districts, parks].map(list => new Set(list));
+  };
+  const before = labels(row), after = labels(next);
+  const diff = (a,b) => a.flatMap((set,i) => [...set].filter(name => !b[i].has(name)));
+  const removed = diff(before,after), added = diff(after,before);
+  if (!removed.length && !added.length) return null;
+  const lostCity = [...before[0]].some(city => !after[0].has(city));
+  const policy = [row,next].some(item => (item.categoryL1 || item.category) === '政策');
+  return value => conclusionUses(value, sentence => {
+    if (removed.some(name => namesScope(sentence, name, policy))) return true;
+    if (!policy) return false;
+    if (lostCity && /本地企业|本市|辖区内|当地企业|属地申报/.test(sentence)) return true;
+    // Expansion does not contradict eligibility in a retained city.
+    return added.length && /仅限|仅面向|只适用|仅适用|限于|不适用|不在范围/.test(sentence) &&
+      [...before.flatMap(set => [...set]), ...added].some(name => sentence.includes(name));
+  });
+}
+
 // Keep version checks local to the affected source. An unresolved change is
 // recorded in the approved plan but cannot invalidate a user's earlier work.
 function retagImpact(row, fields, briefs, dependencies, dictionary, rows = []) {
+  fields = { ...row, ...fields };
   const previous = nameKey(row.subjectCompany);
   const next = nameKey(fields.subjectCompany);
-  const actorChanged = previous !== next && !dictionary.sameEntity?.(row.subjectCompany, fields.subjectCompany);
+  const actorChanged = previous !== next && sourceIdentity(row, row.subjectCompany, fields.subjectCompany, dictionary) !== true;
   const typeChanged = Boolean(row.subject && fields.subject !== row.subject);
   const changes = Object.keys(fields).filter(key => JSON.stringify(row[key]) !== JSON.stringify(fields[key]));
   const affected = [];
   const record = (kind, id, value) => affected.push({kind,id,version:hash(JSON.stringify(value))});
-  if (row.city && fields.city === '') record('location', row._id, row.city);
-  if (actorChanged || typeChanged) {
+  const usesScope = changedScope(row, fields, dictionary);
+  const identityChanged = actorChanged || typeChanged;
+  if (identityChanged || usesScope) {
     const leads = new Map();
     const revisions = new Map();
     for (const event of dependencies) {
@@ -71,7 +114,9 @@ function retagImpact(row, fields, briefs, dependencies, dictionary, rows = []) {
     for (const [id, events] of leads) {
       const lead = events[0].value;
       const actor = nameKey(lead.scope?.subject || lead.subjectCompany);
-      if (typeChanged || !actor || !previous || actor === previous) record('lead', id, events);
+      const { title, description, actionSuggestion, todoTitle, scope } = lead;
+      if ((identityChanged && (typeChanged || !actor || !previous || sourceIdentity(row, previous, actor, dictionary) === true)) ||
+          usesScope?.([title, description, actionSuggestion, todoTitle, scope])) record('lead', id, events);
     }
     for (const brief of briefs) {
       const revision = revisions.get(brief.date);
@@ -83,14 +128,17 @@ function retagImpact(row, fields, briefs, dependencies, dictionary, rows = []) {
       }
       for (const [category, ids] of Object.entries(current.featured || {})) {
         if (!ids.includes(row._id)) continue;
-        const output = [ids, current.synthCards?.[category], current.briefBullets?.[category]];
-        if (typeChanged || !previous || JSON.stringify(output).normalize('NFKC').toLowerCase().includes(previous)) {
+        const card = current.synthCards?.[category];
+        const output = [ids, card, current.briefBullets?.[category]];
+        const conclusion = typeof card === 'string' ? card : [card?.title, card?.summary, card?.detail, card?.aiAnalysis];
+        if ((identityChanged && (typeChanged || !previous || JSON.stringify(output).normalize('NFKC').toLowerCase().includes(previous))) ||
+            usesScope?.([conclusion, current.briefBullets?.[category]])) {
           record('brief', brief.date + '/' + category, output);
         }
       }
     }
     const analysis = row.analysis || row.detail?.split('【AI 分析')[1];
-    if (analysis && (typeChanged || !previous || analysis.normalize('NFKC').toLowerCase().includes(previous))) {
+    if (analysis && ((identityChanged && (typeChanged || !previous || analysis.normalize('NFKC').toLowerCase().includes(previous))) || usesScope?.(analysis))) {
       record('analysis', row._id, analysis);
     }
   }
@@ -266,7 +314,7 @@ function createOperations({ config,state,reference,businessFile,history,openPack
       const digest=hash(JSON.stringify(plan));
       runtime.ports.current();
       runtime.store.saveRetag(digest,plan);
-      return {status:'PLANNED',digest,count:records.length, impacts:records.map(({id,impact})=>({id,...impact}))};
+      return {status:'PLANNED',digest,count:records.length, impacts:records.map(({id,disposition,impact})=>({id,disposition,...impact}))};
     } finally {runtime.close();}
   }
   return { hasPermit,crawl,generateBrief,openBriefCall,retag };

@@ -132,6 +132,27 @@ test('production-format operations in a disposable directory require an independ
   const saved = await operations.retag('retag.apply','mock-operation-apply',retag.digest);
   assert.equal(saved.updated,1);
   await assert.rejects(operations.retag('retag.apply','mock-operation-replay',retag.digest), /RETAG_PLAN_UNAVAILABLE/);
+  const business = new DatabaseSync(path.join(state,'no-owner-data.sqlite'));
+  const ops = new DatabaseSync(path.join(state,'operations.sqlite'));
+  try {
+    const id=snapshot.intel[0]._id;
+    business.exec('CREATE TABLE event(seq INTEGER PRIMARY KEY, operation TEXT, input TEXT)');
+    business.prepare('INSERT INTO event(operation,input) VALUES (?,?)').run('storeAgentLead',
+      JSON.stringify({_id:'lead',sourceIntelId:id,description:'协助北京企业申请补贴'}));
+    ops.exec("UPDATE candidates SET document=json_set(document,'$.city','北京','$.district','','$.park','')");
+    const brief=JSON.parse(ops.prepare('SELECT document FROM daily_brief').get().document);
+    brief.synthCards.政策.summary='仅北京企业适用';
+    ops.prepare('UPDATE daily_brief SET document=?').run(JSON.stringify(brief));
+    update({...permission,id:'mock-policy-plan',actions:['retag.dryRun'],retagIds:[id]});
+    const change=await operations.retag('retag.dryRun','mock-policy-city');
+    const plan=JSON.parse(ops.prepare('SELECT plan FROM retag WHERE digest=?').get(change.digest).plan);
+    assert.equal(plan.records[0].fields.city,'上海');
+    assert.equal(plan.records[0].disposition,'hold',JSON.stringify(change.impacts));
+    assert.deepEqual(change.impacts[0].affected.map(x=>x.kind),['lead','brief']);
+    update({...permission,id:'mock-policy-apply',actions:['retag.apply'],retagDigest:change.digest});
+    await assert.rejects(operations.retag('retag.apply','mock-policy-held',change.digest),/RETAG_REVIEW_REQUIRED/);
+    assert.equal(JSON.parse(ops.prepare('SELECT document FROM candidates').get().document).city,'北京');
+  } finally { business.close(); ops.close(); }
   for (const method of ['evaluatePolicyStage2','generateTags']) {
     assert.deepEqual(referencesByRetag.get(method), referencesByMethod.get(method));
   }
@@ -189,4 +210,23 @@ test('only synthesis gets intact qualified paragraphs, before optional backgroun
     {maxRequestBytes:Buffer.byteLength(base.body)}),base);
   assert.throws(()=>modelEnvelope('synthesizeIndustry',data,{maxInputTokens:base.conservativeInput-1}),/BRIEF_FACTS_EXCEED_PERMIT/);
   assert.equal(read(modelEnvelope('rankCategory',{category:'行业',candidates:[item]})).candidates[0].evidence,undefined);
+});
+
+test('scope corrections hold only dependent versions, preserving equivalent and ranking-only changes', () => {
+  const { retagImpact } = require('../../server/crawl-recovery/operations/live-runtime.cjs');
+  const row = { _id:'policy',category:'政策',city:'北京市',analysis:'适用范围为北京。',district:'海淀区' };
+  const events = ['北京科技企业可申报','北京银行发布公告','上海企业可申报','海淀区企业适用'].map((description,i) =>
+    ({operation:'storeAgentLead',value:{_id:String(i),sourceIntelId:'policy',description}}));
+  const briefs = [{date:'today',featured:{政策:['policy'],行业:['other']},
+    synthCards:{政策:{aiAnalysis:{企业:'面向北京市内企业'}},行业:'北京企业可申请'}}];
+  const ids = patch => retagImpact(row,patch,briefs,events,{}).affected.map(x=>x.id);
+  assert.deepEqual(ids({city:'上海'}),['0','today/政策','policy']);
+  assert.deepEqual(ids({city:'北京'}),[]);
+  assert.deepEqual(ids({city:'北京、上海'}),[]);
+  assert.deepEqual(ids({district:'朝阳区'}),['3']);
+  assert.deepEqual(ids({importance:4}),[]);
+  row.analysis='仅限北京企业申报';
+  assert.deepEqual(ids({city:'北京、上海'}),['policy']);
+  row.city='上海、北京';
+  assert.deepEqual(ids({city:'北京市/上海市'}),[]);
 });
