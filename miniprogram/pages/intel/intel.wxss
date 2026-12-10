@@ -139,7 +139,6 @@
 
 /* 情报卡片 */
 .intel-list { padding-bottom: 16rpx; }
-.region-result-note { margin: 12rpx 24rpx 16rpx; color: #cfe0f5; font-size: 24rpx; line-height: 1.5; }
 .intel-card {
   display: flex; margin: 12rpx 24rpx; background: #FFF;
   border-radius: 12rpx; overflow: hidden; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.25);

@@ -94,7 +94,6 @@
       </view>
       <view wx:if="{{listError || (listLoading && !intelList.length)}}" class="cloud-data-status">{{listError || '正在加载情报…'}}</view>
       <view wx:if="{{!listError}}" class="intel-list">
-        <view wx:if="{{regionNote && intelList.length}}" class="region-result-note">{{regionNote}}</view>
         <view
           class="intel-card {{item.isRead ? 'card-read' : ''}} {{item.importance === 'important' ? 'card-important' : ''}}"
           wx:for="{{intelList}}" wx:key="_id"

@@ -1913,7 +1913,7 @@ test('independent location pickers save single choices and discard unsaved park 
   profile.savePark();
   assert.deepEqual(profile.data.selectedParks, ['无情报园']);
   home.onShow();
-  assert.equal(home.data.regionNote, '');
+  assert.equal(Object.hasOwn(home.data, 'regionNote'), false);
   assert(['policy-one', 'policy-two', 'pending-pool'].every(id => ids().includes(id)));
   assert(h.api.listIntel().some(item => item.city === '全国'));
 
@@ -1927,7 +1927,7 @@ test('independent location pickers save single choices and discard unsaved park 
   home.setData({ currentPage: 2 });
   home.onShow();
   assert.equal(home.data.currentPage, 1);
-  assert.equal(home.data.regionNote, '');
+  assert.doesNotMatch(read('pages/intel/intel.wxml'), /regionNote|region-result-note/);
   profile.openDistrict();
   profile.selectDistrict(tap({ v: '示例西区' }));
   assert.deepEqual(plain(h.api.settings().parks), []);
