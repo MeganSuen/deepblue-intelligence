@@ -31,7 +31,8 @@ test('workflow dependency graph is local and has no transport, dynamic code, fil
   for(const match of code.matchAll(/require\(([^)]+)\)/g)){
    assert(/^['"]\.[^'"]+['"]$/.test(match[1]),name+' local literal imports only');
    const dependency=path.resolve(path.dirname(file),match[1].slice(1,-1));
-   assert(allowedRoots.some(prefix=>dependency.startsWith(prefix))||dependency===allowedF1,name+' unapproved dependency');
+   assert(allowedRoots.some(prefix=>dependency.startsWith(prefix))||dependency===allowedF1 ||
+     ['miniprogram/utils/config.js','miniprogram/utils/intel-geography.js'].some(shared=>dependency===path.join(root,shared)),name+' unapproved dependency');
   }
   assert(!/\b(?:axios|DashScope|CloudBase|BOCHA|SMTP)\s*\(/i.test(code),name);
  }

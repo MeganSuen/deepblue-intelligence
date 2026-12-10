@@ -7,6 +7,7 @@ const { timingSafeEqual } = require('node:crypto');
 const { digestPattern, discover, hash, parse, paths, readBounded } = require('../simbank/release.cjs');
 const { assess, historicalRequest } = require('../simbank/adapter.cjs');
 const { openHistory, openBusiness, openCityParks, openIntelAnalysis } = require('./cvm-business.cjs');
+const { openHistoryRanking, withEvidence } = require('./history-ranking.cjs');
 const { openHistoryExtras } = require('./history-extras.cjs');
 const { openOperationalFeed } = require('./operational-feed.cjs');
 const { createOperations } = require('../../server/crawl-recovery/operations/live-runtime.cjs');
@@ -43,6 +44,19 @@ function previewAccess(token) {
   } catch { return false; }
 }
 
+function workflowSnapshot(dataset, rankingEvidence, source, dictionarySha256) {
+  const input = { ...dataset, ...(dictionarySha256 && { dictionarySha256 }), intel: [
+    ...dataset.intel.map(row => withEvidence(row, rankingEvidence)),
+    ...(source?.intel || []).map(row => withEvidence(row, source.evidence))
+  ] };
+  const digest = hash(JSON.stringify(input));
+  const readSnapshot = expected => {
+    if (expected !== digest || hash(JSON.stringify(input)) !== digest) throw Error('HISTORICAL_DIGEST_MISMATCH');
+    return input;
+  };
+  return { input, digest, readSnapshot };
+}
+
 function start() {
   let lastManifest;
   const openPack = () => {
@@ -63,42 +77,55 @@ function start() {
   const live = experience || batch;
   const { dataset, official, legacy } = history.data;
   const cityParks = openCityParks(config);
-  const analysis = openIntelAnalysis(historyDir, process.env.DEEPBLUE_INTEL_ANALYSIS_SHA256, history);
-  const operationsFeed = process.env.DEEPBLUE_CVM_OPERATIONS === 'authoritative-v1'
-    ? openOperationalFeed(dataPath + '/operations/operations.sqlite') : undefined;
-  const ownerFile = dataPath + '/business/experience.sqlite';
-  const operations = operationsFeed && createOperations({ config:path.join(config, 'operations'),
-    state:dataPath+'/operations', reference:dataPath+'/reference', businessFile:ownerFile, history, openPack });
   const dictionaries = process.env.DEEPBLUE_DICTIONARY_ARCHIVE === 'approved-local-v1'
     ? openDictionaries(dataPath + '/reference') : undefined;
+  const rankingEvidence = openHistoryRanking(historyDir, process.env.DEEPBLUE_HISTORY_RANKING_SHA256, baseline, dictionaries);
+  const analysis = openIntelAnalysis(historyDir, process.env.DEEPBLUE_INTEL_ANALYSIS_SHA256, history);
+  const operationsFeed = process.env.DEEPBLUE_CVM_OPERATIONS === 'authoritative-v1'
+    ? openOperationalFeed(dataPath + '/operations/operations.sqlite', dictionaries) : undefined;
+  const ownerFile = dataPath + '/business/experience.sqlite';
+  const operations = operationsFeed && createOperations({ config:path.join(config, 'operations'),
+    state:dataPath+'/operations', reference:dataPath+'/reference', businessFile:ownerFile, history, openPack, cityParks, rankingEvidence });
   const business = {
-    owner: openBusiness(ownerFile, history, cityParks, analysis, undefined, { operationsFeed,
+    owner: openBusiness(ownerFile, history, cityParks, analysis, undefined, { operationsFeed, rankingEvidence,
       openBriefCall: operations?.openBriefCall, canRecompute: () => operations?.hasPermit('brief.recompute') }),
-    test: openBusiness(batch ? path.join(batch.home, 'business.sqlite') : dataPath + '/verification/experience.sqlite', history, cityParks, analysis)
+    test: openBusiness(batch ? path.join(batch.home, 'business.sqlite') : dataPath + '/verification/experience.sqlite', history, cityParks, analysis, undefined, { rankingEvidence })
   };
-  const makeWorkflow = (input, digest, readSnapshot) => createWorkflow({ openPack, dataset:input, digest,
-    generate: live?.generate, scope: live?.scope, sharePreferences: !experience,
-    dictionaryReview: dictionaries && createHistoricalReview(input, dictionaries, input.intel),
-    prepareMatch: request => historicalRequest(request, readSnapshot),
-    match: (pack, request) => assess(pack, request, { readSnapshot, runRoot: dataPath + '/simbank-runs' }) });
-  const baseWorkflow = makeWorkflow(dataset, history.digest, history.readSnapshot);
+  const dictionarySha256 = rankingEvidence && dictionaries?.edition();
+  const makeWorkflow = source => {
+    const { input, digest, readSnapshot } = workflowSnapshot(dataset, rankingEvidence, source, dictionarySha256);
+    return createWorkflow({
+      openPack, dataset: input, digest, generate: live?.generate, scope: live?.scope, sharePreferences: !experience,
+      dictionaryReview: dictionaries && createHistoricalReview(input, dictionaries, input.intel),
+      prepareMatch: request => historicalRequest(request, readSnapshot),
+      match: (pack, request) => assess(pack, request, { readSnapshot, runRoot: dataPath + '/simbank-runs' })
+    });
+  };
+  const baseWorkflow = makeWorkflow();
   let operationalWorkflow, operationalVersion;
   function currentWorkflow() {
     if (!operationsFeed || !experience || live?.scope) return baseWorkflow;
     if (operationsFeed.revision() !== operationalVersion) {
       const source = operationsFeed.snapshot(Date.now());
       operationalVersion = source.revision;
-      const combined = { ...dataset, intel:[...dataset.intel,...source.intel] };
-      const digest = hash(JSON.stringify(combined));
-      operationalWorkflow = source.intel.length ? makeWorkflow(combined, digest, expected=>{
-        if (expected!==digest) throw Error('HISTORICAL_DIGEST_MISMATCH');
-        return combined;
-      }) : baseWorkflow;
+      operationalWorkflow = source.intel.length ? makeWorkflow(source) : baseWorkflow;
     }
     return operationalWorkflow;
   }
   const workflow = { autoSaveLead: baseWorkflow.autoSaveLead, get byId() { return currentWorkflow().byId; },
-    run: input=>currentWorkflow().run(input), searchKnowledge: query=>baseWorkflow.searchKnowledge(query) };
+    async run(input) {
+      const active = currentWorkflow();
+      const result = await active.run(input);
+      if (currentWorkflow() !== active) {
+        for (const source of result.sources || []) {
+          if (source.type === 'intel' && JSON.stringify(active.byId.get(source.id)) !==
+              JSON.stringify(currentWorkflow().byId.get(source.id))) throw Error('SOURCE_UNAVAILABLE');
+        }
+        if (input.sourceId && JSON.stringify(active.byId.get(input.sourceId)) !==
+            JSON.stringify(currentWorkflow().byId.get(input.sourceId))) throw Error('SOURCE_UNAVAILABLE');
+      }
+      return result;
+    }, searchKnowledge: query=>baseWorkflow.searchKnowledge(query) };
   const existing = [...official.leads, ...legacy.leads];
   const server = createAgentServer({ access: readAccess(), testAccess: readAccess(true), workflow,
     checkKnowledge: openPack, business, existing,
@@ -123,4 +150,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { dataPath, kbFinal, port, openKnowledge, readAccess };
+module.exports = { workflowSnapshot, dataPath, kbFinal, port, openKnowledge, readAccess };

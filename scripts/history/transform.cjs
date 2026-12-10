@@ -3,7 +3,7 @@
 const { createHash } = require('node:crypto');
 const { categories, roles } = require('../../miniprogram/utils/config');
 const { INDUSTRIES } = require('../../server/crawl-recovery/dictionary/interface.cjs');
-const taxonomy = [...INDUSTRIES, '养老科技', '碳中和与绿色金融'];
+const taxonomy = INDUSTRIES;
 const referenceTimeZone = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' });
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/;
 const marker = /【AI ?分析[，,]仅供参考】/;

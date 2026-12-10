@@ -127,10 +127,14 @@ test('historical review limits lookups to admitted IDs and treats metadata as se
 test('Agent prepares local references and checks an anchored lead subject without changing either public result or prompt', async () => {
   const calls = [];
   const body = [];
+  const local = [];
   const privateMarker = '专用字典字段且不可出站';
   const review = createHistoricalReview(dataset, { lookup(kind, value) {
     calls.push([kind, value]);
     return { status: 'MATCH', privateMarker };
+  }, mentions(kind, text) {
+    if (kind !== 'cluster-parks' || !text.includes('合成园区')) return { status: 'MATCH', candidates: [] };
+    return { status: 'MATCH', candidates: [{ name: privateMarker, variants: [{ values: { city: '甲城' } }] }] };
   } }, [{ ...article, subjectCompany: '档案主体名称' }]);
   const draft = { subject: '合成园区', title: '跟进园区申报细则',
     description: '合成园区公布申报细则，可按公开说明跟踪受理安排。',
@@ -139,7 +143,8 @@ test('Agent prepares local references and checks an anchored lead subject withou
   const dependencies = { dataset, digest: 'fixture',
     pack: { identity: {}, asset: () => ({ bytes: Buffer.from('{"rules":[],"products":[]}') }) },
     search: () => [{ chunk_id: 'fixture', title: '合成规则', text: '公开适用范围' }],
-    generate: async function* ({ kind, messages }) {
+    generate: async function* ({ kind, messages, dictionaryContext }) {
+      local.push(dictionaryContext);
       body.push(JSON.stringify(messages));
       yield kind === 'chat' ? '先核对公开申报条件。' : JSON.stringify(draft);
     } };
@@ -153,10 +158,81 @@ test('Agent prepares local references and checks an anchored lead subject withou
     assert.equal(dictionaryContext.intel.length, 1);
     assert.equal(dictionaryContext.draft?.basis, kind === 'lead' ? 'SOURCE_ANCHORED_DRAFT_SUBJECT' : undefined);
     assert.equal(body.at(-1), body.at(-2));
+    assert.equal(local.at(-2), undefined);
+    assert.deepEqual(local.at(-1).clusterParksHits, [{ name: privateMarker, city: '甲城' }]);
     assert.doesNotMatch(body.at(-1), /专用字典字段且不可出站|档案主体名称/);
   }
   assert.equal(calls.length, 15);
   const rejected = new Set([article._id]);
   await assert.rejects(wired.run({ ...input, kind: 'lead', rejected }), /SOURCE_UNAVAILABLE/);
   assert.equal(calls.length, 15);
+});
+
+test('the operations dictionary prepares bounded local context and normalizes Shanghai geography without extending the authorized host', async () => {
+  const { openOperationsDictionary } = require('../../server/crawl-recovery/operations/live-dictionary.cjs');
+  const { tagging } = require('../../server/crawl-recovery/workflow/tagging.cjs');
+  const hit = (name, values) => ({ status: 'MATCH', candidates: [{ name, variants: [{ values }] }] });
+  const enterprise = '合成研发服务有限公司';
+  const archive = {
+    mentions(kind, text) {
+      if (kind === 'invest-institutions' && text.includes('合成创投')) {
+        return hit('合成创投', { fields: ['集成电路'], contact: 'LOCAL_PRIVATE' });
+      }
+      if (kind === 'enterprise-parks' && text.includes(enterprise)) {
+        return hit(enterprise, { city: '上海', district: '示例区', park: '同名园' });
+      }
+      return { status: 'NO_MATCH', candidates: [] };
+    },
+    subject(kind, name) {
+      if (kind === 'enterprise-parks' && name === enterprise) {
+        return hit(enterprise, { city: '上海', district: '示例区', park: '同名园' });
+      }
+      return { status: 'NO_MATCH', candidates: [] };
+    },
+    trusted() { return { status: 'MATCH' }; }
+  };
+  const dictionary = openOperationsDictionary(undefined, 'news.example.org',
+    { 上海: { 示例区: ['同名园'] }, 北京: { 测试区: ['同名园'] } }, archive);
+  assert.equal(dictionary.prefilter({ url: 'https://news.example.org/a' }), true);
+  assert.equal(dictionary.trusted('https://extra.example.org/a'), false);
+  assert.equal(dictionary.trusted('https://news.example.org/a'), true);
+  const { cityLabels } = require('../../miniprogram/utils/intel-geography');
+  assert.deepEqual(cityLabels('上海市/北京、上海'), ['上海', '北京']);
+  assert.deepEqual(dictionary.normalizeGeography('上海', '上海市示例、示例区', '上海市同名园'), {
+    districts: ['示例区'], parks: ['同名园']
+  });
+
+  const article = { title: '技术研讨会', content: enterprise + '和合成创投参与公开研讨会' };
+  const local = dictionary.context(article);
+  assert.deepEqual(local.investHits, [{ name: '合成创投', fields: ['集成电路'] }]);
+  assert.equal(dictionary.briefContext([{ ...article, city: '北京', summary: article.content }]).parksHits.length, 0);
+  assert.equal(dictionary.context({ ...article, city: '北京' }).parksHits.length, 0);
+  const result = city => tagging({ id: 'synthetic-1', card: article, article, extracted: { city }, dictionaryContext: local },
+    async (_method, payload) => {
+      assert.equal(payload.dictionaryContext.investHits[0].name, '合成创投');
+      return { subjectCompany: enterprise, district: '', park: '', eventFingerprint: '合成机构参加公开研讨会' };
+    }, dictionary);
+  assert.equal((await result('上海')).park, '');
+  assert.equal((await result('北京')).park, '');
+});
+
+test('lead references use the original article and omit parks inferred solely from an archive address', () => {
+  const subject = '合成企业股份有限公司';
+  const source = { ...article, city: '上海', title: subject + '与合成创投举行路演' };
+  const result = (name, values) => ({ candidates: [{ name, variants: [{ values }] }] });
+  const review = createHistoricalReview({ ...dataset, intel: [source] }, {
+    mentions(kind, text) {
+      if (kind === 'enterprise-parks' && text.includes(subject)) {
+        return result(subject, { park: '只见于地址的园区', city: '上海' });
+      }
+      if (kind === 'invest-institutions') {
+        if (text.includes('追问专用投资机构')) return result('追问专用投资机构', { fields: ['生物医药'] });
+        if (text.includes('合成创投')) return result('合成创投', { fields: ['新能源'] });
+      }
+      return { candidates: [] };
+    }
+  }, []);
+  const references = review.forContext([source._id], '追问专用投资机构', new Set(), { articleOnly: true });
+  assert.deepEqual(references.parksHits, []);
+  assert.deepEqual(references.investHits, [{ name: '合成创投', fields: ['新能源'] }]);
 });

@@ -14,16 +14,24 @@ function similarity(a, b) {
   const x = grams(a), y = grams(b), common = [...x].filter(g => y.has(g)).length;
   return x.size + y.size - common ? common / (x.size + y.size - common) : 0;
 }
-function localDedupe() {
-  let rows = [];
-  return {
-    accept(card) {
-      if (rows.some(r => r.originalUrl === card.originalUrl || (r.title === card.title && r.sourcesDisplay === card.sourcesDisplay) ||
-        r.eventFingerprint === card.eventFingerprint || similarity(r.title, card.title) > 0.5)) return false;
-      rows.push({ originalUrl: card.originalUrl, title: card.title, sourcesDisplay: card.sourcesDisplay, eventFingerprint: card.eventFingerprint });
-      return true;
-    },
-    clear() { rows = []; }
-  };
+function nameKey(text) {
+  if (typeof text !== 'string' || text.length > 180 || /[\p{Cc}\p{Cf}]/u.test(text)) return '';
+  return text.normalize('NFKC').trim().replace(/ +/g, ' ').toLowerCase();
 }
-module.exports = { hash, normalizeFingerprint, grams, similarity, localDedupe };
+
+const declaration = /\(\s*(?:以下(?:简)?称|简称|下称)(?:为)?\s*[:：]?\s*[“「"']?([^“”「」"'(),，。\s]{2,50})[”」"']?\s*\)/gu;
+const temporal = /^(?:(?:\d{1,4}[年月日时分]|[近今昨明前当本上去下同][日天周月年]|[日月年]前)+(?:上午|下午|晚间)?)[,，\s]*/u;
+function actorClause(text) {
+  const line = text.trim().replace(temporal, '');
+  const attribution = /^据[^，,。]{0,40}(?:报道|消息|披露)[，,]\s*/u;
+  return line.replace(attribution, '').replace(temporal, '');
+}
+function withoutDeclaration(text) {
+  return text.replace(declaration, '');
+}
+
+const directSubject = text => withoutDeclaration(actorClause(text).normalize('NFKC')).match(
+  /^([\p{L}\p{N}（）()·-]{2,34}?)(?=[（(]\d|[：:]|公告|披露|称[，,]|表示|在(?=[\p{L}\p{N}])|拟|计划|筹划|签订|签署|完成|宣布|发布|启动|已|与|通过)/u
+)?.[1];
+
+module.exports = { declaration, actorClause, withoutDeclaration, directSubject, nameKey, hash, normalizeFingerprint, grams, similarity };

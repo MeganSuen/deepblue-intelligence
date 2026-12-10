@@ -11,12 +11,12 @@ const date=age=>new Date(f.NOW-age).toISOString();
 test('L1 exact URL, L3 normalized fingerprint, and rejected history never reenters',()=>{
  const row=f.historicalRow();assert.equal(l1([row],row.originalUrl),row);assert.equal(l1([row],row.originalUrl+'?other'),null);
  assert.equal(normalizeFingerprint(' 合成 主体;动作。对象 '),'合成主体_动作_对象');
- row.eventFingerprint='合成主体;动作。对象';assert.equal(l3([row],'合成 主体_动作_对象'),row);
- assert.equal(l3([row],''),null);assert.equal(l3([{...row,eventFingerprint:'未明确事件'}],'未明确事件'),null);
- assert.equal(l1([{...row,rejected:true}],row.originalUrl),null);assert.equal(l3([{...row,reviewStatus:'rejected'}],row.eventFingerprint),null);
+ row.eventFingerprint='合成主体;动作。对象';assert.equal(l3([row],{...row,eventFingerprint:'合成 主体_动作_对象'}),row);
+ assert.equal(l3([row],{...row,eventFingerprint:''}),null);assert.equal(l3([{...row,eventFingerprint:'未明确事件'}],{...row,eventFingerprint:'未明确事件'}),null);
+ assert.equal(l1([{...row,rejected:true}],row.originalUrl),null);assert.equal(l3([{...row,reviewStatus:'rejected'}],row),null);
 });
 test('L2 strict >0.5, same categoryL2/subject, inclusive 48h and latest-50 cap',()=>{
- const card={title:'abcde',categoryL2:'集成电路·技术突破',subject:'企业'};
+ const card={title:'abcde',subjectCompany:'合成芯源公司',eventFingerprint:'different_event',categoryL2:'集成电路·技术突破',subject:'企业'};
  assert.equal(similarity('abcd','abce'),0.5);assert.equal(l2([f.historicalRow({title:'abce'})],{...card,title:'abcd'},f.NOW),null);
  const row=f.historicalRow({title:'abcdx',publishTime:date(2*DAY)});assert.equal(l2([row],card,f.NOW),row);
  for(const change of [{publishTime:date(2*DAY+1)},{categoryL2:'其他·其他'},{subject:'银行'},{publishTime:date(-1)}])assert.equal(l2([{...row,...change}],card,f.NOW),null);
@@ -26,21 +26,24 @@ test('L2 strict >0.5, same categoryL2/subject, inclusive 48h and latest-50 cap',
 test('L4 fingerprint and title alternatives, 30d/500 cap and different-company veto',()=>{
  const card={title:'abcdefgh',eventFingerprint:'abcdefghij',subject:'企业',subjectCompany:'合成芯源公司'};
  const row=f.historicalRow({title:'完全不同标题',eventFingerprint:'abcdefghiX',publishTime:date(30*DAY)});
- assert.equal(l4([row],card,f.NOW),row);
+ assert.equal(l4([row],card,f.NOW),null);
  assert.equal(l4([{...row,publishTime:date(30*DAY+1)}],card,f.NOW),null);
  assert.equal(l4([{...row,subjectCompany:'完全不同企业'}],card,f.NOW),null);
  const titleOnly={...row,title:'abcdefXY',eventFingerprint:'未明确事件'};
- assert.equal(l4([titleOnly],{...card,eventFingerprint:'未明确事件'},f.NOW),titleOnly);
+ assert.equal(l4([titleOnly],{...card,eventFingerprint:'未明确事件'},f.NOW),null);
+ titleOnly.summary=card.summary='同一事件的独立事实摘要';
+ assert.equal(l4([titleOnly],card,f.NOW),titleOnly);
  assert.equal(l4([{...titleOnly,subject:'银行'}],{...card,eventFingerprint:''},f.NOW),null);
  const crowd=Array.from({length:500},(_,i)=>f.historicalRow({_id:`SYNTHETIC_${i}`,subjectCompany:'另一合成公司',publishTime:date(i*1000)}));
  assert.equal(l4([...crowd,row],card,f.NOW),null);
 });
 test('dedupe precedence L1→L2→L3→L4 is explicit',()=>{
- const row=f.historicalRow({title:'abcdefgh',eventFingerprint:'fprint'}),card={...row};
+ const row=f.historicalRow({title:'abcdefgh',summary:'同一事件的独立事实摘要',eventFingerprint:'fprint'}),card={...row};
  assert.equal(dedupe([row],card,f.NOW).level,'L1');
  card.originalUrl+='?new';assert.equal(dedupe([row],card,f.NOW).level,'L2');
  card.categoryL2='其他·其他';assert.equal(dedupe([row],card,f.NOW).level,'L3');
- card.eventFingerprint='different';assert.equal(dedupe([row],card,f.NOW).level,'L4');
+ card.eventFingerprint='different';assert.equal(dedupe([row],card,f.NOW),null);
+ card.eventFingerprint='';assert.equal(dedupe([row],card,f.NOW).level,'L4');
 });
 test('same-batch grouping is representative-based, stable, and not an accidental transitive union',()=>{
  const input=['abcdef','abcdXY','cdXYZZ'].map((title,i)=>({id:String(i),article:{title}}));
@@ -65,10 +68,18 @@ test('event-chain uses createdAt (not publishTime), category and related actor; 
  assert.equal(eventChainPlan({...card,eventFingerprint:''},[row],f.NOW,'run','candidate').reason,'MISSING_FINGERPRINT');
  const fresh=eventChainPlan(card,[],f.NOW,'run','candidate');assert.equal(fresh.action,'NEW');assert.equal(eventChainPlan(card,[],f.NOW,'run','candidate').eventChainId,fresh.eventChainId);
 });
-test('post-quality duplicate creates merge plan and no storage, preserving source DB snapshot',async()=>{
+test('an unrelated title and category cannot merge on fingerprint alone',async()=>{
  const s=f.scenario();const old=f.historicalRow({categoryL2:'其他·其他',title:'历史卡完全不同的合成标题',eventFingerprint:s.responses.generateTags.eventFingerprint});
  const ports=f.rig([s],[old]);const result=await runLegacyWorkflowOffline(f.input([s]),ports);
- assert.equal(result.results[0].mergePlan.level,'L3');assert.equal(result.results[0].storagePlan,null);assert(ports.model.calls.some(x=>x.method==='batchQualityReview'));assert.deepEqual(ports.database.rows,[old]);
+ assert.equal(result.results[0].mergePlan,null);assert.ok(result.results[0].storagePlan);assert(ports.model.calls.some(x=>x.method==='batchQualityReview'));assert.deepEqual(ports.database.rows,[old]);
 });
 
+});
+
+test('different financing rounds survive a shared fingerprint and near-identical headline', () => {
+  const card = { title:'合成企业宣布完成新一轮A轮融资', subject:'企业', subjectCompany:'合成企业',
+    categoryL2:'行业·融资事件', eventFingerprint:'同一融资标签', publishTime:new Date(f.NOW).toISOString() };
+  const prior = { ...card, title:card.title.replace('A轮','B轮') };
+  assert.equal(dedupe([prior],card,f.NOW),null);
+  assert.equal(l3([card],card),card);
 });

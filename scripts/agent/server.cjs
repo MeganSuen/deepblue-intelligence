@@ -156,7 +156,7 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
         if (store && live?.canSave && !live.canSave(grant)) fail('MODEL_SCOPE_DENIED');
         live?.terminal(grant, { result, previewChunks: job.chunks.length });
         if (store) {
-          store.confirmLead(result.lead, session.mobile ? requestId : undefined);
+          store.confirmLead(result.lead, session.mobile ? requestId : undefined, result.snapshotDigest);
           session.saved.set(result.lead._id, result.lead);
           job.confirmed = true;
           job.leadSaved = true;

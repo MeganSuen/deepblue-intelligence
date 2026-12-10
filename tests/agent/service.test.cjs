@@ -519,7 +519,14 @@ test('staged advice requires an action title and evidence of an actual deadline'
     urgency: 'medium', targetType: '企业', actionSuggestion: '向企业了解报名准备情况。' };
   const call = output => createWorkflow({ dataset: { intel: [article] },
     pack: { verify() {}, asset: () => ({ bytes: Buffer.from('{"rules":[]}') }) }, search: () => [],
-    async *generate({ stage }) {
+    dictionaryReview: {
+      forIntel() { return {}; },
+      forContext() { return { investHits: [{ name: 'SYNTHETIC_LOCAL_INVESTOR' }] }; }
+    },
+    async *generate({ stage, messages, dictionaryContext }) {
+      if (stage === 'extract') assert.equal(dictionaryContext, undefined);
+      else assert.equal(dictionaryContext.investHits[0].name, 'SYNTHETIC_LOCAL_INVESTOR');
+      assert.doesNotMatch(JSON.stringify(messages), /SYNTHETIC_LOCAL_INVESTOR/);
       if (stage === 'extract') yield JSON.stringify({ subject: null, event: 'summary#1', observations: [] });
       else yield typeof output === 'string' ? output : JSON.stringify(output);
     } }).run({ kind: 'lead', sourceId: 'news', mode: 'standard', grant: { leadPipeline: true },
@@ -602,14 +609,28 @@ test('staged advice uses the admitted article alone when optional matching evide
       },
       prepareMatch: ({ payload }) => ({ source: {}, payload }),
       match(_pack, { payload }) {
-        assert.deepEqual(payload.scope, { subject: '合成甲公司', transaction: summary, project: '未披露', purpose: '未披露' });
-        assert.equal(payload.signals.order_signed.ref, 'intel:news#detail:p1');
+        assert.deepEqual(payload.scope, { subject: '合成甲公司', transaction: source.summary, project: '未披露', purpose: '未披露' });
+        assert.equal(payload.signals.order_signed.ref, 'intel:news#'+(change.observations?.[0].ref.split('#')[0] || 'detail:p1'));
         throw Error('MATCH_REACHED');
       }
     }).run({ kind: 'lead', sourceId: 'news', mode: 'standard', grant: { leadPipeline: true },
       rejected, signal: new AbortController().signal });
   }
   await assert.rejects(run(), /MATCH_REACHED/);
+  // The real signal reaches formal matching only for a grounded actor.
+  const declared = { ...article, subjectCompany:'合成甲有限公司',
+    detail:detail+'\n\n合成甲有限公司（简称“合成甲公司”）披露采购安排。' };
+  await assert.rejects(run({}, {source:declared}), /MATCH_REACHED/);
+  const joint = { ...article, subjectCompany:'合成乙公司', summary:'近日，合成甲公司与合成乙公司已签订采购合同。' };
+  await assert.rejects(run({observations:[{...order,ref:'summary#1'}]}, {source:joint}), /MATCH_REACHED/);
+  for (const source of [
+    {...article,subjectCompany:'其他公司'},
+    {...declared,detail:declared.detail+'另一个有限公司（简称“合成甲公司”）另有采购。'}
+  ]) {
+    const fallback = await run({}, {source});
+    assert.equal(fallback.leadReview.matching,'rejected_evidence');
+    assert.ok(fallback.lead);
+  }
   for (const change of [
     { event: 'ref#1' },
     { observations: [{ ...order, ref: 'ref#1' }] },
@@ -913,4 +934,103 @@ test('HTTP preview releases only checked complete blocks while terminal results 
   release();
   assert.deepEqual(await h.wait(start.id),{state:'error',error:'ANSWER_EVIDENCE_INVALID'});
   assert.equal((await h.local('/start',{kind:'chat',question:'追问',sourceId:'news-1',priorId:start.id})).data.error,'CONTEXT_EXPIRED');
+});
+
+test('final agent requests add bounded historical references only for chat and lead advice', async () => {
+  const calls = [];
+  const marker = 'SYNTHETIC_PRIVATE';
+  const dictionaryContext = {
+    clusterParksHits: [
+      { name: '合成园区甲', city: '北京', district: '合成区', contact: marker },
+      { name: '不应外发'.repeat(35), city: '北京' },
+      { name: '合成园区乙', city: '上海', district: '合成区' },
+      { name: '合成园区丙', city: '上海' }
+    ],
+    chainHits: [{ name: marker, industry: '合成行业', subField: '合成赛道' }],
+    sasacHits: [{ name: '档案关系', parentGroup: marker }],
+    investHits: [{ name: '合成投资机构', fields: ['先进制造', 'contact@example.org'], lists: [marker] }]
+  };
+  const messages = [{ role: 'system', content: '合成专业提示' },
+    { role: 'user', content: JSON.stringify({ intel: [{ title: '合成原始事实' }], formal: { state: 'verified' } }) }];
+  const request = async (_url, options) => {
+    calls.push(options.body);
+    return new Response('data: {"choices":[{"delta":{"content":"合成应答"},"finish_reason":"stop"}]}\n\n' +
+      'data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":2}}\n\ndata: [DONE]\n\n');
+  };
+  const run = async (stage, mode = 'standard', source = messages, context = dictionaryContext) => {
+    const provider = standardAcceptanceProvider({ key: 'sk-fixture-not-a-secret', host: 'dashscope.aliyuncs.com',
+      request, allowDeep: !stage, leadStage: stage });
+    for await (const chunk of provider({ kind: stage ? 'lead' : 'chat', stage, mode, messages: source, dictionaryContext: context,
+      signal: new AbortController().signal })) assert.equal(chunk, '合成应答');
+    const body = calls.at(-1);
+    assert(Buffer.byteLength(body) <= 7000);
+    assert.doesNotMatch(body, /SYNTHETIC_PRIVATE|不应外发|contact@example\.org|合成园区丙|parentGroup/);
+    const sent = JSON.parse(body);
+    assert.equal(sent.messages[0].content, source[0].content);
+    const { dictionaryReference, ...facts } = JSON.parse(sent.messages.at(-1).content);
+    assert.deepEqual(facts, JSON.parse(source.at(-1).content));
+    if (dictionaryReference) {
+      assert.match(dictionaryReference.use, /历史字典背景参考/);
+      assert.match(dictionaryReference.use, /客户需求.*股权关系.*授信条件.*正式产品匹配/);
+      assert(dictionaryReference.entries.every(row => JSON.stringify(row).length <= 100));
+    }
+    return { sent, dictionaryReference };
+  };
+  for (const mode of ['standard', 'deep']) {
+    const { sent, dictionaryReference } = await run(undefined, mode);
+    assert.equal(sent.max_completion_tokens, mode === 'standard' ? 1500 : 4000);
+    assert.deepEqual(dictionaryReference.entries, [
+      { park: '合成园区甲', city: '北京', district: '合成区' },
+      { park: '合成园区乙', city: '上海', district: '合成区' }
+    ]);
+    assert.deepEqual((await run(undefined, mode, messages, { chainHits: dictionaryContext.chainHits })).dictionaryReference.entries,
+      [{ industry: '合成行业', subField: '合成赛道' }]);
+  }
+  assert.equal((await run('extract')).dictionaryReference, undefined);
+  assert.deepEqual((await run('advise')).dictionaryReference.entries, [
+    { institution: '合成投资机构', directions: '先进制造' },
+    { park: '合成园区甲', city: '北京', district: '合成区' }
+  ]);
+  const tight = [messages[0], { role: 'user', content: JSON.stringify({ fact: '甲'.repeat(2170) }) }];
+  const first = await run('advise', 'standard', tight, {});
+  const second = await run('advise', 'standard', tight);
+  assert.equal(second.dictionaryReference, undefined);
+  assert.deepEqual(first.sent, second.sent);
+});
+
+test('staged advice preserves an explicitly named alias outside the dictionaries', async () => {
+  const { createHistoricalReview } = require('../../scripts/dictionaries/historical.cjs');
+  const { verifiedPrincipal } = require('../../scripts/dictionaries/context.cjs');
+  const article = { _id:'news', admission:'APPROVED_PRIVATE', publishDate:'2026-09-01', sources:[{name:'合成来源'}],
+    title:'研发项目公告', summary:'星海科技宣布启动项目报名工作。',
+    detail:'星海科技有限公司（以下简称“星海科技”）发布项目报名公告。', subjectCompany:'星海科技有限公司' };
+  const dataset = { mode:'HISTORICAL', intel:[article] };
+  const missing = () => ({ status:'NO_MATCH', candidates:[] });
+  const review = createHistoricalReview(dataset,{lookup:missing,mentions:missing,sameEntity:()=>undefined},dataset.intel);
+  const stages = [];
+  const result = await createWorkflow({ dataset, dictionaryReview:review, search:()=>[],
+    pack:{verify(){},asset:()=>({bytes:Buffer.from('{"rules":[]}')})},
+    async *generate({stage,messages}) {
+      stages.push(stage);
+      if(stage==='extract') yield JSON.stringify({subject:'summary#1',event:'summary#1',observations:[]});
+      else {
+        assert.equal(JSON.parse(messages.at(-1).content).extraction.scope.subject,'星海科技');
+        yield JSON.stringify({ title:'项目服务机会',todoTitle:'核对企业报名材料',description:'可协助梳理项目报名材料。',
+          urgency:'medium',targetType:'企业',actionSuggestion:'向企业了解报名准备情况。' });
+      }
+    }
+  }).run({kind:'lead',sourceId:'news',mode:'standard',grant:{leadPipeline:true},rejected:new Set(),signal:new AbortController().signal});
+  assert.deepEqual(stages,['extract','advise']);
+  assert.equal(result.lead.subjectCompany,'星海科技');
+  assert.equal(review.samePrincipal('news','星海科技',new Set()),true);
+  assert.equal(review.samePrincipal('news','其他机构',new Set()),undefined);
+  for (const prefix of ['', '近日', '近日，', '6月22日，']) {
+    assert.equal(verifiedPrincipal({...article,detail:prefix+'星海科技有限公司宣布项目启动。'}),article.subjectCompany);
+  }
+  const { supportsActor,sourceIdentity } = require('../../scripts/dictionaries/context.cjs');
+  const target = {...article,subjectCompany:'标的公司'};
+  assert.equal(supportsActor(target,'投资公司','近日，投资公司拟收购标的公司股权。',{}),true);
+  assert.equal(supportsActor(target,'投资公司','投资公司拟收购标的公司旗下子公司。',{}),false);
+  assert.equal(sourceIdentity(article,'其他有限公司','星海科技',{}),false);
+  assert.equal(verifiedPrincipal({...article,subjectCompany:'星海'}),'');
 });

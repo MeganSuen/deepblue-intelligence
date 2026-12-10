@@ -8,15 +8,16 @@ const { tagging } = require('../../crawl-recovery/workflow/tagging.cjs');
 const { createGuard } = require('./guard.cjs');
 const { atomicPlan, readExpectation } = require('./atomic.cjs');
 const schema=require('../security/schemas.cjs');
-const RETAG_FIELDS=Object.freeze(['subjectCompany','district','park','eventFingerprint','chainHits','sasacHits','industries','city','categoryL2']);
+const RETAG_FIELDS=Object.freeze(['subject','subjectCompany','district','park','eventFingerprint','chainHits','sasacHits','industries','city','reportedCity','categoryL2']);
 const project=row=>Object.fromEntries(RETAG_FIELDS.map(k=>[k,row[k]??null]));
 async function planRetagFields(row,call,dictionary,options={}) {
-  const context={id:row._id,article:{title:row.title,content:(row.summary||'')+'\n'+(row.detail||'').split('【AI 分析')[0]},sources:[],dictionaryContext:dictionary.context({title:row.title,content:row.summary||''})};
+  const article={title:row.title,content:(row.summary||'')+'\n'+(row.detail||'').split('【AI 分析')[0]};
+  const context={id:row._id,article,sources:[],dictionaryContext:dictionary.context({...article,city:row.city})};
   const evaluate=({政策:policyStage2,同业:peerStage2,行业:industryStage2})[row.categoryL1];
   const extracted=await evaluate(context,call,dictionary);
   const tags=await tagging({...context,card:{title:row.title,summary:row.summary,detail:row.detail},extracted},call,dictionary);
   const industries=[...new Set([...extracted.industries,...(row.bochaCategory==='theme'?(row.industries||[]).filter(i=>(options.themeIndustries||[]).includes(i)):[])])];
-  const afterFields={subjectCompany:tags.subjectCompany,district:tags.district,park:tags.park,eventFingerprint:tags.eventFingerprint,chainHits:tags.chainHits,sasacHits:tags.sasacHits,industries,city:extracted.city||row.city||'',categoryL2:extracted.categoryL2};
+  const afterFields={subject:extracted.subject,subjectCompany:tags.subjectCompany,district:tags.district,park:tags.park,eventFingerprint:tags.eventFingerprint,chainHits:tags.chainHits,sasacHits:tags.sasacHits,industries,city:extracted.city,reportedCity:extracted.reportedCity,categoryL2:extracted.categoryL2};
   check(Object.keys(afterFields).every(k=>RETAG_FIELDS.includes(k)),'RETAG_FIELD_DENIED');
   return afterFields;
 }
@@ -61,7 +62,7 @@ function createRetagService(ports={},options={}) {
     for(const rec of plan.records) {
       const row=snap.rows.find(r=>r._id===rec.target);
       check(row && row.version===rec.expectedVersion && hash(ports.hash,row)===rec.beforeHash,'CONFLICT');
-      check(Object.keys(rec.afterFields).length===9 && Object.keys(rec.afterFields).every(k=>RETAG_FIELDS.includes(k)),'RETAG_FIELD_DENIED');
+      check(Object.keys(rec.afterFields).length===RETAG_FIELDS.length && Object.keys(rec.afterFields).every(k=>RETAG_FIELDS.includes(k)),'RETAG_FIELD_DENIED');
       reads.push(readExpectation('intel',row._id,row,ports.hash));mutations.push({table:'intel',id:row._id,operation:'PATCH',after:rec.afterFields});
     }
     return {plan:atomicPlan({kind:'DeterministicRetagApplyPlan',id:plan.planId,epoch:snap.epoch,reads,mutations,actor,createdAt:now,expiresAt:plan.expiresAt,approvalHash:plan.planHash},ports.hash)};

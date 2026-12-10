@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
 const { CATEGORIES, check, categoryOf } = require('../../server/crawl-recovery/brief/contracts.cjs');
 const { validateDocument } = require('../../server/crawl-recovery/brief/engine.cjs');
-const { dayRange, shanghaiDate, statsFor } = require('../../server/crawl-recovery/brief/snapshot.cjs');
+const { dayRange, shanghaiDate, statsFor, currentBrief } = require('../../server/crawl-recovery/brief/snapshot.cjs');
 
 const FORMAL_APPLICATION_ID = 0x44424f50;
 const statuses = new Set(['SAVED', 'FAILED', 'BRIEF_FAILED', 'BRIEF_PENDING']);
@@ -13,13 +13,11 @@ const isReceipt = row => formal(row) && row.productionExecution === true &&
   typeof row.runId === 'string' && /^[A-Za-z0-9_-]{1,96}$/.test(row.runId) &&
   typeof row.beijingDate === 'string' && /^\d{4}-\d\d-\d\d$/.test(row.beijingDate) && statuses.has(row.status);
 const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
-const displayFields = ['_id', 'admission', 'title', 'summary', 'detail', 'analysis', 'source', 'originalUrl', 'publishDate',
-  'createdAt', 'ingestedDate', 'category', 'categoryL1', 'categoryL2', 'city', 'district', 'park', 'importance',
-  'industries', 'subjectCompany', 'chainHits', 'sasacHits', 'briefDemoted', 'themeExcluded', 'rejected', 'isHidden',
-  'isReverseExample', 'reviewStatus'];
+const { effectiveFields } = require('../dictionaries/context.cjs');
+const { displayIntel } = require('../../miniprogram/utils/intel-enrichment');
 const webUrl = value => typeof value === 'string' && /^https?:\/\/[^\s]+$/i.test(value);
 
-function openOperationalFeed(filename) {
+function openOperationalFeed(filename, dictionaries) {
   const file = fs.lstatSync(filename);
   check(file.isFile() && fs.realpathSync(filename) === filename && file.nlink === 1, 'OPERATIONS_SOURCE_INVALID');
   const db = new DatabaseSync(filename, { readOnly: true, timeout: 3000 });
@@ -41,6 +39,7 @@ function openOperationalFeed(filename) {
           return [receipt];
         });
         const admittedRuns = new Set(batches.filter(row => row.status !== 'FAILED').map(row => row.runId));
+        const evidence = new Map();
         const intel = candidateRows.all().flatMap(({ id, batch_id, document }) => {
           const row = JSON.parse(document);
           if (!admittedRuns.has(batch_id) || !formal(row) || row.qualityPassed !== true || row.qualityFailed === true ||
@@ -51,7 +50,12 @@ function openOperationalFeed(filename) {
               typeof source?.name === 'string' && webUrl(source.url)) && (!row.originalUrl || webUrl(row.originalUrl)), 'OPERATIONS_INTEL_INVALID');
           dayRange(row.publishDate);
           statsFor([row]); // Validate industry keys under the original brief contract.
-          return [{ ...Object.fromEntries(displayFields.filter(key => Object.hasOwn(row, key)).map(key => [key, row[key]])),
+          const { subject, eventFingerprint, eventChainId, sourceCount, publishTime } = row;
+          evidence.set(id, { subject, eventFingerprint, eventChainId, sourceCount, publishTime,
+            ...effectiveFields(row, dictionaries) });
+          const card = displayIntel(row);
+          delete card.publishTime; // Retain the precise timestamp only in operational evidence.
+          return [{ ...card,
             sources: row.sources.map(({ name, url }) => ({ name, url })) }];
         });
         const active = intel.filter(row => !row.rejected && !row.isHidden && !row.isReverseExample && row.reviewStatus !== 'rejected');
@@ -64,7 +68,7 @@ function openOperationalFeed(filename) {
           dayRange(day);
           const rows = briefRows.filter(row => row.ingestedDate === day);
           validateDocument(brief, rows);
-          return [[day, { ...brief, stats: statsFor(rows), unavailable: [] }]];
+          return [[day, currentBrief(brief, rows)]];
         }));
         const today = shanghaiDate(now);
         const start = shanghaiDate(now - 6 * 86400000);
@@ -74,7 +78,7 @@ function openOperationalFeed(filename) {
             outcome: ({ FAILED: 'crawlFailed', BRIEF_FAILED: 'briefFailed', BRIEF_PENDING: 'briefPending', SAVED: 'staged' })[row.status],
             directParsed: count(row.counts?.parsedDirect), searchParsed: count(row.counts?.parsedSearch), staged: count(row.counts?.staged) }));
         db.exec('COMMIT');
-        return { revision: rev, intel, briefs, monitor: { totalIntel: intel.length,
+        return { revision: rev, intel, evidence, briefs, monitor: { totalIntel: intel.length,
           todayIntel: intel.filter(row => row.ingestedDate === today).length, logs, latestStatus: logs[0]?.outcome ?? 'empty' } };
       } catch (error) {
         db.exec('ROLLBACK');

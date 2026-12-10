@@ -1,5 +1,11 @@
 'use strict';
 
+const { actorClause, directSubject } = require('../../server/crawl-recovery/dedupe/index.cjs');
+const { sourceIdentity, supportsActor } = require('../dictionaries/context.cjs');
+
+
+const { cityLabels } = require('../../miniprogram/utils/intel-geography');
+
 const { hash, paths, parse } = require('../simbank/release.cjs');
 const { date } = require('../simbank/contract.cjs');
 const { historicalRequest, retrieve, assess } = require('../simbank/adapter.cjs');
@@ -128,12 +134,7 @@ function sourceSentences(text) {
     .filter(line => line && (text.length < 450 || /[。；！？]$/.test(line)));
 }
 
-const withoutLeadIn = text => text.replace(/^(?:据报道|近日|日前|(?:\d{4}年)?\d{1,2}月\d{1,2}日)[，,]\s*/, '');
-const directSubject = text => withoutLeadIn(text).match(
-  /^([\p{L}\p{N}（）()·-]{2,34}?)(?=（\d|[：:]|公告|披露|称[，,]|表示|在(?=[\p{L}\p{N}])|拟|计划|筹划|签订|签署|完成|宣布|发布|启动|已|与|通过)/u
-)?.[1];
-
-function readExtraction(draft, fields, allowed) {
+function readExtraction(draft, fields, allowed, sameActor) {
   if (!draft || Object.keys(draft).sort().join() !== 'event,observations,subject' ||
       !Array.isArray(draft.observations) || draft.observations.length > Math.min(4, allowed.length)) invalidLead();
   const lines = new Map(Object.entries(fields).flatMap(([anchor, text]) =>
@@ -143,24 +144,24 @@ function readExtraction(draft, fields, allowed) {
   const subjectLine = lines.get(draft.subject);
   const subject = subjectLine && directSubject(subjectLine.quote);
   let rejected = false;
-  const changesActor = quote => /(?:[，,：:]|公告称|披露称|表示)(?!已|拟)[\p{L}\p{N}（）()]{2,28}(?:公司|集团|企业|股份|银行)(?=已|拟|完成|宣布|签署|签订|正在)/u.test(quote);
+  const changesActor = quote => /(?:[，,：:]|公告称|披露称|表示)(?!已|拟)[\p{L}\p{N}（）()]{2,28}(?:公司|集团|企业|股份|银行)(?=已|拟|完成|宣布|签署|签订|正在)/u.test(actorClause(quote));
   if (draft.subject !== null) {
     if (!subjectLine) invalidLead();
     const adjacent = subjectLine.anchor === event.anchor && subjectLine.index + 1 === event.index &&
       /^(?:该公司|公司)[\u3400-\u9fff（]/.test(event.quote) &&
       !/收购|出售|参股|并购|股权转让|与[^，。；]{0,45}(?:合作|签约)/.test(subjectLine.quote);
-    rejected = !subject || /^(?:该|其|本|上述)|^公司$/.test(subject) || (!adjacent && directSubject(event.quote) !== subject) ||
+    rejected = !subject || /^(?:该|其|本|上述)|^公司$/.test(subject) || (!adjacent && !sameActor(directSubject(event.quote), subject)) ||
       changesActor(subjectLine.quote) || changesActor(event.quote);
   }
   // Cross-field support needs the same named subject and the same distinguishing event clause.
-  const firstClause = quote => withoutLeadIn(quote).split(/[，,。；！？]/, 1)[0];
+  const firstClause = quote => actorClause(quote).split(/[，,。；！？]/, 1)[0];
   const eventClause = firstClause(event.quote);
   const sameEvent = eventClause.startsWith(subject ?? '') ? eventClause.slice(subject?.length ?? 0) : eventClause;
   const linked = ref => {
     if (ref === draft.event) return true;
     const line = lines.get(ref);
     return !!line && !!subject && !changesActor(line.quote) && !/另(?:一|有|行)|其他(?:项目|合同|订单|交易)/.test(line.quote) &&
-      ((sameEvent.length >= 8 && directSubject(line.quote) === subject && firstClause(line.quote) === eventClause) ||
+      ((sameEvent.length >= 8 && sameActor(directSubject(line.quote), subject) && firstClause(line.quote) === eventClause) ||
         (line.anchor === event.anchor && line.index === event.index + 1 &&
           /^(?:该|本|此次|上述)(?:笔|项|次)?(?:交易|收购|并购|项目|合同|订单)/.test(line.quote)));
   };
@@ -236,7 +237,7 @@ function searchIntel(visible, query, prefs, selected) {
     const content = (record.title + ' ' + record.summary).toLowerCase();
     const count = terms.reduce((total, term) => total + Number(content.includes(term)), 0);
     if (!count) continue;
-    const preference = Number(record.city === prefs.city) + (record.industries || []).filter(tag => prefs.industries.includes(tag)).length;
+    const preference = Number(cityLabels(record.city).includes(prefs.city)) + (record.industries || []).filter(tag => prefs.industries.includes(tag)).length;
     matches.push({ record, score: count * 5 + preference });
   }
   matches.sort((a, b) => b.score - a.score || a.record._id.localeCompare(b.record._id));
@@ -429,18 +430,21 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
     if (scenario && context.knowledge.length !== refs.length) throw new Error('INPUT_BUDGET_EXCEEDED');
     if (selected && !context.intel.some(row => row.id === selected._id)) throw new Error('EVIDENCE_UNAVAILABLE');
     signal.throwIfAborted();
-    // Keep this evidence local. Messages, matcher inputs and public lead
-    // contracts are built exclusively from their existing approved inputs.
+    // Full dictionary lookups stay local. The provider applies the separate
+    // historical-reference allowance without changing matcher or lead evidence.
     const dictionaryContext = dictionaryReview && {
       intel: context.intel.map(row => dictionaryReview.forIntel(row.id, rejected))
     };
+    const contextIds = context.intel.map(row => row.id);
+    let reviewedContext = stagedLead ? undefined : dictionaryReview?.forContext?.(contextIds,
+      kind === 'chat' ? fullQuery : '', rejected, { articleOnly: kind === 'lead' });
     const internal = dictionaryContext ? { dictionaryContext } : {};
     const answerContext = { ...context, catalog };
     async function complete(messages, stage) {
       let answer = '', published = '';
       const usage = stage ? counts => reportUsage?.({ ...counts, stage }) : reportUsage;
       for await (const chunk of generate({ messages, kind, mode, signal, reportUsage: usage, grant, stage,
-        manifest: pack?.identity?.manifest_sha256 })) {
+        manifest: pack?.identity?.manifest_sha256, ...(reviewedContext ? { dictionaryContext: reviewedContext } : {}) })) {
         signal.throwIfAborted();
         if (typeof chunk !== 'string' || answer.length + chunk.length > (mode === 'deep' || stage === 'advise' ? 8000 : 4000)) {
           throw new Error('OUTPUT_BUDGET_EXCEEDED');
@@ -475,7 +479,15 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
 
     let draft = readLeadDraft(answer, stagedLead);
     const sentFields = context.intel.find(row => row.id === sourceId).fields;
-    const extraction = stagedLead ? readExtraction(draft, sentFields, context.allowedSignals) : null;
+    const sameActor = (left, right) => sourceIdentity(selected, left, right, {}) === true;
+    let extraction = stagedLead ? readExtraction(draft, sentFields, context.allowedSignals, sameActor) : null;
+    if (extraction && extraction.scope.subject !== '未披露') {
+      const actor = extraction.scope.subject, quote = extraction.evidence.quote;
+      const supported = dictionaryReview?.acceptsActor
+        ? dictionaryReview.acceptsActor(sourceId, actor, quote, rejected)
+        : supportsActor(selected, actor, quote, {});
+      if (!supported) extraction = null;
+    }
     const rejectedEvidence = stagedLead && extraction === null;
     const adviceEvidence = rejectedEvidence ? independentLeadEvidence(selected, sentFields) : extraction?.evidence;
     if (ordinaryLead && !stagedLead) {
@@ -534,6 +546,9 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
     const matching = rejectedEvidence ? 'rejected_evidence'
       : projected ? 'matched' : hasSignals ? 'no_eligible_match' : 'insufficient_observations';
     if (stagedLead) {
+      const adviceText = [scope.subject, adviceEvidence?.quote, ...proposedSignals.map(item => item.quote)].join('\n');
+      reviewedContext = dictionaryReview?.forContext?.(contextIds, '', rejected,
+        { articleOnly: true, advice: adviceText, actor: scope.subject });
       const formal = formalForAdvice(pack, formalResult, details, matching);
       const advice = buildAdviceMessages(context, extraction, formal, prior, adviceEvidence);
       pack.verify();
@@ -561,9 +576,12 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
       lead.groups = projected.groups;
       lead.products = projected.matches.filter(row => row.status === 'verify' && details[row.id].kind !== 'service').map(row => row.name);
     }
-    return { lead, sources, ...(ordinaryLead ? {
+    const result = { lead, sources, ...(ordinaryLead ? {
       leadReview: { status: lead.matches.length ? 'matched' : 'direction_only', ...(stagedLead && { matching }) }
     } : {}), ...internal };
+    // Only the private save receipt needs the same snapshot key as the matcher.
+    if (digest) Object.defineProperty(result, 'snapshotDigest', { value: digest });
+    return result;
   }
   return { byId, run, searchKnowledge, autoSaveLead: !acceptanceScope };
 }

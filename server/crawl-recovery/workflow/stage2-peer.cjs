@@ -10,7 +10,7 @@ const PEER_CONTRACT = Object.freeze({ output: ['relevant','subject','categoryL2'
 async function peerStage2(context, call, dictionary) {
   const value = await call('evaluatePeerStage2', { id: context.id, article: context.article,
     sources: context.sources, contract: PEER_CONTRACT, dictionaryContext: context.dictionaryContext }, [context.id]);
-  const result = validateStage2(value, x => PEER_L2.includes(x), dictionary, PEER_CONTRACT.requiredAssessment);
+  const result = validateStage2(value, x => PEER_L2.includes(x), dictionary, PEER_CONTRACT.requiredAssessment, context.article);
   requireRule(result.subject === '银行', 'PEER_WRONG_SUBJECT', 'REJECTED_BY_RULE');
   return result;
 }

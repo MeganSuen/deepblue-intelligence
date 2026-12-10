@@ -85,4 +85,14 @@ function applyEnrichment(base, intel, prepared, industries) {
   }) };
 }
 
-module.exports = { applyEnrichment, validateRow, operationsConfig, sourceLink };
+const displayFields = ['_id', 'admission', 'title', 'summary', 'detail', 'analysis', 'source', 'originalUrl', 'publishDate',
+  'createdAt', 'ingestedDate', 'category', 'categoryL1', 'categoryL2', 'city', 'district', 'park', 'importance',
+  'industries', 'briefDemoted', 'themeExcluded', 'rejected', 'isHidden',
+  'isReverseExample', 'reviewStatus', 'publishTime', 'sources'];
+function displayIntel(row) {
+  const card = {};
+  for (const key of displayFields) if (Object.prototype.hasOwnProperty.call(row, key)) card[key] = row[key];
+  return card;
+}
+
+module.exports = { displayIntel, applyEnrichment, validateRow, operationsConfig, sourceLink };

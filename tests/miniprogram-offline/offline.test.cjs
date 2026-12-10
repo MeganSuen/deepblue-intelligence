@@ -189,7 +189,8 @@ function checkAsset(filename, specifier) {
 }
 
 test('app registers the restored welcome page and retains three tabs', () => {
-  assert.deepEqual(config.pages, routes);
+  const welcome = 'pages/welcome/welcome';
+  assert.deepEqual(config.pages, [welcome, ...routes.filter(route => route !== welcome)]);
   assert.equal(config.window.navigationBarTitleText, '深蓝智研');
   assert.deepEqual(config.tabBar.list.map(item => item.pagePath), ['pages/intel/intel', 'pages/marketing/marketing', 'pages/profile/profile']);
   const files = new Set();
@@ -289,6 +290,8 @@ test('home and sticky controls share the same tabs, with an unread indicator tie
   assert(home.data.intelList.every(row => row.importance === 'important'));
   home.onSearchInput(input('找不到的合成关键词'));
   assert.equal(home.data.intelList.length, 0);
+  assert.equal(home.data.hasUnreadIntel, false);
+  home.onSearchInput(input(''));
   assert.equal(home.data.hasUnreadIntel, true);
   for (const item of h.api.listIntel()) h.api.intelDetail(item._id);
   home.onShow();
@@ -807,7 +810,7 @@ test('profile persists only in-memory city, industries and role across the five 
   assert.equal(page.data.showIndustryPicker, false);
 });
 
-test('the three product groups and both preference validators match the unique R1 industry vocabulary', () => {
+test('the three product groups and both preference validators use 19 preferences and retain 21 professional industries', () => {
   const h = harness();
   const page = h.page('profile');
   const frontend = require('../../miniprogram/utils/config');
@@ -820,8 +823,8 @@ test('the three product groups and both preference validators match the unique R
   ]);
   assert.equal(frontend.industries.length, 19);
   assert.equal(new Set(frontend.industries).size, 19);
-  assert.deepEqual([...frontend.industries].sort(), [...dictionary.INDUSTRIES].sort());
-  assert.deepEqual(schema.INDUSTRIES, dictionary.INDUSTRIES);
+  assert.deepEqual([...frontend.industries, '养老科技', '碳中和与绿色金融'].sort(), [...dictionary.INDUSTRIES].sort());
+  assert.deepEqual([...schema.INDUSTRIES].sort(), [...frontend.industries].sort());
   assert.equal(page.data.industryLimit, 5);
   for (const label of frontend.industries) {
     assert.deepEqual(plain(h.api.saveSettings(h.input({ industries: [label] })).industries), [label]);
@@ -876,7 +879,7 @@ test('saved industries and immediate role changes rank actual home items, and cl
   const profile = h.page('profile');
   const ids = () => home.data.intelList.map(row => row._id);
   const baseline = ids();
-  assert.deepEqual(baseline.slice(0, 3), ['intel-peer-1', 'intel-policy-1', 'intel-industry-1']);
+  assert.deepEqual(baseline.slice(0, 3), ['intel-policy-1', 'intel-peer-1', 'intel-peer-2']);
   profile.openIndustry();
   profile.toggleIndustry(tap({ v: '集成电路' }));
   profile.saveIndustry();
@@ -885,10 +888,10 @@ test('saved industries and immediate role changes rank actual home items, and cl
   assert.equal(ids()[0], 'intel-policy-1');
   profile.openIndustry();
   profile.clearIndustries();
-  profile.toggleIndustry(tap({ v: '高端装备制造' }));
+  profile.toggleIndustry(tap({ v: '人工智能' }));
   profile.saveIndustry();
   home.onShow();
-  assert.equal(ids()[0], 'intel-peer-1');
+  assert.equal(ids()[0], 'intel-peer-2');
   profile.openIndustry();
   profile.clearIndustries();
   profile.saveIndustry();
@@ -897,9 +900,9 @@ test('saved industries and immediate role changes rank actual home items, and cl
   home.onNextPage();
   home.onRoleSelect(tap({ role: '研究员' }));
   assert.equal(home.data.currentPage, 1);
-  assert.deepEqual(ids().slice(0, 3), ['intel-industry-1', 'intel-policy-1', 'intel-peer-1']);
+  assert.deepEqual(ids().slice(0, 3), ['intel-industry-1', 'intel-policy-1', 'intel-industry-2']);
   home.onRoleSelect(tap({ role: '营销团队' }));
-  assert.deepEqual(ids().slice(0, 3), ['intel-industry-1', 'intel-peer-1', 'intel-policy-1']);
+  assert.deepEqual(ids().slice(0, 3), ['intel-industry-1', 'intel-policy-1', 'intel-industry-2']);
   home.onRoleSelect(tap({ role: '总行管理层' }));
   assert.deepEqual(ids(), baseline);
 });
@@ -922,8 +925,8 @@ test('ranker applies strict archive dates, city bonuses and deterministic date a
   assert.equal(latest, Date.UTC(2026, 6, 20));
   assert.equal(latestIntelDate([row('invalid', '全国', '2026-02-31')]), null);
   assert.deepEqual(rankIntel(rows, { industries: [], city: '上海', role: '总行管理层' }, latest).map(item => item._id),
-    ['important', 'day-3', 'latest', 'day-1', 'nationwide-2', 'same-date-a', 'same-date-z', 'day-7',
-      'fallback-8', 'no-date-a', 'no-date-z']);
+    ['nationwide-2', 'day-3', 'latest', 'same-date-a', 'same-date-z', 'day-1', 'day-7',
+      'fallback-8', 'important', 'no-date-a', 'no-date-z']);
   assert.deepEqual(rows, original);
 
   const tags = ['人工智能', '集成电路', '生物医药'];
@@ -932,7 +935,7 @@ test('ranker applies strict archive dates, city bonuses and deterministic date a
     row('0-duplicate', '全国', '', { industries: [tags[0], tags[0]] }), row('b-none', '全国', '')
   ];
   assert.deepEqual(rankIntel(withTags, { industries: tags, city: '全国', role: '总行管理层' }, null).map(item => item._id),
-    ['a-two', 'z-three', '0-duplicate', 'b-none']);
+    ['z-three', 'a-two', '0-duplicate', 'b-none']);
 });
 
 test('home filters city and search before paging, and the data API still filters category and industry', () => {
@@ -953,7 +956,7 @@ test('home filters city and search before paging, and the data API still filters
   assert.equal(home.data.totalPages, 1);
   const pageOne = home.data.intelList.map(row => row._id);
   const ids = Array.from(pageOne);
-  assert.deepEqual(ids.filter(id => id !== 'bad-topic'), ['rank-8', 'bad-category', 'rank-7', 'rank-9', 'rank-2', 'rank-4', 'rank-6', 'rank-1', 'rank-3', 'rank-5']);
+  assert.deepEqual(ids.filter(id => id !== 'bad-topic'), ['bad-category', 'rank-7', 'rank-9', 'rank-8', 'rank-1', 'rank-2', 'rank-3', 'rank-4', 'rank-5', 'rank-6']);
   assert(ids.includes('bad-topic'));
   assert.equal(new Set(ids).size, 11);
   const filtered = h.api.listIntel(h.input({ category: '行业', industry: '集成电路', search: '分页' }));
@@ -1085,17 +1088,16 @@ test('lightning reuses pending leads by visible historical intel ID and rejects 
   assert.equal(lastCall(h, 'tab').url, '/pages/marketing/marketing');
   market.onShow();
   assert.equal(market.data.activeTab, 'leads');
-  assert.equal(market.data.leadSourceFilter, sourceId);
-  assert(market.data.displayLeads.length && market.data.displayLeads.every(item => item.sourceIntelId === sourceId));
+  assert.equal(market.data.leadScrollTarget, 'lead-' + lead._id);
+  assert.equal(market.data.displayLeads.length, 3);
+  assert(market.data.displayLeads.some(item => item.sourceIntelId !== sourceId));
   assert.equal(h.api.listLeads().length, 3);
   assert.equal(h.api.listTodos().length, 0);
-  market.onClearLeadSource();
-  assert.equal(market.data.displayLeads.length, 3);
   home.onLinkedLeadTap(tap({ id: sourceId }));
   h.api.setOperatorMode(true);
   submitReview(h, sourceId, 'rejected');
   market.onShow();
-  assert.equal(market.data.leadSourceFilter, '');
+  assert.equal(market.data.leadScrollTarget, '');
   assert.throws(() => h.api.navigate('marketing', sourceId), /暂无/);
   home.onShow();
   assert(!home.data.intelList.some(item => item._id === sourceId));
@@ -1911,9 +1913,9 @@ test('independent location pickers save single choices and discard unsaved park 
   profile.savePark();
   assert.deepEqual(profile.data.selectedParks, ['无情报园']);
   home.onShow();
-  assert(home.data.parkScopeEmpty);
-  assert(h.api.listIntel().length > 0);
-  assert(h.api.listIntel().every(item => item.city === '全国'));
+  assert.equal(Object.hasOwn(home.data, 'regionNote'), false);
+  assert(['policy-one', 'policy-two', 'pending-pool'].every(id => ids().includes(id)));
+  assert(h.api.listIntel().some(item => item.city === '全国'));
 
   profile.openPark();
   profile.clearParks();
@@ -1921,15 +1923,15 @@ test('independent location pickers save single choices and discard unsaved park 
   profile.togglePark(tap({ v: '同名园' }));
   profile.savePark();
   assert.deepEqual(profile.data.selectedParks, ['同名园']);
-  assert(!ids().includes('policy-two') && !ids().includes('pending-pool') && ids().includes('policy-one'));
+  assert(['policy-one', 'policy-two', 'pending-pool'].every(id => ids().includes(id)));
   home.setData({ currentPage: 2 });
   home.onShow();
   assert.equal(home.data.currentPage, 1);
-  assert(!home.data.parkScopeEmpty);
+  assert.doesNotMatch(read('pages/intel/intel.wxml'), /regionNote|region-result-note/);
   profile.openDistrict();
   profile.selectDistrict(tap({ v: '示例西区' }));
   assert.deepEqual(plain(h.api.settings().parks), []);
-  assert(ids().includes('pending-pool') && !ids().includes('policy-two'));
+  assert(ids().includes('pending-pool') && ids().includes('policy-two'));
   assert(h.api.listIntel().some(item => item.city === '全国'));
   profile.openPark();
   profile.togglePark(tap({ v: '同名园' }));
@@ -1941,7 +1943,7 @@ test('independent location pickers save single choices and discard unsaved park 
   profile.openCity();
   profile.selectCity(tap({ v: '北京' }));
   assert.equal(h.api.settings().district, '');
-  assert(!ids().includes('combined-city'));
+  assert(ids().includes('combined-city'));
   assert.throws(() => h.api.saveSettings(h.input({ district: '示例西区' })), /范围/);
   assert.deepEqual(Array.from(h.api.listIntel(h.input({ search: '示例器件公司' }))), []);
   profile.openCity();

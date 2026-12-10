@@ -7,6 +7,8 @@ const { historicalSnapshot } = require('../simbank/adapter.cjs');
 const { applyEnrichment, sourceLink } = require('../../miniprogram/utils/intel-enrichment');
 const { industries } = require('../../miniprogram/utils/config');
 const { openDictionaries } = require('./archive.cjs');
+const { placeLabels } = require('../../miniprogram/utils/intel-geography');
+const { supportsActor, sourceIdentity, dictionaryContext } = require('./context.cjs');
 
 const entityDictionaries = ['enterprise-parks', 'enterprise-chain', 'enterprise-sasac', 'invest-institutions', 'cluster-parks'];
 const repo = path.resolve(__dirname, '../..');
@@ -42,7 +44,7 @@ function createHistoricalReview(dataset, dictionaries, enriched) {
     return enrichment.get(id) ?? source;
   }
   function entity(value, basis) {
-    return { basis, lookups: Object.fromEntries(entityDictionaries.map(kind => [kind, dictionaries.lookup(kind, value)])) };
+    return { basis, lookups: Object.fromEntries(entityDictionaries.map(kind => [kind, (dictionaries.subject || dictionaries.lookup)(kind, value)])) };
   }
   function forIntel(id, rejected) {
     const row = record(id, rejected);
@@ -52,7 +54,7 @@ function createHistoricalReview(dataset, dictionaries, enriched) {
       id, metadata: enrichment.has(id) ? 'AVAILABLE' : 'UNAVAILABLE',
       archiveGeography: { city, district, park },
       subject: subjectCompany?.trim() ? entity(subjectCompany, 'ARCHIVE_SUBJECT') : null,
-      park: park?.trim() ? dictionaries.lookup('cluster-parks', park) : null,
+      park: placeLabels(park).map(label => dictionaries.lookup('cluster-parks', label)),
       originalSource: original ? dictionaries.lookup('trusted-domains', original) : null
     };
   }
@@ -60,7 +62,25 @@ function createHistoricalReview(dataset, dictionaries, enriched) {
     record(id, rejected);
     return entity(subject, 'SOURCE_ANCHORED_DRAFT_SUBJECT');
   }
-  return { forIntel, forDraft };
+  function acceptsActor(id, actor, quote, rejected) {
+    return supportsActor({ ...approved.get(id), ...record(id, rejected) }, actor, quote, dictionaries);
+  }
+  function samePrincipal(id, subject, rejected) {
+    const row = record(id, rejected);
+    return sourceIdentity({ ...approved.get(id), ...row }, row.subjectCompany, subject, dictionaries);
+  }
+  function forContext(ids, question, rejected, { articleOnly = false, advice, actor } = {}) {
+    const rows = ids.slice(0, 3).map(id => {
+      const { title, summary, detail, city, district, subjectCompany } = record(id, rejected);
+      // Never attach the counterparty's corporate background to the acting party.
+      const principal = actor !== undefined && samePrincipal(id, actor, rejected) !== true ? '' : subjectCompany;
+      return { city, district, principal, bound: true, advice,
+        text: [title, summary, detail?.split('【AI 分析')[0]].join('\n') };
+    });
+    if (question && !articleOnly) rows.unshift({ text: question.slice(0, 550) });
+    return dictionaryContext(dictionaries, rows);
+  }
+  return { forIntel, forDraft, forContext, acceptsActor, samePrincipal };
 }
 
 if (require.main === module) {

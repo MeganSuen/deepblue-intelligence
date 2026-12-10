@@ -1,6 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const runtimeFiles=Object.freeze([
+  'miniprogram/utils/config.js',
+  'miniprogram/utils/intel-geography.js',
   'server/crawl-recovery/brief/budget.cjs',
   'server/crawl-recovery/brief/contracts.cjs',
   'server/crawl-recovery/brief/engine.cjs',
@@ -48,7 +50,7 @@ const readFiles=Object.freeze([
 ]);
 function inspect(source){
   const rules={
-    externalImport:/\brequire\s*\(\s*(?!['"]\.\.?\/[a-zA-Z0-9/.-]+\.cjs['"]\s*\))/,
+    externalImport:/\brequire\s*\(\s*(?!['"]\.\.?\/[a-zA-Z0-9/.-]+\.c?js['"]\s*\))/,
     dynamicExecution:/\beval\s*\(|new\s+Function|import\s*\(|process\.|globalThis\./,
     directDatabase:/\.collection\s*\(|\.database\s*\(/,
     timerApproval:/setTimeout\s*\(|sleep\s*\(/,
@@ -66,7 +68,7 @@ function scan(){
     const inspected=file==='server/crawl-recovery/dedupe/index.cjs'
       ? source.replace("const { createHash } = require('node:crypto');", '') : source;
     const rules=inspect(inspected);
-    for(const [,dependency] of source.matchAll(/\brequire\s*\(\s*['"](\.\.?\/[a-zA-Z0-9/.-]+\.cjs)['"]\s*\)/g)){
+    for(const [,dependency] of source.matchAll(/\brequire\s*\(\s*['"](\.\.?\/[a-zA-Z0-9/.-]+\.c?js)['"]\s*\)/g)){
       if(!allowed.has(path.resolve(path.dirname(location),dependency)))rules.push('dependencyOutsideRuntime');
     }
     return rules.map(rule=>({file,rule}));
