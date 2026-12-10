@@ -434,13 +434,15 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
     const dictionaryContext = dictionaryReview && {
       intel: context.intel.map(row => dictionaryReview.forIntel(row.id, rejected))
     };
+    const reviewedContext = dictionaryReview?.forContext?.(context.intel.map(row => row.id),
+      kind === 'chat' ? fullQuery : consultationQuestion, rejected);
     const internal = dictionaryContext ? { dictionaryContext } : {};
     const answerContext = { ...context, catalog };
     async function complete(messages, stage) {
       let answer = '', published = '';
       const usage = stage ? counts => reportUsage?.({ ...counts, stage }) : reportUsage;
       for await (const chunk of generate({ messages, kind, mode, signal, reportUsage: usage, grant, stage,
-        manifest: pack?.identity?.manifest_sha256 })) {
+        manifest: pack?.identity?.manifest_sha256, ...(reviewedContext ? { dictionaryContext: reviewedContext } : {}) })) {
         signal.throwIfAborted();
         if (typeof chunk !== 'string' || answer.length + chunk.length > (mode === 'deep' || stage === 'advise' ? 8000 : 4000)) {
           throw new Error('OUTPUT_BUDGET_EXCEEDED');

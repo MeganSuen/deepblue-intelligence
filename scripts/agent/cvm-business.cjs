@@ -71,7 +71,7 @@ function mobileBootstrap(snapshot) {
 }
 
 function openBusiness(filename, history, cityParks, analysis = new Map(), clock = () => new Date(),
-  { operationsFeed, briefCall, openBriefCall, canRecompute } = {}) {
+  { operationsFeed, briefCall, openBriefCall, canRecompute, rankingEvidence } = {}) {
   const { dataset, operations, official, legacy } = history.data;
   const snapshot = { dataset, operations, official, legacy, ...(cityParks ? { cityParks } : {}) };
   const db = new DatabaseSync(filename, { enableForeignKeyConstraints: true, timeout: 3000 });
@@ -126,7 +126,7 @@ function openBusiness(filename, history, cityParks, analysis = new Map(), clock 
     const operational = source();
     const { data_version: version } = dataVersion.get();
     if (!cached || version !== cachedVersion) {
-      cached = replayBusiness(compose(operational), entries(), clock);
+      cached = replayBusiness({ ...compose(operational), rankingEvidence }, entries(), clock);
       cachedVersion = version;
     }
     return cached;

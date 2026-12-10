@@ -7,11 +7,17 @@ async function tagging(context, call, dictionary) {
   const result = parse(await call('generateTags', { id: context.id, finalTitle: context.card.title,
     contentData: context.card, city: context.extracted.city, dictionaryContext: context.dictionaryContext }, [context.id]));
   for (const key of ['subjectCompany','district','park','eventFingerprint']) text(result[key], `TAG_${key.toUpperCase()}_INVALID`, { empty: true, max: 1000 });
-  const entity = dictionary.entities(result.subjectCompany);
+  const subject = result.subjectCompany.trim();
+  const article = context.article;
+  const mentioned = !article || [article.title, article.content].some(value => value?.includes(subject));
+  const entity = dictionary.entities(mentioned ? subject : '');
   const city = context.extracted.city;
   let districts = split(result.district).map(x => x.replace(/^(上海市?|北京市?|深圳市?|江苏省|浙江省)/u,''));
   districts = [...new Set(districts)].filter(Boolean);
   let parks = split(result.park);
+  if (dictionary.normalizeGeography) {
+    ({ districts, parks } = dictionary.normalizeGeography(city, result.district, result.park));
+  }
   if (districts.length > 5) districts = [];
   if (parks.length > 3) parks = [];
   if (city === '上海') {
@@ -26,7 +32,7 @@ async function tagging(context, call, dictionary) {
     districts = districts.filter(x=>!entity.parks.some(row=>row.city === '上海' && row.district === x));
     parks = parks.filter(x=>!entity.parks.some(row=>row.city === '上海' && row.park === x));
   }
-  return { subjectCompany: result.subjectCompany.trim(), district: districts.join('、'), park: parks.join('、'),
+  return { subjectCompany: subject, district: districts.join('、'), park: parks.join('、'),
     eventFingerprint: normalizeFingerprint(result.eventFingerprint), chainHits: [...new Set(entity.chain.map(x=>x.name))], sasacHits: [...new Set(entity.sasac.map(x=>x.name))] };
 }
 module.exports = { tagging };

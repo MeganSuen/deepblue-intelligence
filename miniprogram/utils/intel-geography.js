@@ -41,21 +41,10 @@ function placeLabels(value) {
     .filter(label => label && !unspecified.has(label)) : [];
 }
 
-function regionScope(items, { city, district, parks }) {
+function regionScope(items, { city }) {
   if (city === '全国') return { rows: items, regionFallback: '' };
-  const nationwide = items.filter(item => item.city === '全国');
-  const local = items.filter(item => item.city === city);
-  const inDistrict = district ? local.filter(item => placeLabels(item.district).includes(district)) : local;
-
-  if (parks.length) {
-    const inParks = inDistrict.filter(item => placeLabels(item.park).some(label => parks.includes(label)));
-    if (inParks.length) return { rows: [...nationwide, ...inParks], regionFallback: '' };
-  }
-  if (district && inDistrict.length) {
-    return { rows: [...nationwide, ...inDistrict], regionFallback: parks.length ? 'district' : '' };
-  }
-  if (!local.length) return { rows: nationwide, regionFallback: 'national' };
-  return { rows: [...nationwide, ...local], regionFallback: district || parks.length ? 'city' : '' };
+  const rows = items.filter(item => item.city === city || item.city === '全国');
+  return { rows, regionFallback: rows.some(item => item.city === city) ? '' : 'national' };
 }
 
-module.exports = { coverage, choices, fromCityParks, simulatorDirectory, regionScope };
+module.exports = { coverage, choices, fromCityParks, simulatorDirectory, placeLabels, regionScope };

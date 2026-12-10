@@ -19,6 +19,7 @@ test('production-format operations in a disposable directory require an independ
   fs.mkdirSync(config,{mode:0o700});
   const write=(name,value)=>fs.writeFileSync(path.join(config,name),value,{mode:0o600});
   const noRealFetch=[];
+  const localBriefContext=[];
   const manifest='a'.repeat(64);
   const listing='https://www.gzw.sh.gov.cn/shgzw_zxzx_gqdt/';
   const target=listing+'synthetic.html';
@@ -29,7 +30,13 @@ test('production-format operations in a disposable directory require an independ
     5000:'synthesizePolicy'};
   const operations=createOperations({config,state,history:{data:{dataset:{intel:[],briefs:{}},operations:{priority:{},themes:[]}}},
     businessFile:path.join(state,'no-owner-data.sqlite'),openPack:()=>({identity:{manifest_sha256:manifest},verify(){}}),
-    reference:'SYNTHETIC',now:()=>NOW,lookup:()=>[],dictionaryFor:()=>createSyntheticDictionary(dictionaryFixture),
+    reference:'SYNTHETIC',now:()=>NOW,lookup:()=>[],dictionaryFor:()=>({
+      ...createSyntheticDictionary(dictionaryFixture),
+      briefContext(items) {
+        localBriefContext.push(items.map(item => item._id));
+        return { clusterParksHits: [{ name: 'SYNTHETIC_LOCAL_BRIEF' }] };
+      }
+    }),
     fetchSource:async url=>{
       noRealFetch.push(url);
       if(url===listing)return new Response('<a href="'+target+'">'+setup.article.title+'</a>');
@@ -41,6 +48,7 @@ test('production-format operations in a disposable directory require an independ
       assert.equal(args.enable_search,false);
       assert.equal(args.enable_thinking,false);
       assert(!Object.hasOwn(data,'dictionaryContext'));
+      assert.doesNotMatch(body,/SYNTHETIC_LOCAL_BRIEF/);
       const method=args.model==='qwen-plus'&&args.max_tokens===400?'generateBullets':methods[args.max_tokens];
       const value=['synthesizePolicy','generateBullets'].includes(method)?syntheticBrief.read(method,data):mock.respond(method,data);
       return Response.json({usage:{prompt_tokens:100,completion_tokens:20},
@@ -73,6 +81,7 @@ test('production-format operations in a disposable directory require an independ
   assert.equal(snapshot.intel[0].reviewStatus,'pending');
   assert.equal(snapshot.intel[0].originalUrl,target);
   assert.equal(snapshot.briefs['2026-09-20'].stats.total,1);
+  assert.deepEqual(localBriefContext,[[snapshot.intel[0]._id]]);
   assert.equal(snapshot.monitor.latestStatus,'staged');
   assert.equal(operations.hasPermit('brief.recompute'),false);
   assert.throws(()=>operations.openBriefCall('mock-brief-forbidden'),/REAL_DATA_DENIED/);

@@ -9,11 +9,6 @@ const categories = [
   { key: '只看重要', label: '要闻' },
   ...config.categories.map(key => ({ key, label: key }))
 ];
-const regionNotes = {
-  district: '所选园区暂无匹配，已扩大到所在区域。',
-  city: '所选区域或园区暂无匹配，已扩大到所在城市。',
-  national: '本市暂无匹配，当前显示全国情报。'
-};
 
 Page({
   data: {
@@ -95,12 +90,12 @@ Page({
     if (this.searchTimer) clearTimeout(this.searchTimer);
     const request = this.listRequest = (this.listRequest || 0) + 1;
     const { activeCategory, searchText, activeHotspot } = this.data;
-    const render = ({ rows, currentPage, totalPages, hasUnreadIntel, regionFallback, parkScopeEmpty }) => {
+    const render = ({ rows, currentPage, totalPages, hasUnreadIntel, regionFallback }) => {
       if (request !== this.listRequest) return;
       const reset = currentPage !== this.data.currentPage;
       const linkedIds = new Set(api.pendingLeadIntelIds());
       this.setData({ currentPage, totalPages, jumpPage: '', refreshing: false, listLoading: false, listError: '',
-        hasUnreadIntel, regionNote: regionNotes[regionFallback] || (parkScopeEmpty ? '所选园区暂无匹配情报。' : ''),
+        hasUnreadIntel, regionNote: regionFallback === 'national' ? '本市暂无匹配，当前显示全国情报。' : '',
         intelList: rows.map(item => ({ ...util.card(item), hasLinkedLead: linkedIds.has(item._id) })) },
       reset ? () => this.resetListScroll() : undefined);
     };

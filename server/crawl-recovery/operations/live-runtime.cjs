@@ -43,7 +43,13 @@ function reviewState(file) {
 }
 
 function createOperations({ config,state,reference,businessFile,history,openPack,now=Date.now,request,fetchSource,
-  lookup=retrieve,dictionaryFor=openOperationsDictionary }) {
+  lookup=retrieve,cityParks,dictionaryFor=openOperationsDictionary }) {
+  let dictionary;
+  const localDictionary = () => dictionary ??= dictionaryFor(reference,directSource.host,cityParks);
+  function prepareBriefContext(items) {
+    try { return localDictionary().briefContext?.(items); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
   const hasPermit = action => {
     try { return readOperationsPermit(config,state,openPack().identity.manifest_sha256,now()).actions.includes(action); }
     catch { return false; }
@@ -69,7 +75,9 @@ function createOperations({ config,state,reference,businessFile,history,openPack
     if (!data.article && !data.items || !/^(?:generate.*Card|backfillAnalysis|synthesize)/.test(method)) return data;
     const query=(data.article?.title || data.items.map(row=>row.title).join(' ')).replace(/[\u0000-\u001f]/g,' ').slice(0,180);
     const background=lookup(runtime.pack,query).slice(0,2).map(hit=>({id:hit.chunk_id,text:hit.text.slice(0,280)}));
-    return {...data,background};
+    const dictionaryContext = method.startsWith('synthesize') && data.items?.length
+      ? prepareBriefContext(data.items) : undefined;
+    return {...data,background,...(dictionaryContext ? {dictionaryContext} : {})};
   }
   const runModel = (runtime,method,data) => runtime.ports.model(method,withKnowledge(runtime,method,data));
 
@@ -116,7 +124,7 @@ function createOperations({ config,state,reference,businessFile,history,openPack
       const articles=article?.date?[{...article,id:'article-1',sourceId:source.id,sourceName:source.name,defaultCity:source.defaultCity}]:[];
       receipt.counts.parsedDirect=articles.length;
       const review=readReviews();
-      const dictionary=dictionaryFor(reference,source.host);
+      const dictionary=localDictionary();
       const model=Object.fromEntries(SEMANTIC_METHODS.map(method=>[method,data=>runModel(runtime,method,data)]));
       const workflow=await planLegacyWorkflow({articles,now:now(),crawlRunId:runId,analysisLimit:1,budget:{maxRunCalls:8}},
         {model,dictionary,database:{readSnapshot:()=>({dataClass:'PRODUCTION',rows:decorate(runtime.store.rows(),review)})},
@@ -173,7 +181,7 @@ function createOperations({ config,state,reference,businessFile,history,openPack
       if(!Array.isArray(ids)||!ids.length||ids.length>20||new Set(ids).size!==ids.length) throw Error('RETAG_SCOPE_INVALID');
       runtime.ports.preflight(ids.flatMap(()=>['evaluatePolicyStage2','generateTags']));
       const review=readReviews();
-      const dictionary=dictionaryFor(reference,directSource.host), rows=runtime.store.rows();
+      const dictionary=localDictionary(), rows=runtime.store.rows();
       const records=[];
       for(const target of ids) {
         const row=rows.find(item=>item._id===target);

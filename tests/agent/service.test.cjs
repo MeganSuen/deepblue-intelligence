@@ -519,7 +519,13 @@ test('staged advice requires an action title and evidence of an actual deadline'
     urgency: 'medium', targetType: '企业', actionSuggestion: '向企业了解报名准备情况。' };
   const call = output => createWorkflow({ dataset: { intel: [article] },
     pack: { verify() {}, asset: () => ({ bytes: Buffer.from('{"rules":[]}') }) }, search: () => [],
-    async *generate({ stage }) {
+    dictionaryReview: {
+      forIntel() { return {}; },
+      forContext() { return { investHits: [{ name: 'SYNTHETIC_LOCAL_INVESTOR' }] }; }
+    },
+    async *generate({ stage, messages, dictionaryContext }) {
+      assert.equal(dictionaryContext.investHits[0].name, 'SYNTHETIC_LOCAL_INVESTOR');
+      assert.doesNotMatch(JSON.stringify(messages), /SYNTHETIC_LOCAL_INVESTOR/);
       if (stage === 'extract') yield JSON.stringify({ subject: null, event: 'summary#1', observations: [] });
       else yield typeof output === 'string' ? output : JSON.stringify(output);
     } }).run({ kind: 'lead', sourceId: 'news', mode: 'standard', grant: { leadPipeline: true },

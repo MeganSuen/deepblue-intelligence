@@ -58,6 +58,7 @@ function addKey(index, key, entity, basis, ordinal) {
 function buildIndex(kind, consume) {
   const entities = new Map();
   const keys = new Map();
+  const shortKeys = new Map();
   const count = consume((row, ordinal) => {
     const name = nameKey(row.name);
     const primary = kind === 'trusted-domains' ? hostKey(row.host) : name;
@@ -83,10 +84,12 @@ function buildIndex(kind, consume) {
     if (fullName !== primary) addKey(keys, fullName, entity, 'REGISTERED_FULL_NAME', ordinal);
     for (const alias of row.name_shorts ?? []) {
       const key = nameKey(alias);
-      if ((key.match(/[\p{Script=Han}a-z0-9]/gu)?.length ?? 0) >= 4) addKey(keys, key, entity, 'EXACT_ALIAS', ordinal);
+      const length = key.match(/[\p{Script=Han}a-z0-9]/gu)?.length ?? 0;
+      if (length >= 4) addKey(keys, key, entity, 'EXACT_ALIAS', ordinal);
+      else if (length >= 2) addKey(shortKeys, key, entity, 'EXACT_ALIAS', ordinal);
     }
   });
-  return { keys, entities, count };
+  return { keys, shortKeys, entities, count };
 }
 
 const history = 'HISTORICAL_REFERENCE';
@@ -142,14 +145,15 @@ function openDictionaries(directory) {
     cache.set(relative, result);
     return result;
   }
-  function lookup(kind, value) {
+  function lookup(kind, value, allowShort = false) {
     check(Object.hasOwn(frozen, kind), 'UNKNOWN_DICTIONARY');
     const key = kind === 'trusted-domains' ? hostKey(value) : nameKey(value);
     if (!key) return { status: 'INVALID_QUERY', use: history, count: 0, candidates: [] };
     const active = load(kind);
     if (!active.index) return { status: active.status, reason: active.reason, use: history,
       source: active.source, count: 0, candidates: [] };
-    const result = find(active.index, key, active.source);
+    const index = active.index;
+    const result = find(allowShort && !index.keys.has(key) ? { keys: index.shortKeys } : index, key, active.source);
     if (kind !== 'enterprise-sasac' || result.count !== 1) return result;
     const old = load(kind, true);
     const [{ name, variants }] = result.candidates;
@@ -166,7 +170,72 @@ function openDictionaries(directory) {
       comparison: { status: conflict ? 'GROUP_DIFFERS' : candidates.length ? 'GROUP_UNCHANGED' : 'NO_EXACT_HISTORICAL_NAME',
         source: old.source, candidates } };
   }
-  return { lookup };
+  function subject(kind, value) {
+    const exact = lookup(kind, value, true);
+    if (exact.status !== 'NO_MATCH') return exact;
+    const key = nameKey(value);
+    const { index } = load(kind);
+    const prefix = [...index.shortKeys.keys()].filter(term =>
+      key.startsWith(term) && /^(?:集团|股份|控股|有限|总公司)/u.test(key.slice(term.length)));
+    const forward = [...prefix, ...[...index.keys.keys()].filter(term => term.length >= 4 && key.includes(term))];
+    const reverse = !forward.length && ['enterprise-chain', 'enterprise-sasac'].includes(kind) && key.length >= 4 &&
+      !/^(?:有限责任公司|股份有限公司|集团有限公司|科技有限公司|有限股份公司)$/u.test(key)
+      ? [...index.keys.keys()].filter(term => term.length > key.length && term.startsWith(key) &&
+        /^(?:集团|股份|控股|有限|总公司)/u.test(term.slice(key.length))) : [];
+    const terms = forward.length ? forward.filter(term => !forward.some(other => other.length > term.length && other.includes(term))) : reverse;
+    const results = terms.map(term => lookup(kind, term, true));
+    if (!results.length) return exact;
+    const names = new Set(results.flatMap(result => result.candidates.map(candidate => candidate.name)));
+    return names.size === 1 && results.every(result => result.status === 'MATCH') ? results[0]
+      : { ...exact, status: 'AMBIGUOUS' };
+  }
+  function mentions(kind, value, limit) {
+    const active = load(kind);
+    if (!active.index) return lookup(kind, 'archive-check');
+    const { index } = active;
+    const text = String(value ?? '').slice(0, 3500).normalize('NFC').toLowerCase();
+    const hits = [];
+    for (const [key, candidates] of index.keys) {
+      if (key.length < 4 || kind === 'enterprise-parks' && !candidates.some(item => item.basis === 'EXACT_NAME')) continue;
+      const start = text.indexOf(key);
+      if (start < 0 || /^[a-z0-9]/.test(key) && /[a-z0-9]/.test(text.charAt(start - 1)) ||
+        /[a-z0-9]$/.test(key) && /[a-z0-9]/.test(text.charAt(start + key.length))) continue;
+      hits.push({ key, start });
+    }
+    if (kind !== 'enterprise-parks') {
+      for (const key of index.shortKeys.keys()) {
+        const start = text.indexOf(key);
+        if (start >= 0 && !/[\p{L}\p{N}]/u.test(text.charAt(start - 1)) &&
+          /^(?:集团|股份|控股|有限|总公司)/u.test(text.slice(start + key.length))) hits.push({ key, start });
+      }
+    }
+    hits.sort((a, b) => a.start - b.start || b.key.length - a.key.length);
+    const names = new Map();
+    let end = -1;
+    for (const { key, start } of hits) {
+      if (start < end) continue;
+      end = start + key.length;
+      const result = lookup(kind, key, true);
+      if (result.status === 'MATCH') {
+        const [candidate] = result.candidates;
+        names.set(candidate.name, candidate);
+      }
+      if (names.size >= limit) break;
+    }
+    return { status: 'MATCH', candidates: [...names.values()] };
+  }
+  function trusted(value) {
+    const host = hostKey(value).replace(/^www\./, '');
+    const result = lookup('trusted-domains', host);
+    if (!host || result.status !== 'NO_MATCH') return result;
+    const { index } = load('trusted-domains');
+    const domain = [...index.keys.keys()].find(value => {
+      const suffix = value.replace(/^www\./, '');
+      return host === suffix || host.endsWith('.' + suffix);
+    });
+    return domain ? lookup('trusted-domains', domain) : result;
+  }
+  return { lookup, subject, mentions, trusted };
 }
 
 module.exports = { openDictionaries, buildIndex, find, archiveRoot };

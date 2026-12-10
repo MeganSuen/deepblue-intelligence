@@ -7,6 +7,7 @@ const { historicalSnapshot } = require('../simbank/adapter.cjs');
 const { applyEnrichment, sourceLink } = require('../../miniprogram/utils/intel-enrichment');
 const { industries } = require('../../miniprogram/utils/config');
 const { openDictionaries } = require('./archive.cjs');
+const { dictionaryContext } = require('./context.cjs');
 
 const entityDictionaries = ['enterprise-parks', 'enterprise-chain', 'enterprise-sasac', 'invest-institutions', 'cluster-parks'];
 const repo = path.resolve(__dirname, '../..');
@@ -60,7 +61,15 @@ function createHistoricalReview(dataset, dictionaries, enriched) {
     record(id, rejected);
     return entity(subject, 'SOURCE_ANCHORED_DRAFT_SUBJECT');
   }
-  return { forIntel, forDraft };
+  function forContext(ids, question, rejected) {
+    const rows = ids.slice(0, 3).map(id => {
+      const { title, summary, detail, city } = record(id, rejected);
+      return { city, text: [title, summary, detail?.split('【AI 分析')[0]].join('\n') };
+    });
+    if (question) rows.unshift({ text: question.slice(0, 550) });
+    return dictionaryContext(dictionaries, rows);
+  }
+  return { forIntel, forDraft, forContext };
 }
 
 if (require.main === module) {

@@ -11,7 +11,8 @@ const schema=require('../security/schemas.cjs');
 const RETAG_FIELDS=Object.freeze(['subjectCompany','district','park','eventFingerprint','chainHits','sasacHits','industries','city','categoryL2']);
 const project=row=>Object.fromEntries(RETAG_FIELDS.map(k=>[k,row[k]??null]));
 async function planRetagFields(row,call,dictionary,options={}) {
-  const context={id:row._id,article:{title:row.title,content:(row.summary||'')+'\n'+(row.detail||'').split('【AI 分析')[0]},sources:[],dictionaryContext:dictionary.context({title:row.title,content:row.summary||''})};
+  const article={title:row.title,content:(row.summary||'')+'\n'+(row.detail||'').split('【AI 分析')[0]};
+  const context={id:row._id,article,sources:[],dictionaryContext:dictionary.context({...article,city:row.city})};
   const evaluate=({政策:policyStage2,同业:peerStage2,行业:industryStage2})[row.categoryL1];
   const extracted=await evaluate(context,call,dictionary);
   const tags=await tagging({...context,card:{title:row.title,summary:row.summary,detail:row.detail},extracted},call,dictionary);

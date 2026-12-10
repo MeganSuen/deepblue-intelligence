@@ -7,6 +7,7 @@ const { timingSafeEqual } = require('node:crypto');
 const { digestPattern, discover, hash, parse, paths, readBounded } = require('../simbank/release.cjs');
 const { assess, historicalRequest } = require('../simbank/adapter.cjs');
 const { openHistory, openBusiness, openCityParks, openIntelAnalysis } = require('./cvm-business.cjs');
+const { openHistoryRanking } = require('./history-ranking.cjs');
 const { openHistoryExtras } = require('./history-extras.cjs');
 const { openOperationalFeed } = require('./operational-feed.cjs');
 const { createOperations } = require('../../server/crawl-recovery/operations/live-runtime.cjs');
@@ -63,18 +64,19 @@ function start() {
   const live = experience || batch;
   const { dataset, official, legacy } = history.data;
   const cityParks = openCityParks(config);
+  const rankingEvidence = openHistoryRanking(historyDir, process.env.DEEPBLUE_HISTORY_RANKING_SHA256, baseline);
   const analysis = openIntelAnalysis(historyDir, process.env.DEEPBLUE_INTEL_ANALYSIS_SHA256, history);
   const operationsFeed = process.env.DEEPBLUE_CVM_OPERATIONS === 'authoritative-v1'
     ? openOperationalFeed(dataPath + '/operations/operations.sqlite') : undefined;
   const ownerFile = dataPath + '/business/experience.sqlite';
   const operations = operationsFeed && createOperations({ config:path.join(config, 'operations'),
-    state:dataPath+'/operations', reference:dataPath+'/reference', businessFile:ownerFile, history, openPack });
+    state:dataPath+'/operations', reference:dataPath+'/reference', businessFile:ownerFile, history, openPack, cityParks });
   const dictionaries = process.env.DEEPBLUE_DICTIONARY_ARCHIVE === 'approved-local-v1'
     ? openDictionaries(dataPath + '/reference') : undefined;
   const business = {
-    owner: openBusiness(ownerFile, history, cityParks, analysis, undefined, { operationsFeed,
+    owner: openBusiness(ownerFile, history, cityParks, analysis, undefined, { operationsFeed, rankingEvidence,
       openBriefCall: operations?.openBriefCall, canRecompute: () => operations?.hasPermit('brief.recompute') }),
-    test: openBusiness(batch ? path.join(batch.home, 'business.sqlite') : dataPath + '/verification/experience.sqlite', history, cityParks, analysis)
+    test: openBusiness(batch ? path.join(batch.home, 'business.sqlite') : dataPath + '/verification/experience.sqlite', history, cityParks, analysis, undefined, { rankingEvidence })
   };
   const makeWorkflow = (input, digest, readSnapshot) => createWorkflow({ openPack, dataset:input, digest,
     generate: live?.generate, scope: live?.scope, sharePreferences: !experience,
