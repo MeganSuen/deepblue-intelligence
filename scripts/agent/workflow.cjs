@@ -1,5 +1,7 @@
 'use strict';
 
+const { cityLabels } = require('../../miniprogram/utils/intel-geography');
+
 const { hash, paths, parse } = require('../simbank/release.cjs');
 const { date } = require('../simbank/contract.cjs');
 const { historicalRequest, retrieve, assess } = require('../simbank/adapter.cjs');
@@ -236,7 +238,7 @@ function searchIntel(visible, query, prefs, selected) {
     const content = (record.title + ' ' + record.summary).toLowerCase();
     const count = terms.reduce((total, term) => total + Number(content.includes(term)), 0);
     if (!count) continue;
-    const preference = Number(record.city === prefs.city) + (record.industries || []).filter(tag => prefs.industries.includes(tag)).length;
+    const preference = Number(cityLabels(record.city).includes(prefs.city)) + (record.industries || []).filter(tag => prefs.industries.includes(tag)).length;
     matches.push({ record, score: count * 5 + preference });
   }
   matches.sort((a, b) => b.score - a.score || a.record._id.localeCompare(b.record._id));
@@ -434,7 +436,8 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
     const dictionaryContext = dictionaryReview && {
       intel: context.intel.map(row => dictionaryReview.forIntel(row.id, rejected))
     };
-    const reviewedContext = dictionaryReview?.forContext?.(context.intel.map(row => row.id),
+    const contextIds = context.intel.map(row => row.id);
+    let reviewedContext = stagedLead ? undefined : dictionaryReview?.forContext?.(contextIds,
       kind === 'chat' ? fullQuery : '', rejected, { articleOnly: kind === 'lead' });
     const internal = dictionaryContext ? { dictionaryContext } : {};
     const answerContext = { ...context, catalog };
@@ -478,6 +481,9 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
     let draft = readLeadDraft(answer, stagedLead);
     const sentFields = context.intel.find(row => row.id === sourceId).fields;
     const extraction = stagedLead ? readExtraction(draft, sentFields, context.allowedSignals) : null;
+    const conflict = extraction && extraction.scope.subject !== '未披露' &&
+      dictionaryReview?.samePrincipal?.(sourceId, extraction.scope.subject, rejected) === false;
+    if (conflict) return { lead: null, leadReview: { status: 'unspecified' }, sources, ...internal };
     const rejectedEvidence = stagedLead && extraction === null;
     const adviceEvidence = rejectedEvidence ? independentLeadEvidence(selected, sentFields) : extraction?.evidence;
     if (ordinaryLead && !stagedLead) {
@@ -536,6 +542,9 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
     const matching = rejectedEvidence ? 'rejected_evidence'
       : projected ? 'matched' : hasSignals ? 'no_eligible_match' : 'insufficient_observations';
     if (stagedLead) {
+      const adviceText = [scope.subject, adviceEvidence?.quote, ...proposedSignals.map(item => item.quote)].join('\n');
+      reviewedContext = dictionaryReview?.forContext?.(contextIds, '', rejected,
+        { articleOnly: true, advice: adviceText });
       const formal = formalForAdvice(pack, formalResult, details, matching);
       const advice = buildAdviceMessages(context, extraction, formal, prior, adviceEvidence);
       pack.verify();
@@ -563,9 +572,12 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
       lead.groups = projected.groups;
       lead.products = projected.matches.filter(row => row.status === 'verify' && details[row.id].kind !== 'service').map(row => row.name);
     }
-    return { lead, sources, ...(ordinaryLead ? {
+    const result = { lead, sources, ...(ordinaryLead ? {
       leadReview: { status: lead.matches.length ? 'matched' : 'direction_only', ...(stagedLead && { matching }) }
     } : {}), ...internal };
+    // Only the private save receipt needs the same snapshot key as the matcher.
+    if (digest) Object.defineProperty(result, 'snapshotDigest', { value: digest });
+    return result;
   }
   return { byId, run, searchKnowledge, autoSaveLead: !acceptanceScope };
 }

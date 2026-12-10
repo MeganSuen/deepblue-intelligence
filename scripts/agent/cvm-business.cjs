@@ -59,16 +59,18 @@ function mobileBootstrap(snapshot) {
   // Text for the general feed is read from the authorized page and detail operations.
   const intel = dataset.intel.map(({ _id, admission, title, source, publishDate, ingestedDate, category, city, district, park,
     importance, industries, briefDemoted, themeExcluded, rejected, isHidden, isReverseExample, reviewStatus,
-    summary, sources, subjectCompany, chainHits, sasacHits }) => ({
+    summary, sources }) => ({
     _id, admission, title, publishDate, ingestedDate, category, city, district, park, importance, industries, briefDemoted, themeExcluded,
     rejected, isHidden, isReverseExample, reviewStatus,
-    ...(cards.has(_id) ? { source, summary, sources, subjectCompany, chainHits, sasacHits } : {})
+    ...(cards.has(_id) ? { source, summary, sources } : {})
   }));
   const compact = { ...dataset, intel };
   const compactLegacy = legacy?.datasetSha256 === hash(archiveModule(dataset))
     ? { ...legacy, datasetSha256: hash(archiveModule(compact)) } : null;
   return { ...snapshot, dataset: compact, legacy: compactLegacy };
 }
+
+const { withEvidence } = require('./history-ranking.cjs');
 
 function openBusiness(filename, history, cityParks, analysis = new Map(), clock = () => new Date(),
   { operationsFeed, briefCall, openBriefCall, canRecompute, rankingEvidence } = {}) {
@@ -126,7 +128,8 @@ function openBusiness(filename, history, cityParks, analysis = new Map(), clock 
     const operational = source();
     const { data_version: version } = dataVersion.get();
     if (!cached || version !== cachedVersion) {
-      cached = replayBusiness({ ...compose(operational), rankingEvidence }, entries(), clock);
+      const evidence = new Map([...(rankingEvidence || []), ...(operational?.evidence || [])]);
+      cached = replayBusiness({ ...compose(operational), rankingEvidence: evidence }, entries(), clock);
       cachedVersion = version;
     }
     return cached;
@@ -153,7 +156,7 @@ function openBusiness(filename, history, cityParks, analysis = new Map(), clock 
         db.exec('COMMIT');
         return JSON.parse(previous.result);
       }
-      if (save) check(cursor.get().last === save.event && source()?.revision === save.source, 'BRIEF_SNAPSHOT_CHANGED');
+      if (save && operation !== 'storeAgentLead') check(cursor.get().last === save.event && source()?.revision === save.source, 'BRIEF_SNAPSHOT_CHANGED');
       if (operation === 'completeWelcome' && replay().core.request('welcomeCompleted')) {
         db.exec('COMMIT');
         return null;
@@ -204,7 +207,7 @@ function openBusiness(filename, history, cityParks, analysis = new Map(), clock 
     const alreadyDemoted = new Set(entries().filter(event => event.operation === 'applyBriefRevision')
       .map(event => event.input.demotedId).filter(Boolean));
     const rows = live.intel.filter(row => row.ingestedDate === date && core.request('intelAvailable', { id: row._id }))
-      .map(row => ({ ...row, recordKind: 'INTELLIGENCE', contentPassed: true,
+      .map(row => ({ ...withEvidence(row, live.evidence), recordKind: 'INTELLIGENCE', contentPassed: true,
         briefDemoted: row.briefDemoted || (demote && row._id === id) || alreadyDemoted.has(row._id) }));
     pendingBriefs.add(date);
     let operation;
@@ -304,10 +307,11 @@ function openBusiness(filename, history, cityParks, analysis = new Map(), clock 
       return lead.sourceIntelId === sourceId && replay().core.request('intelAvailable', { id: sourceId })
         ? { state: 'done', leadSaved: true, leadId: lead._id } : null;
     },
-    confirmLead(lead, requestId) {
+    confirmLead(lead, requestId, snapshotDigest) {
       check(typeof lead?._id === 'string' && /^live-[a-f0-9]{64}$/.test(lead._id), 'INVALID_LEAD_EVIDENCE');
       const command = /^[A-Za-z0-9_-]{16,64}$/.test(requestId ?? '') ? 'lead-request:' + requestId : 'lead:' + lead._id;
-      commit('storeAgentLead', lead, command);
+      if (snapshotDigest) check(/^[a-f0-9]{64}$/.test(snapshotDigest), 'INVALID_LEAD_EVIDENCE');
+      commit('storeAgentLead', lead, command, snapshotDigest ? { receipt: { snapshotDigest } } : null);
     },
     close: () => db.close()
   };

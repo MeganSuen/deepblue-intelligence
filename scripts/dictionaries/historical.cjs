@@ -7,6 +7,8 @@ const { historicalSnapshot } = require('../simbank/adapter.cjs');
 const { applyEnrichment, sourceLink } = require('../../miniprogram/utils/intel-enrichment');
 const { industries } = require('../../miniprogram/utils/config');
 const { openDictionaries } = require('./archive.cjs');
+const { placeLabels } = require('../../miniprogram/utils/intel-geography');
+const { nameKey } = require('./archive.cjs');
 const { dictionaryContext } = require('./context.cjs');
 
 const entityDictionaries = ['enterprise-parks', 'enterprise-chain', 'enterprise-sasac', 'invest-institutions', 'cluster-parks'];
@@ -43,7 +45,7 @@ function createHistoricalReview(dataset, dictionaries, enriched) {
     return enrichment.get(id) ?? source;
   }
   function entity(value, basis) {
-    return { basis, lookups: Object.fromEntries(entityDictionaries.map(kind => [kind, dictionaries.lookup(kind, value)])) };
+    return { basis, lookups: Object.fromEntries(entityDictionaries.map(kind => [kind, (dictionaries.subject || dictionaries.lookup)(kind, value)])) };
   }
   function forIntel(id, rejected) {
     const row = record(id, rejected);
@@ -53,7 +55,7 @@ function createHistoricalReview(dataset, dictionaries, enriched) {
       id, metadata: enrichment.has(id) ? 'AVAILABLE' : 'UNAVAILABLE',
       archiveGeography: { city, district, park },
       subject: subjectCompany?.trim() ? entity(subjectCompany, 'ARCHIVE_SUBJECT') : null,
-      park: park?.trim() ? dictionaries.lookup('cluster-parks', park) : null,
+      park: placeLabels(park).map(label => dictionaries.lookup('cluster-parks', label)),
       originalSource: original ? dictionaries.lookup('trusted-domains', original) : null
     };
   }
@@ -61,20 +63,21 @@ function createHistoricalReview(dataset, dictionaries, enriched) {
     record(id, rejected);
     return entity(subject, 'SOURCE_ANCHORED_DRAFT_SUBJECT');
   }
-  function forContext(ids, question, rejected, { articleOnly = false } = {}) {
+  function samePrincipal(id, subject, rejected) {
+    const name = record(id, rejected).subjectCompany;
+    if (!name || nameKey(name) === nameKey(subject)) return true;
+    return dictionaries.sameEntity?.(name, subject) === true;
+  }
+  function forContext(ids, question, rejected, { articleOnly = false, advice } = {}) {
     const rows = ids.slice(0, 3).map(id => {
-      const { title, summary, detail, city } = record(id, rejected);
-      return { city, text: [title, summary, detail?.split('【AI 分析')[0]].join('\n') };
+      const { title, summary, detail, city, district, subjectCompany } = record(id, rejected);
+      return { city, district, principal: subjectCompany, bound: true, advice,
+        text: [title, summary, detail?.split('【AI 分析')[0]].join('\n') };
     });
     if (question && !articleOnly) rows.unshift({ text: question.slice(0, 550) });
-    const context = dictionaryContext(dictionaries, rows);
-    if (articleOnly) {
-      // A company's archived address alone does not establish the event's park.
-      context.parksHits = context.parksHits.filter(({ park }) => park && rows.some(({ text }) => text.includes(park)));
-    }
-    return context;
+    return dictionaryContext(dictionaries, rows);
   }
-  return { forIntel, forDraft, forContext };
+  return { forIntel, forDraft, forContext, samePrincipal };
 }
 
 if (require.main === module) {

@@ -524,7 +524,8 @@ test('staged advice requires an action title and evidence of an actual deadline'
       forContext() { return { investHits: [{ name: 'SYNTHETIC_LOCAL_INVESTOR' }] }; }
     },
     async *generate({ stage, messages, dictionaryContext }) {
-      assert.equal(dictionaryContext.investHits[0].name, 'SYNTHETIC_LOCAL_INVESTOR');
+      if (stage === 'extract') assert.equal(dictionaryContext, undefined);
+      else assert.equal(dictionaryContext.investHits[0].name, 'SYNTHETIC_LOCAL_INVESTOR');
       assert.doesNotMatch(JSON.stringify(messages), /SYNTHETIC_LOCAL_INVESTOR/);
       if (stage === 'extract') yield JSON.stringify({ subject: null, event: 'summary#1', observations: [] });
       else yield typeof output === 'string' ? output : JSON.stringify(output);

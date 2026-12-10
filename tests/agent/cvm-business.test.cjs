@@ -32,7 +32,7 @@ test('ordinary mobile generation saves one pending lead and adoption persists th
   const server = createAgentServer({ access: 'a'.repeat(64), testAccess: 'b'.repeat(64),
     mobile: { authenticate: token => token === 'Bearer fixture' ? 'owner-fixture' : null },
     business: { owner: store }, ready: true, live: { available: () => true, authorize() {}, terminal() {} },
-    workflow: { autoSaveLead: true, byId: new Map([[lead.sourceIntelId, {}]]), run: async () => ({ lead }) } });
+    workflow: { autoSaveLead: true, byId: new Map([[lead.sourceIntelId, {}]]), run: async () => ({ lead, snapshotDigest: 'd'.repeat(64) }) } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { server.close(); server.closeAllConnections(); });
   async function mobile(route, input = {}) {
@@ -54,6 +54,13 @@ test('ordinary mobile generation saves one pending lead and adoption persists th
   assert.equal((await read('other-source-id')).error, 'SOURCE_UNAVAILABLE');
   const savedEvent = request('previewEvents').find(event => event.operation === 'storeAgentLead');
   assert.equal(request('listLeads')[0].createdAt, savedEvent.at);
+  assert.equal(savedEvent.input.snapshotDigest, undefined);
+  const { DatabaseSync } = require('node:sqlite');
+  const audit = new DatabaseSync(file, { readOnly: true });
+  try {
+    const row = audit.prepare("SELECT result FROM event WHERE operation='storeAgentLead'").get();
+    assert.equal(JSON.parse(row.result).snapshotDigest, 'd'.repeat(64));
+  } finally { audit.close(); }
 
   assert.deepEqual(request('listLeads').map(row => row._id), [lead._id]);
   assert.deepEqual(request('listTodos'), []);
