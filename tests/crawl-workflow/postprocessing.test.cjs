@@ -16,7 +16,7 @@ test('L1 exact URL, L3 normalized fingerprint, and rejected history never reente
  assert.equal(l1([{...row,rejected:true}],row.originalUrl),null);assert.equal(l3([{...row,reviewStatus:'rejected'}],row),null);
 });
 test('L2 strict >0.5, same categoryL2/subject, inclusive 48h and latest-50 cap',()=>{
- const card={title:'abcde',categoryL2:'集成电路·技术突破',subject:'企业'};
+ const card={title:'abcde',subjectCompany:'合成芯源公司',eventFingerprint:'different_event',categoryL2:'集成电路·技术突破',subject:'企业'};
  assert.equal(similarity('abcd','abce'),0.5);assert.equal(l2([f.historicalRow({title:'abce'})],{...card,title:'abcd'},f.NOW),null);
  const row=f.historicalRow({title:'abcdx',publishTime:date(2*DAY)});assert.equal(l2([row],card,f.NOW),row);
  for(const change of [{publishTime:date(2*DAY+1)},{categoryL2:'其他·其他'},{subject:'银行'},{publishTime:date(-1)}])assert.equal(l2([{...row,...change}],card,f.NOW),null);
@@ -30,17 +30,20 @@ test('L4 fingerprint and title alternatives, 30d/500 cap and different-company v
  assert.equal(l4([{...row,publishTime:date(30*DAY+1)}],card,f.NOW),null);
  assert.equal(l4([{...row,subjectCompany:'完全不同企业'}],card,f.NOW),null);
  const titleOnly={...row,title:'abcdefXY',eventFingerprint:'未明确事件'};
- assert.equal(l4([titleOnly],{...card,eventFingerprint:'未明确事件'},f.NOW),titleOnly);
+ assert.equal(l4([titleOnly],{...card,eventFingerprint:'未明确事件'},f.NOW),null);
+ titleOnly.summary=card.summary='同一事件的独立事实摘要';
+ assert.equal(l4([titleOnly],card,f.NOW),titleOnly);
  assert.equal(l4([{...titleOnly,subject:'银行'}],{...card,eventFingerprint:''},f.NOW),null);
  const crowd=Array.from({length:500},(_,i)=>f.historicalRow({_id:`SYNTHETIC_${i}`,subjectCompany:'另一合成公司',publishTime:date(i*1000)}));
  assert.equal(l4([...crowd,row],card,f.NOW),null);
 });
 test('dedupe precedence L1→L2→L3→L4 is explicit',()=>{
- const row=f.historicalRow({title:'abcdefgh',eventFingerprint:'fprint'}),card={...row};
+ const row=f.historicalRow({title:'abcdefgh',summary:'同一事件的独立事实摘要',eventFingerprint:'fprint'}),card={...row};
  assert.equal(dedupe([row],card,f.NOW).level,'L1');
  card.originalUrl+='?new';assert.equal(dedupe([row],card,f.NOW).level,'L2');
  card.categoryL2='其他·其他';assert.equal(dedupe([row],card,f.NOW).level,'L3');
- card.eventFingerprint='different';assert.equal(dedupe([row],card,f.NOW).level,'L4');
+ card.eventFingerprint='different';assert.equal(dedupe([row],card,f.NOW),null);
+ card.eventFingerprint='';assert.equal(dedupe([row],card,f.NOW).level,'L4');
 });
 test('same-batch grouping is representative-based, stable, and not an accidental transitive union',()=>{
  const input=['abcdef','abcdXY','cdXYZZ'].map((title,i)=>({id:String(i),article:{title}}));

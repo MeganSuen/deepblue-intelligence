@@ -18,7 +18,7 @@ const { titleGuard } = require('./title-guard.cjs');
 const { analysisGuard } = require('./analysis-guard.cjs');
 const { tagging } = require('./tagging.cjs');
 const { batchQualityReview } = require('./batch-quality-review.cjs');
-const { groupTitles, l1, l2, dedupe } = require('./dedupe.cjs');
+const { groupTitles, l1, financingEvidence, dedupe } = require('./dedupe.cjs');
 const { mergePlan } = require('./merge-plan.cjs');
 const { eventChainPlan } = require('./event-chain.cjs');
 const { storagePlan } = require('./storage-plan.cjs');
@@ -87,7 +87,7 @@ async function planLegacyWorkflow(input, ports, dataClass) {
         stage = 'source_ai_gate'; await validateSource(context);
       }
       stage = 'url_pre_dedupe'; record(context.id,stage);
-      const titleSource = JSON.stringify([article.title, article.sourceName]);
+      const titleSource = JSON.stringify([article.title, article.sourceName, article.content]);
       requireRule(!seen.has(titleSource), 'SAME_TITLE_AND_SOURCE', 'REJECTED_BY_RULE');
       seen.add(titleSource);
       requireRule(!rows.some(row => row.dataClass === dataClass && row.rejected && row.originalUrl === article.url),
@@ -133,9 +133,6 @@ async function planLegacyWorkflow(input, ports, dataClass) {
       const override = overrideToFalse(context.extracted,context.article,dictionary);
       requireRule(override.relevant,`OVERRIDE_${override.reason}`,'REJECTED_BY_RULE');
       stage = 'secondary_check'; record(context.id,stage); await secondaryCheck(context,call);
-      stage = 'title_pre_dedupe'; record(context.id,stage);
-      const existing = l2(rows,{ ...context.extracted,title:context.article.title },input.now);
-      if (existing) { merge(context,existing,'L2',stage); continue; }
       stage = 'content'; record(context.id,stage); context.card = await CONTENT[context.categoryL1](context,call);
       stage = 'title_guard'; record(context.id,stage); context.card = titleGuard(context.card,context.article.title);
       stage = 'analysis_guard'; record(context.id,stage); context.card = await analysisGuard(context.card,context,call);
@@ -160,16 +157,17 @@ async function planLegacyWorkflow(input, ports, dataClass) {
     let stage = 'post_dedupe';
     try {
       record(context.id,stage);
-      const card = { ...context.extracted,...context.card,...context.tags,originalUrl:context.article.url };
+      const reportedFinancing = financingEvidence(context.article);
+      const card = { reportedFinancing,...context.extracted,...context.card,...context.tags,originalUrl:context.article.url };
       const duplicate = dedupe(rows,card,input.now);
       if (duplicate) { merge(context,duplicate.target,duplicate.level,stage); continue; }
       stage = 'event_chain'; record(context.id,stage);
       const chain = eventChainPlan(card,rows,input.now,input.crawlRunId,context.id);
       stage = 'storage_plan'; record(context.id,stage);
-      const plan = storagePlan(context,'READY_FOR_STORAGE',input.crawlRunId,chain,dictionary);
+      const plan = storagePlan(context,'READY_FOR_STORAGE',input.crawlRunId,chain,dictionary,reportedFinancing);
       results.set(context.id,{ id:context.id,state:'READY_FOR_STORAGE',code:'QUALITY_ACCEPTED',stage,storagePlan:plan,mergePlan:null,eventChainPlan:chain });
       // Only a local planned row, never a business insert. Allows intra-run final dedupe.
-      rows.push({ ...structuredClone(plan.document),_id:`planned-${context.id}`,createdAt:new Date(input.now).toISOString() });
+      rows.push({ reportedFinancing, ...structuredClone(plan.document),_id:`planned-${context.id}`,createdAt:new Date(input.now).toISOString() });
       record(context.id,stage,'READY_FOR_STORAGE','QUALITY_ACCEPTED');
     } catch (error) { fail(context,error,stage,'NEEDS_REVIEW'); }
   }

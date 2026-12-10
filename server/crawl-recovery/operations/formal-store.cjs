@@ -72,7 +72,7 @@ function openFormalStore(directory) {
         const [loc] = analysisSections(doc.detail);
         const _id = 'live-intel-' + hash(receipt.runId + ':' + id).slice(0, 32);
         const sources = doc.sources.map(source => ({ ...source, url: provenance.get(source.id + '\0' + source.name) || doc.originalUrl }));
-        const row = { ...doc, reportedCity: storagePlan.reportedCity, sources, _id, dataClass: 'PRODUCTION', admission: 'APPROVED_PRIVATE', qualityPassed: true,
+        const row = { ...doc, ...(storagePlan.reportedFinancing && { reportedFinancing: storagePlan.reportedFinancing }), reportedCity: storagePlan.reportedCity, sources, _id, dataClass: 'PRODUCTION', admission: 'APPROVED_PRIVATE', qualityPassed: true,
           recordKind: 'INTELLIGENCE', contentPassed: true, source: doc.sourcesDisplay,
           detail: doc.detail.slice(0, loc.index).trim(), analysis: doc.detail.slice(loc.index + loc[0].length).trim(),
           createdAt: new Date(now).toISOString(), publishDate: doc.publishTime.slice(0,10), ingestedDate: shanghaiDate(now) };

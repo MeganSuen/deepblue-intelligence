@@ -49,7 +49,7 @@ function readOperationsPermit(config, state, manifest, now = Date.now()) {
   return { ...p, fingerprint: hash(raw) };
 }
 
-const privateFields = /^(?:reportedCity|dictionaryContext|dictionaryReference|sasacHits|chainHits|parks?Hits|clusterParksHits|investHits|reviewedBy|sourceSite|originalUrl|url|contentPassed|recordKind|owner|openid|analysis|aiAnalysis)$/i;
+const privateFields = /^(?:reportedFinancing|reportedCity|dictionaryContext|dictionaryReference|sasacHits|chainHits|parks?Hits|clusterParksHits|investHits|reviewedBy|sourceSite|originalUrl|url|contentPassed|recordKind|owner|openid|analysis|aiAnalysis)$/i;
 const forbiddenText = /(?<!\d)1[3-9]\d{9}(?!\d)|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:客户|个人)(?:名单|身份证|账户号)|私钥|不得外传|仅限内部|\bsk-[a-z0-9_-]{15,}/i;
 const publicFields = (value, depth = 0) => {
   if (depth > 12) denied();

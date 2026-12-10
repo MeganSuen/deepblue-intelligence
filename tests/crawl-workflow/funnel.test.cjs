@@ -12,7 +12,7 @@ for(const category of ['政策','同业','行业'])test(`full funnel accepts ${c
  assert.equal(row.state,'READY_FOR_STORAGE',JSON.stringify({code:row.code,stage:row.stage}));
  assert.equal(row.storagePlan.document.categoryL1,category);assert.equal(row.storagePlan.document.crawlRunId,'SYNTHETIC_R1_RUN');
  const stages=result.logs.filter(x=>x.state==='ENTERED').map(x=>x.stage);
- assert.deepEqual(stages,['candidate','source_prefilter','url_pre_dedupe','same_batch_title_grouping','source_ai_gate','blacklist','dictionary_hits','stage1','stage2','override','secondary_check','title_pre_dedupe','content','title_guard','analysis_guard','tagging','batch_quality_review','post_dedupe','event_chain','storage_plan']);
+ assert.deepEqual(stages,['candidate','source_prefilter','url_pre_dedupe','same_batch_title_grouping','source_ai_gate','blacklist','dictionary_hits','stage1','stage2','override','secondary_check','content','title_guard','analysis_guard','tagging','batch_quality_review','post_dedupe','event_chain','storage_plan']);
  assert.deepEqual(ports.model.calls.map(x=>x.method),['evaluateSource','evaluateStage1',methodFor(category,'evaluate'),'secondaryCheck',methodFor(category,'generate'),'generateTags','batchQualityReview']);
  assert.equal(ports.database.writeAttempts,0);assert.equal(guard.snapshot(),attempts);
  assert.equal(row.storagePlan.writesPermitted,false);assert.deepEqual(row.storagePlan.databaseOwnedFields,{createdAt:'SERVER_TIMESTAMP'});
@@ -45,15 +45,69 @@ test('quality drop never reaches dedupe/event chain/storage, while soft-drop cha
   else {assert.equal(row.state,'READY_FOR_STORAGE',row.code);assert.equal(row.storagePlan.document.importance,'normal');}
  }
 });
-test('URL premerge and title premerge save content calls and never insert',async()=>{
+test('URL merges early, other matching reports merge only after actor and event checks',async()=>{
  for(const level of ['L1','L2']){
-  const s=f.scenario();const existing=f.historicalRow(level==='L1'?{originalUrl:s.article.url}:{title:s.article.title});
+  const s=f.scenario();const existing=f.historicalRow(level==='L1'?{originalUrl:s.article.url}:{title:s.responses.generateIndustryCard.title,eventFingerprint:s.responses.generateTags.eventFingerprint});
   const ports=f.rig([s],[existing]);const {result}=await run(s,ports);const row=result.results[0];
   assert.equal(row.mergePlan.level,level);assert.equal(row.storagePlan,null);
-  assert(!ports.model.calls.some(x=>x.method.startsWith('generate')||x.method==='batchQualityReview'));
-  assert.equal(ports.model.calls.length,level==='L1'?0:4);
+  if(level==='L1')assert.equal(ports.model.calls.length,0);
+  else assert.ok(ports.model.calls.some(x=>x.method==='batchQualityReview'));
   assert.deepEqual(ports.database.rows,[existing]);assert.equal(row.mergePlan.patch.sourceCount,2);
  }
+});
+for (const [label, company, round] of [['round','星海','B'],['actor','星河','A']]) {
+ test('complete batch preserves different '+label+' despite similar headlines',async()=>{
+  const pair=[f.scenario('行业','SYNTHETIC_A'),f.scenario('行业','SYNTHETIC_B')];
+  pair.forEach((s,i)=>{
+   const name='合成'+(i?company:'星海')+'科技';
+   s.article.title=name+'完成'+(i?round:'A')+'轮融资，加快芯片研发和产业布局';
+   s.article.content=s.article.title+'。'+s.article.content;
+   s.article.sourceName+=''+i;
+   s.responses.generateTags.subjectCompany=name;
+   s.responses.generateTags.eventFingerprint='共同融资指纹';
+   // Even a lossy generated headline must not erase the original distinction.
+  });
+  const ports=f.rig(pair);
+  const result=await runLegacyWorkflowOffline(f.input(pair),ports);
+  assert.deepEqual(result.results.map(r=>r.code),['QUALITY_ACCEPTED','QUALITY_ACCEPTED']);
+  assert.equal(ports.model.calls.filter(x=>x.method==='evaluateStage1').length,2);
+  assert.deepEqual(result.results.map(r=>r.storagePlan.document.sources.map(x=>x.name)),pair.map(s=>[s.article.sourceName]));
+  assert.equal(result.merges.length,0);
+ });
+}
+test('lossy identical generated cards cannot erase distinct reported actors or amounts',async()=>{
+ for (const second of ['合成星河科技完成1亿元A轮融资','合成星海科技完成2亿元A轮融资']) {
+  const pair=[f.scenario('行业','SYNTHETIC_A'),f.scenario('行业','SYNTHETIC_B')];
+  pair.forEach((s,i)=>{
+   s.article.title=i?second:'合成星海科技完成1亿元A轮融资';
+   s.article.content=s.article.title+'。'+s.article.content;
+   s.responses.generateTags.eventFingerprint='共同融资指纹';
+  });
+  const result=await runLegacyWorkflowOffline(f.input(pair),f.rig(pair));
+  assert.deepEqual(result.results.map(r=>r.code),['QUALITY_ACCEPTED','QUALITY_ACCEPTED']);
+  assert.equal(result.merges.length,0);
+ }
+});
+test('identical titles with distinct first-sentence rounds stay separate even under a cap',async()=>{
+ const pair=[f.scenario('行业','SYNTHETIC_A'),f.scenario('行业','SYNTHETIC_B')];
+ pair.forEach((s,i)=>{s.article.content='合成公司完成'+(i?'B':'A')+'轮融资。'+s.article.content;});
+ const result=await runLegacyWorkflowOffline(f.input(pair),f.rig(pair));
+ assert.deepEqual(result.results.map(r=>r.storagePlan.reportedFinancing.rounds),[['A轮'],['B轮']]);
+ const capped=await runLegacyWorkflowOffline({...f.input(pair),analysisLimit:1},f.rig(pair));
+ assert.deepEqual(capped.results.map(r=>r.code),['QUALITY_ACCEPTED','ANALYSIS_LIMIT_SKIPPED']);
+ assert.equal(capped.results[0].storagePlan.document.sourceCount,1);
+});
+test('independent source wording can still merge after verified tagging',async()=>{
+ const pair=[f.scenario('行业','SYNTHETIC_A'),f.scenario('行业','SYNTHETIC_B')];
+ pair[1].article.content+='另一家媒体核实同一事件。';
+ pair[1].article.sourceName='合成第二来源';
+ pair[1].responses.generateTags.eventFingerprint=pair[0].responses.generateTags.eventFingerprint;
+ const ports=f.rig(pair);
+ const result=await runLegacyWorkflowOffline(f.input(pair),ports);
+ assert.equal(result.analyzedGroups,2);
+ assert.equal(result.results[1].mergePlan.level,'L2');
+ assert.equal(result.results[1].mergePlan.patch.sourceCount,2);
+ assert.equal(result.results[1].storagePlan,null);
 });
 test('same batch title grouping calls semantic funnel once and aggregates sources',async()=>{
  const a=f.scenario('行业','SYNTHETIC_A'),b=f.scenario('行业','SYNTHETIC_B');b.article.sourceName='合成第二来源';

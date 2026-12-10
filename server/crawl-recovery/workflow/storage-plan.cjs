@@ -5,7 +5,7 @@ const { INDUSTRIES, industryName } = require('../dictionary/interface.cjs');
 const { analysisStatus } = require('./analysis-guard.cjs');
 const { isReviewed } = require('./batch-quality-review.cjs');
 const STORAGE_FIELDS = Object.freeze(['title','summary','detail','originalUrl','sources','sourceCount','sourcesDisplay','subject','category','categoryL1','categoryL2','industries','city','district','park','subjectCompany','eventFingerprint','importance','published','rejected','reviewStatus','chainHits','sasacHits','eventChainId','bochaCategory','crawlRunId','publishTime']);
-function storagePlan(context, state, runId, chain, dictionary) {
+function storagePlan(context, state, runId, chain, dictionary, reportedFinancing) {
   requireRule(state === 'READY_FOR_STORAGE' && isReviewed(context) && context.quality?.reviewed === true && context.quality.kept === true, 'STORAGE_QUALITY_GATE');
   requireRule(context.article.date && Number.isFinite(Date.parse(context.article.date)), 'PUBLISH_TIME_MISSING');
   requireRule(analysisStatus(context.card.detail) === 'ANALYSIS_PRESENT', 'STORAGE_ANALYSIS_GATE');
@@ -28,7 +28,7 @@ function storagePlan(context, state, runId, chain, dictionary) {
     bochaCategory: context.article.bochaCategory, crawlRunId: runId, publishTime: context.article.date
   };
   requireRule(Object.keys(document).length === STORAGE_FIELDS.length && Object.keys(document).every(k=>STORAGE_FIELDS.includes(k)), 'STORAGE_SCHEMA_INVALID');
-  return { reportedCity: context.extracted.reportedCity, kind: 'StoragePlan', collection: 'intel_items', state, document,
+  return { ...(reportedFinancing && { reportedFinancing }), reportedCity: context.extracted.reportedCity, kind: 'StoragePlan', collection: 'intel_items', state, document,
     databaseOwnedFields: { createdAt: 'SERVER_TIMESTAMP' }, writesPermitted: false };
 }
 module.exports = { STORAGE_FIELDS, storagePlan };
