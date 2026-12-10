@@ -1,5 +1,7 @@
 'use strict';
 
+const { withDictionaryReference } = require('../dictionaries/context.cjs');
+
 const endpoint = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
 const limits = Object.freeze({ inputBytes: 7000, promptTokens: 7200, chat: 650, lead: 600 });
 const standardAcceptanceOutput = 1500;
@@ -37,14 +39,21 @@ const leadRequestBody = messages => requestBody('qwen-plus', messages, limits.le
 const leadAdviceBody = messages => requestBody('qwen4-max', messages, standardAcceptanceOutput, true);
 
 function makeProvider({ key, request, url, model, streamBytes, scopedStandard = false, allowDeep = false, leadStage }) {
-  return async function* generate({ messages, kind, stage, mode = 'standard', signal, reportUsage = () => {} }) {
+  return async function* generate({ messages, kind, stage, mode = 'standard', signal, reportUsage = () => {}, dictionaryContext }) {
     if (scopedStandard && (leadStage ? kind !== 'lead' || stage !== leadStage : kind !== 'chat' || stage)) {
       throw new Error('MODEL_SCOPE_DENIED');
     }
     if (mode !== 'standard' && (mode !== 'deep' || !allowDeep || kind !== 'chat')) throw new Error('MODEL_SCOPE_DENIED');
     if (Buffer.byteLength(JSON.stringify(messages)) > limits.inputBytes) throw new Error('INPUT_BUDGET_EXCEEDED');
     const maxOutput = mode === 'deep' ? deepAcceptanceOutput : scopedStandard ? standardAcceptanceOutput : limits[kind];
-    const body = requestBody(model, messages, maxOutput, scopedStandard);
+    const scope = kind === 'chat' && !stage ? 'reference' : leadStage === 'advise' ? 'advice' : '';
+    const build = reference => {
+      if (!reference) return requestBody(model, messages, maxOutput, scopedStandard);
+      const last = messages.at(-1);
+      const content = JSON.stringify({ ...JSON.parse(last.content), dictionaryReference: reference });
+      return requestBody(model, [...messages.slice(0, -1), { ...last, content }], maxOutput, scopedStandard);
+    };
+    const body = withDictionaryReference(dictionaryContext, scope, build, value => Buffer.byteLength(value) <= limits.inputBytes);
     if (Buffer.byteLength(body) > limits.inputBytes) throw new Error('INPUT_BUDGET_EXCEEDED');
     const response = await request(url, {
       method: 'POST', redirect: 'error', signal,

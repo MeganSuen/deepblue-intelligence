@@ -21,12 +21,14 @@ scripts/agent/cvm-experience.cjs
 scripts/agent/cvm-live.cjs
 scripts/agent/cvm-business.cjs
 scripts/agent/history-extras.cjs
+scripts/agent/history-ranking.cjs
 scripts/agent/operational-feed.cjs
 scripts/agent/provider.cjs
 scripts/agent/server.cjs
 scripts/agent/workflow.cjs
 scripts/agent/wechat-mobile.cjs
 scripts/dictionaries/archive.cjs
+scripts/dictionaries/context.cjs
 scripts/dictionaries/historical.cjs
 scripts/dictionaries/literal.cjs
 scripts/history/marketing-module.cjs

@@ -61,13 +61,18 @@ function createHistoricalReview(dataset, dictionaries, enriched) {
     record(id, rejected);
     return entity(subject, 'SOURCE_ANCHORED_DRAFT_SUBJECT');
   }
-  function forContext(ids, question, rejected) {
+  function forContext(ids, question, rejected, { articleOnly = false } = {}) {
     const rows = ids.slice(0, 3).map(id => {
       const { title, summary, detail, city } = record(id, rejected);
       return { city, text: [title, summary, detail?.split('【AI 分析')[0]].join('\n') };
     });
-    if (question) rows.unshift({ text: question.slice(0, 550) });
-    return dictionaryContext(dictionaries, rows);
+    if (question && !articleOnly) rows.unshift({ text: question.slice(0, 550) });
+    const context = dictionaryContext(dictionaries, rows);
+    if (articleOnly) {
+      // A company's archived address alone does not establish the event's park.
+      context.parksHits = context.parksHits.filter(({ park }) => park && rows.some(({ text }) => text.includes(park)));
+    }
+    return context;
   }
   return { forIntel, forDraft, forContext };
 }

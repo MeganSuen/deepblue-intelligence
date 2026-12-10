@@ -189,7 +189,8 @@ function checkAsset(filename, specifier) {
 }
 
 test('app registers the restored welcome page and retains three tabs', () => {
-  assert.deepEqual(config.pages, routes);
+  const welcome = 'pages/welcome/welcome';
+  assert.deepEqual(config.pages, [welcome, ...routes.filter(route => route !== welcome)]);
   assert.equal(config.window.navigationBarTitleText, '深蓝智研');
   assert.deepEqual(config.tabBar.list.map(item => item.pagePath), ['pages/intel/intel', 'pages/marketing/marketing', 'pages/profile/profile']);
   const files = new Set();
@@ -1087,17 +1088,16 @@ test('lightning reuses pending leads by visible historical intel ID and rejects 
   assert.equal(lastCall(h, 'tab').url, '/pages/marketing/marketing');
   market.onShow();
   assert.equal(market.data.activeTab, 'leads');
-  assert.equal(market.data.leadSourceFilter, sourceId);
-  assert(market.data.displayLeads.length && market.data.displayLeads.every(item => item.sourceIntelId === sourceId));
+  assert.equal(market.data.leadScrollTarget, 'lead-' + lead._id);
+  assert.equal(market.data.displayLeads.length, 3);
+  assert(market.data.displayLeads.some(item => item.sourceIntelId !== sourceId));
   assert.equal(h.api.listLeads().length, 3);
   assert.equal(h.api.listTodos().length, 0);
-  market.onClearLeadSource();
-  assert.equal(market.data.displayLeads.length, 3);
   home.onLinkedLeadTap(tap({ id: sourceId }));
   h.api.setOperatorMode(true);
   submitReview(h, sourceId, 'rejected');
   market.onShow();
-  assert.equal(market.data.leadSourceFilter, '');
+  assert.equal(market.data.leadScrollTarget, '');
   assert.throws(() => h.api.navigate('marketing', sourceId), /暂无/);
   home.onShow();
   assert(!home.data.intelList.some(item => item._id === sourceId));

@@ -920,3 +920,65 @@ test('HTTP preview releases only checked complete blocks while terminal results 
   assert.deepEqual(await h.wait(start.id),{state:'error',error:'ANSWER_EVIDENCE_INVALID'});
   assert.equal((await h.local('/start',{kind:'chat',question:'追问',sourceId:'news-1',priorId:start.id})).data.error,'CONTEXT_EXPIRED');
 });
+
+test('final agent requests add bounded historical references only for chat and lead advice', async () => {
+  const calls = [];
+  const marker = 'SYNTHETIC_PRIVATE';
+  const dictionaryContext = {
+    clusterParksHits: [
+      { name: '合成园区甲', city: '北京', district: '合成区', contact: marker },
+      { name: '不应外发'.repeat(35), city: '北京' },
+      { name: '合成园区乙', city: '上海', district: '合成区' },
+      { name: '合成园区丙', city: '上海' }
+    ],
+    chainHits: [{ name: marker, industry: '合成行业', subField: '合成赛道' }],
+    sasacHits: [{ name: '档案关系', parentGroup: marker }],
+    investHits: [{ name: '合成投资机构', fields: ['先进制造', 'contact@example.org'], lists: [marker] }]
+  };
+  const messages = [{ role: 'system', content: '合成专业提示' },
+    { role: 'user', content: JSON.stringify({ intel: [{ title: '合成原始事实' }], formal: { state: 'verified' } }) }];
+  const request = async (_url, options) => {
+    calls.push(options.body);
+    return new Response('data: {"choices":[{"delta":{"content":"合成应答"},"finish_reason":"stop"}]}\n\n' +
+      'data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":2}}\n\ndata: [DONE]\n\n');
+  };
+  const run = async (stage, mode = 'standard', source = messages, context = dictionaryContext) => {
+    const provider = standardAcceptanceProvider({ key: 'sk-fixture-not-a-secret', host: 'dashscope.aliyuncs.com',
+      request, allowDeep: !stage, leadStage: stage });
+    for await (const chunk of provider({ kind: stage ? 'lead' : 'chat', stage, mode, messages: source, dictionaryContext: context,
+      signal: new AbortController().signal })) assert.equal(chunk, '合成应答');
+    const body = calls.at(-1);
+    assert(Buffer.byteLength(body) <= 7000);
+    assert.doesNotMatch(body, /SYNTHETIC_PRIVATE|不应外发|contact@example\.org|合成园区丙|parentGroup/);
+    const sent = JSON.parse(body);
+    assert.equal(sent.messages[0].content, source[0].content);
+    const { dictionaryReference, ...facts } = JSON.parse(sent.messages.at(-1).content);
+    assert.deepEqual(facts, JSON.parse(source.at(-1).content));
+    if (dictionaryReference) {
+      assert.match(dictionaryReference.use, /历史字典背景参考/);
+      assert.match(dictionaryReference.use, /客户需求.*股权关系.*授信条件.*正式产品匹配/);
+      assert(dictionaryReference.entries.every(row => JSON.stringify(row).length <= 100));
+    }
+    return { sent, dictionaryReference };
+  };
+  for (const mode of ['standard', 'deep']) {
+    const { sent, dictionaryReference } = await run(undefined, mode);
+    assert.equal(sent.max_completion_tokens, mode === 'standard' ? 1500 : 4000);
+    assert.deepEqual(dictionaryReference.entries, [
+      { park: '合成园区甲', city: '北京', district: '合成区' },
+      { park: '合成园区乙', city: '上海', district: '合成区' }
+    ]);
+    assert.deepEqual((await run(undefined, mode, messages, { chainHits: dictionaryContext.chainHits })).dictionaryReference.entries,
+      [{ industry: '合成行业', subField: '合成赛道' }]);
+  }
+  assert.equal((await run('extract')).dictionaryReference, undefined);
+  assert.deepEqual((await run('advise')).dictionaryReference.entries, [
+    { institution: '合成投资机构', directions: '先进制造' },
+    { park: '合成园区甲', city: '北京', district: '合成区' }
+  ]);
+  const tight = [messages[0], { role: 'user', content: JSON.stringify({ fact: '甲'.repeat(2170) }) }];
+  const first = await run('advise', 'standard', tight, {});
+  const second = await run('advise', 'standard', tight);
+  assert.equal(second.dictionaryReference, undefined);
+  assert.deepEqual(first.sent, second.sent);
+});

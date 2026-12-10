@@ -429,13 +429,13 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
     if (scenario && context.knowledge.length !== refs.length) throw new Error('INPUT_BUDGET_EXCEEDED');
     if (selected && !context.intel.some(row => row.id === selected._id)) throw new Error('EVIDENCE_UNAVAILABLE');
     signal.throwIfAborted();
-    // Keep this evidence local. Messages, matcher inputs and public lead
-    // contracts are built exclusively from their existing approved inputs.
+    // Full dictionary lookups stay local. The provider applies the separate
+    // historical-reference allowance without changing matcher or lead evidence.
     const dictionaryContext = dictionaryReview && {
       intel: context.intel.map(row => dictionaryReview.forIntel(row.id, rejected))
     };
     const reviewedContext = dictionaryReview?.forContext?.(context.intel.map(row => row.id),
-      kind === 'chat' ? fullQuery : consultationQuestion, rejected);
+      kind === 'chat' ? fullQuery : '', rejected, { articleOnly: kind === 'lead' });
     const internal = dictionaryContext ? { dictionaryContext } : {};
     const answerContext = { ...context, catalog };
     async function complete(messages, stage) {

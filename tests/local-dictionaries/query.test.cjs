@@ -215,3 +215,24 @@ test('the operations dictionary prepares bounded local context and normalizes Sh
   assert.equal((await result('上海')).park, '同名园');
   assert.equal((await result('北京')).park, '');
 });
+
+test('lead references use the original article and omit parks inferred solely from an archive address', () => {
+  const subject = '合成企业股份有限公司';
+  const source = { ...article, city: '上海', title: subject + '与合成创投举行路演' };
+  const result = (name, values) => ({ candidates: [{ name, variants: [{ values }] }] });
+  const review = createHistoricalReview({ ...dataset, intel: [source] }, {
+    mentions(kind, text) {
+      if (kind === 'enterprise-parks' && text.includes(subject)) {
+        return result(subject, { park: '只见于地址的园区', city: '上海' });
+      }
+      if (kind === 'invest-institutions') {
+        if (text.includes('追问专用投资机构')) return result('追问专用投资机构', { fields: ['生物医药'] });
+        if (text.includes('合成创投')) return result('合成创投', { fields: ['新能源'] });
+      }
+      return { candidates: [] };
+    }
+  }, []);
+  const references = review.forContext([source._id], '追问专用投资机构', new Set(), { articleOnly: true });
+  assert.deepEqual(references.parksHits, []);
+  assert.deepEqual(references.investHits, [{ name: '合成创投', fields: ['新能源'] }]);
+});
