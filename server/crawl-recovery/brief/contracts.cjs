@@ -12,9 +12,10 @@ function unique(values, max = 1000) { check(Array.isArray(values) && values.leng
 function text(value) { check(typeof value === 'string' && value.length > 0 && value.length <= 20000, 'SEMANTIC_OUTPUT_INVALID'); return value; }
 function hash(port, value) { check(port?.mode === 'SYNTHETIC' && typeof port.digest === 'function', 'HASH_PORT_DENIED'); const result = port.digest(canonical(value)); check(/^[a-f0-9]{64}$/.test(result), 'HASH_INVALID'); return result; }
 function timestamp(value) { const t = typeof value === 'number' ? value : typeof value === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(value) ? Date.parse(value) : NaN; check(Number.isSafeInteger(t) && t >= 0, 'INVALID_TIME'); return t; }
-function syntheticRows(rows) {
+function syntheticRows(rows, { manual = false } = {}) {
   check(Array.isArray(rows) && rows.length <= 1000, 'INCOMPLETE_SNAPSHOT'); unique(rows.map(r => r._id));
-  for (const row of rows) { check(row.dataClass === 'SYNTHETIC' && /^SYNTHETIC_[A-Za-z0-9_-]+$/.test(row._id), 'SYNTHETIC_REQUIRED'); check(Number.isSafeInteger(row.version) && row.version >= 0, 'VERSION_REQUIRED'); }
+  const idPattern = manual ? /^run_manual_\d+-article-\d+$/ : /^SYNTHETIC_[A-Za-z0-9_-]+$/;
+  for (const row of rows) { check(row.dataClass === 'SYNTHETIC' && idPattern.test(row._id), 'SYNTHETIC_REQUIRED'); check(Number.isSafeInteger(row.version) && row.version >= 0, 'VERSION_REQUIRED'); }
 }
 const categoryOf = row => row.categoryL1 || row.category;
 // dataClass is fixture custody; recordKind is the simulated historical row kind.

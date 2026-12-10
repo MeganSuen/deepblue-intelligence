@@ -1,0 +1,8 @@
+.monitor-page { display: flex; flex-direction: column; height: 100vh; }
+.monitor-header { background: #0F2A4A; color: #fff; padding-inline: 24rpx; }
+.monitor-row { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; }
+.monitor-main { flex: 1; min-height: 0; background: #F5F6FA; }
+.monitor-card { background: #fff; border-radius: 16rpx; margin: 20rpx 24rpx; padding: 24rpx; color: #0F2A4A; }
+.monitor-counts, .monitor-note { color: #666; font-size: 26rpx; margin-top: 16rpx; }
+.monitor-note { padding: 18rpx 24rpx; }
+.monitor-review { color: #185fa5; background: #e6f1fb; }

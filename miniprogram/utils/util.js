@@ -2,6 +2,8 @@
 
 const config = require('./config');
 const api = require('./api');
+const agent = require('./agent-transport');
+const agentLeads = require('./agent-leads');
 
 function metrics() {
   const info = wx.getWindowInfo();
@@ -14,9 +16,11 @@ function toast(title) {
   wx.showToast({ title, icon: 'none' });
 }
 
-function action(work) {
+function action(work, done = result => result) {
   try {
-    return work();
+    const result = work();
+    return result && typeof result.then === 'function'
+      ? result.then(done).catch(error => toast(error.message)) : done(result);
   } catch (error) {
     toast(error.message);
   }
@@ -27,8 +31,13 @@ function card(item) {
 }
 
 function detail(item) {
+  const body = item.detail || item.summary || '';
+  const marker = /【AI\s*分析[，,]仅供参考】/.exec(body);
+  const main = marker ? body.slice(0, marker.index) : body;
+  const analysis = item.analysis || (marker ? body.slice(marker.index + marker[0].length) : '');
   return { showDetail: true, detailAnimClass: 'detail-slide-in', detailItem: card(item),
-    detailParts: parts(item.detail || item.summary), detailAiParts: parts(item.analysis) };
+    detailHasLead: api.pendingLeadIntelIds().includes(item._id),
+    detailParts: detailMarkdown(main), detailAiParts: detailMarkdown(analysis) };
 }
 
 function legacyImage(historical, filename) {
@@ -37,15 +46,26 @@ function legacyImage(historical, filename) {
 
 function syncDetailFavorite(page) {
   const { detailItem } = page.data;
-  if (detailItem) page.setData({ detailItem: { ...detailItem, isFavorited: api.isFavorite(detailItem._id) } });
+  if (detailItem) page.setData({ detailItem: { ...detailItem, isFavorited: api.isFavorite(detailItem._id) },
+    detailHasLead: api.pendingLeadIntelIds().includes(detailItem._id) });
+}
+
+function syncAgent(page) {
+  if (api.historical) agent.status().then(status => {
+    if (page.data.agentAvailable !== status.modelReady) page.setData({ agentAvailable: status.modelReady });
+  });
+}
+
+function askIntel(event) { action(() => api.navigate('agent', event.currentTarget.dataset.id)); }
+function openIntelLead(event) {
+  const id = event.currentTarget.dataset.id;
+  if (api.pendingLeadIntelIds().includes(id)) return action(() => api.navigate('marketing', id));
+  return agentLeads.fromIntel(id).catch(error => toast(error.message));
 }
 
 function copyIntel(event) {
   const { id, kind } = event.currentTarget.dataset;
-  action(() => {
-    const data = api.intelCopy(id, kind);
-    wx.setClipboardData({ data, fail: () => toast('复制未完成') });
-  });
+  return action(() => api.intelCopy(id, kind), data => wx.setClipboardData({ data, fail: () => toast('复制未完成') }));
 }
 
 function parts(text) {
@@ -54,6 +74,35 @@ function parts(text) {
     ...(part.inlines ? { inlines: part.inlines.map((segment, segIdx) => ({ ...segment, segIdx })) } : {}),
     ...(part.rows ? { rows: part.rows.map((cells, idx) => ({ idx, cells })) } : {})
   })) : [];
+}
+
+function inlineParts(text) {
+  return _parseInlines(text).map((segment, segIdx) => ({ ...segment, segIdx }));
+}
+
+function detailMarkdown(text) {
+  const blocks = [];
+  let paragraph, lineBreak = false;
+  for (const part of parts(text.trim())) {
+    if (part.type === 'break') {
+      lineBreak = true;
+    } else if (part.type === 'text' || part.type === 'bold') {
+      if (!paragraph || part.newParagraph) {
+        paragraph = { type: 'paragraph', idx: part.idx, inlines: [] };
+        blocks.push(paragraph);
+      } else if (lineBreak) {
+        paragraph.inlines.push({ segIdx: 'break-' + part.idx, text: '\n' });
+      }
+      paragraph.inlines.push({ segIdx: part.idx, text: paragraph.inlines.length ? part.text : part.text.trimStart(),
+        bold: part.type === 'bold' });
+      lineBreak = false;
+    } else {
+      blocks.push(part);
+      paragraph = undefined;
+      lineBreak = false;
+    }
+  }
+  return blocks;
 }
 
 function briefView(brief, sources = {}, historical = false) {
@@ -227,4 +276,5 @@ function _parseTable(tableLines) {
   return { type: 'table', headers: headers, rows: rows };
 }
 
-module.exports = { metrics, toast, action, card, detail, parts, briefView, legacyImage, syncDetailFavorite, copyIntel };
+module.exports = { metrics, toast, action, card, detail, parts, inlineParts, briefView, legacyImage, syncDetailFavorite, copyIntel,
+  syncAgent, askIntel, openIntelLead };

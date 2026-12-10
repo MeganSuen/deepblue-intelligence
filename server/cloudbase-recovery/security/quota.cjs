@@ -4,6 +4,17 @@ const { subjectOf } = require('./identity-context.cjs');
 const { deny, SecurityError } = require('./errors.cjs');
 const { requestId, opaque, oneOf } = require('./schemas.cjs');
 const LIMITS = Object.freeze({ standard: 50, deep: 5 });
+const DAY = 86400000;
+const BEIJING_OFFSET = 8 * 3600000;
+function quotaWindow(now) {
+  if (!Number.isSafeInteger(now) || now < 0) deny('QUOTA_ERROR');
+  const shifted = now + BEIJING_OFFSET;
+  return { date: new Date(shifted).toISOString().slice(0, 10), resetAt: (Math.floor(shifted / DAY) + 1) * DAY - BEIJING_OFFSET };
+}
+function quotaRemaining(tier, used) {
+  if (!Object.hasOwn(LIMITS, tier) || !Number.isSafeInteger(used) || used < 0) deny('QUOTA_ERROR');
+  return Math.max(0, LIMITS[tier] - used);
+}
 function quotaError(error) {
   if (error instanceof SecurityError && ['QUOTA_EXCEEDED', 'REPLAY_REJECTED', 'ACTION_NOT_ALLOWED'].includes(error.code)) throw error;
   deny('QUOTA_ERROR');
@@ -25,9 +36,7 @@ function createQuotaService(store, clock) {
         typeof input.binding !== 'string' || !input.binding || input.binding.length > 20000) deny('INVALID_INPUT');
     try {
       if (store?.mode !== identity.dataClass || clock?.mode !== identity.dataClass) deny('QUOTA_ERROR');
-      const now = clock.now();
-      if (!Number.isSafeInteger(now) || now < 0) deny('QUOTA_ERROR');
-      const window = new Date(now + 8 * 3600000).toISOString().slice(0, 10);
+      const { date: window } = quotaWindow(clock.now());
       const expected = { subject, requestId: input.requestId, quotaType: input.quotaType, units: input.units, binding: input.binding };
       const row = await store.reserveAtomic({ ...expected, window, limit: LIMITS[input.quotaType] });
       // A replay across midnight retains its ORIGINAL window.
@@ -57,4 +66,4 @@ function createQuotaService(store, clock) {
   }
   return Object.freeze({ reserve, transition });
 }
-module.exports = { LIMITS, createQuotaService };
+module.exports = { LIMITS, quotaWindow, quotaRemaining, createQuotaService };

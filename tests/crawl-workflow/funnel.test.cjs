@@ -12,7 +12,7 @@ for(const category of ['政策','同业','行业'])test(`full funnel accepts ${c
  assert.equal(row.state,'READY_FOR_STORAGE',JSON.stringify({code:row.code,stage:row.stage}));
  assert.equal(row.storagePlan.document.categoryL1,category);assert.equal(row.storagePlan.document.crawlRunId,'SYNTHETIC_R1_RUN');
  const stages=result.logs.filter(x=>x.state==='ENTERED').map(x=>x.stage);
- assert.deepEqual(stages,['candidate','source_prefilter','source_ai_gate','url_pre_dedupe','same_batch_title_grouping','blacklist','dictionary_hits','stage1','stage2','override','secondary_check','title_pre_dedupe','content','title_guard','analysis_guard','tagging','batch_quality_review','post_dedupe','event_chain','storage_plan']);
+ assert.deepEqual(stages,['candidate','source_prefilter','url_pre_dedupe','same_batch_title_grouping','source_ai_gate','blacklist','dictionary_hits','stage1','stage2','override','secondary_check','title_pre_dedupe','content','title_guard','analysis_guard','tagging','batch_quality_review','post_dedupe','event_chain','storage_plan']);
  assert.deepEqual(ports.model.calls.map(x=>x.method),['evaluateSource','evaluateStage1',methodFor(category,'evaluate'),'secondaryCheck',methodFor(category,'generate'),'generateTags','batchQualityReview']);
  assert.equal(ports.database.writeAttempts,0);assert.equal(guard.snapshot(),attempts);
  assert.equal(row.storagePlan.writesPermitted,false);assert.deepEqual(row.storagePlan.databaseOwnedFields,{createdAt:'SERVER_TIMESTAMP'});
@@ -51,7 +51,7 @@ test('URL premerge and title premerge save content calls and never insert',async
   const ports=f.rig([s],[existing]);const {result}=await run(s,ports);const row=result.results[0];
   assert.equal(row.mergePlan.level,level);assert.equal(row.storagePlan,null);
   assert(!ports.model.calls.some(x=>x.method.startsWith('generate')||x.method==='batchQualityReview'));
-  assert.equal(ports.model.calls.length,level==='L1'?1:4);
+  assert.equal(ports.model.calls.length,level==='L1'?0:4);
   assert.deepEqual(ports.database.rows,[existing]);assert.equal(row.mergePlan.patch.sourceCount,2);
  }
 });

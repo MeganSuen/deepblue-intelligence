@@ -1,6 +1,6 @@
 # Tech-Finance-Intelligence-Agent
 
-科技金融情报智能体
+深蓝智研 · 科创金融资讯与商机助手
 
 ## 项目简介
 
@@ -23,9 +23,11 @@
 
 原生微信小程序从主工程读取本地初始化的数据模块。全新检出后，在工程根目录运行一次 `node scripts/prepare-history-preview.cjs --synthetic`，即可使用公开合成样例。已有私有历史数据的主工程可直接打开和编译。历史数据模块由离线转换程序生成并被 Git 忽略。实时工作流接线及模型金融内容质量验收待完成。
 
-情报首页可从 19 个核心行业中选择最多 5 个关注行业，并按重要性、关注行业、角色、地域及数据集时效排序。偏好仅在本次运行中有效，历史简报保留原统计和来源顺序。
+历史模式的区园选项来自独立归档的 2026-08-14 字典。初次准备私有模拟器时运行 `node scripts/prepare-city-parks.cjs <Recovered-Assets 目录>`。输出 `local-city-parks.simulator.json` 在小程序源码目录之外并受 Git 忽略。在微信开发者工具 AppService 控制台用 `wx.setStorageSync('deepblue:city-parks:2026-08-14', 投影对象)` 导入该 JSON 对象，再普通编译。日常打开无需再次导入。清理模拟器数据后可用现有投影再次导入。公开合成模式无需字典，设置页无需 Agent 服务。
 
-历史数据可通过独立的 Git 忽略模块补充原文链接、企业、区园信息和历史字典标签。区园选项来自档案覆盖。档案中的重点产业权重在现有推荐评分上追加单条最高权重，独立产业热点沿用档案的热点排除标记。私有补充使用初始化器的 \`--enrich\` 模式，需提供三份导出文件及其 SHA-256 和已有历史模块的 SHA-256。该模式只生成补充模块。
+可在「我的」从 19 个核心行业中选择最多 5 个关注行业。情报首页按重要性、关注行业、角色、地域及数据集时效排序。偏好仅在本次运行中有效，历史简报保留原统计和来源顺序。
+
+历史数据可通过独立的 Git 忽略模块补充原文链接、企业、区园信息和历史字典标签。档案中的重点产业权重在现有推荐评分上追加单条最高权重，独立产业热点沿用档案的热点排除标记。私有补充使用初始化器的 \`--enrich\` 模式，需提供三份导出文件及其 SHA-256 和已有历史模块的 SHA-256。该模式只生成补充模块。
 
 本地营销页可展示绑定历史数据版本的 SimBank 待核线索，并将其采纳为本次运行内的核实待办。私有投影与历史数据分别受 Git 忽略，合成初始化会准备空营销模块。历史匹配属于事后研判，采纳只记录人工核实安排。
 
@@ -49,7 +51,7 @@ The native WeChat Mini Program loads a locally initialized dataset in the main p
 
 The intelligence feed ranks matching items by importance, up to five interests selected from 19 core industries, business role, city, and recency within the dataset. Preferences last for the current session. Historical briefs retain their original totals and source order.
 
-A separate Git-ignored module restores source links, company and locality metadata, and historical dictionary matches. District and park options reflect archive coverage. The feed applies the highest matching archived priority weight per item. Featured industry topics apply their own archive exclusion flag. The initializer's \`--enrich\` mode takes the three exports and their SHA-256 fingerprints, plus the existing historical module's SHA-256. It writes only the enrichment module.
+A separate Git-ignored module restores source links, company and locality metadata, and historical dictionary matches. In historical mode, the local simulator reads district and park options from a separately imported private archive projection outside the package. The feed applies the highest matching archived priority weight per item. Featured industry topics apply their own archive exclusion flag. The initializer's \`--enrich\` mode takes the three exports and their SHA-256 fingerprints, plus the existing historical module's SHA-256. It writes only the enrichment module.
 
 Local marketing shows SimBank matches pending verification when a private projection matches the historical dataset version. Adopting a lead creates a session-only verification task. The public initializer supplies an empty marketing module alongside the synthetic dataset. Historical matches are retrospective assessments.
 

@@ -21,11 +21,11 @@
   padding: 28rpx 24rpx; border-bottom: 1rpx solid #F5F5F5;
 }
 .setting-row:last-child { border-bottom: none; }
-.sr-label { font-size: 28rpx; color: #333; }
+.sr-label { flex: 0 0 auto; margin-right: 22rpx; font-size: 28rpx; color: #333; }
 /* Task 1.75d: gap 改 margin-right */
-.sr-val { display: flex; align-items: center; }
-.sr-val text:first-child { font-size: 28rpx; color: #888; margin-right: 8rpx; }
-.sr-arrow { font-size: 32rpx; color: #CCC; }
+.sr-val { display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
+.sr-val > text:first-child, .sr-value-text { font-size: 28rpx; color: #888; text-align: right; }
+.sr-arrow { flex: none; margin-left: 10rpx; font-size: 32rpx; color: #CCC; }
 
 /* 行业弹窗 */
 .ind-scroll { height: 50vh; min-height: 0; }
@@ -51,35 +51,22 @@
 }
 
 
-.industry-tags { display: flex; flex-wrap: wrap; max-width: 400rpx; justify-content: flex-end; }
+.industry-tags { display: flex; flex-wrap: wrap; min-width: 0; max-width: 400rpx; justify-content: flex-end; gap: 6rpx 8rpx; }
 .industry-mini-tag {
-  font-size: 20rpx; color: #1E5090; background: #E8F0FE;
-  padding: 4rpx 12rpx; border-radius: 6rpx;
-  white-space: nowrap;
-  margin: 0 0 4rpx 8rpx;
-}
-
-/* 区域标签 · Task 1.75d: 继承默认 grid-item 的 23% 宽度 + 1% margin，只改高度/下 margin/display */
-.district-grid .grid-item {
-  height: 68rpx; margin-bottom: 16rpx; padding: 0;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 26rpx;
-}
-
-/* 园区标签 · Task 1.75d: 纯百分比 2 列 + 文字截断 */
-.park-scroll { max-height: 50vh; }
-.park-grid { display: flex; flex-wrap: wrap; }
-.park-tag {
-  width: 48%; margin: 0 1% 12rpx 1%;
-  height: 72rpx; padding: 0 12rpx;
-  box-sizing: border-box;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 24rpx; text-align: center;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 100%; box-sizing: border-box; padding: 4rpx 12rpx; border-radius: 6rpx;
+  font-size: 20rpx; line-height: 1.45; color: #1E5090; background: #E8F0FE;
+  white-space: normal; overflow-wrap: anywhere;
 }
 .ind-scroll .grid-item.grid-active { background: linear-gradient(135deg,#FBFAF6,#D9D4C7) !important; color: #0C2A4D !important; }
-.industry-tags .industry-mini-tag { font-size: 20rpx !important; color: #1E5090 !important; background: #E8F0FE !important; padding: 4rpx 12rpx !important; }
 
+.location-options { max-height: 42vh; }
+.park-options-tall { height: 42vh; }
+.location-grid .grid-item {
+  min-height: 68rpx; padding: 10rpx 6rpx; line-height: 1.35;
+  display: flex; align-items: center; justify-content: center;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.park-grid .grid-item { width: 48%; padding: 12rpx 10rpx; }
 
 .admin-badge {
   background: #C04040; color: #FFF;

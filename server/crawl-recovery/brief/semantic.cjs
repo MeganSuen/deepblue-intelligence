@@ -7,14 +7,19 @@ const SYNTH_CONTRACTS = freeze({
 });
 const METHODS = freeze({ rankCategory:'ranking', synthesizePolicy:'categorySynth', synthesizePeer:'categorySynth', synthesizeIndustry:'categorySynth', analyzeManagement:'management', analyzeResearcher:'researcher', analyzeMarketing:'marketing', generateBullets:'bullets', evaluatePolicyStage2:'retagDryRun', evaluatePeerStage2:'retagDryRun', evaluateIndustryStage2:'retagDryRun', generateTags:'retagDryRun' });
 function citations(value, allowed) { unique(value); check(value.length>0 && value.every(id=>allowed.includes(id)), 'INVALID_CITATION'); return value; }
-async function synthesize(category, items, call) {
+async function synthesize(category, items, call, { combinedRoles = false } = {}) {
   if (!items.length) return {card:null,roles:Object.fromEntries(ROLES.map(r=>[r,'MISSING']))};
   const contract=SYNTH_CONTRACTS[category], ids=items.map(r=>r._id);
-  const result=await call(contract.method,{category,items,contract});
+  const result=await call(contract.method,{category,items,contract,...(combinedRoles && { roles:ROLES })});
   check(result && contract.facts.every(k=>typeof result.facts?.[k]==='string' && result.facts[k].length>0) && contract.checks.every(k=>result.assessment?.[k]===true), 'SYNTH_CONTRACT_INVALID');
   citations(result.sourceIds,ids);
   const card={title:text(result.title),summary:text(result.summary),detail:text(result.detail),aiAnalysis:{}};
   const roles={}; const failures=[];
+  if (combinedRoles) {
+    for (const role of ROLES) card.aiAnalysis[role] = text(result.aiAnalysis?.[role]?.trim());
+    check(new Set(Object.values(card.aiAnalysis)).size === ROLES.length, 'ROLE_CONTRACT_INVALID');
+    return {card,roles:Object.fromEntries(ROLES.map(role=>[role,'SUCCESS']))};
+  }
   for (const [i,method] of ['analyzeManagement','analyzeResearcher','analyzeMarketing'].entries()) {
     const role=ROLES[i];
     try { const out=await call(method,{category,items,synth:{...card,aiAnalysis:undefined},perspective:role});

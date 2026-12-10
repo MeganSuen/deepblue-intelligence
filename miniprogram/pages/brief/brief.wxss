@@ -1,18 +1,16 @@
 .bf-page { min-height: 100vh; background: #0B2748; }
 .bf-topbar { background: #0B2748; }
-.bf-bar { display: flex; align-items: center; padding: 0 24rpx; }
+.bf-nav { display: flex; align-items: center; padding: 0 24rpx; }
 .bf-back { font-size: 28rpx; color: rgba(255,255,255,0.85); }
 
 .bf-head { padding: 12rpx 40rpx 16rpx; color: #FFFFFF; }
-.bf-head-r1 { display: flex; align-items: center; justify-content: space-between; }
 .bf-head-r2 { display: flex; align-items: baseline; justify-content: space-between; gap: 18rpx; margin: 8rpx 0 4rpx; }
 .bf-head-r2 .bf-date { white-space: nowrap; }
 .bf-key-points { margin-bottom: 18rpx; }
 .bf-key-point { display: flex; align-items: baseline; gap: 12rpx; margin-top: 14rpx; }
 .bf-key-text { flex: 1; min-width: 0; color: #4f5b6b; font-size: 25rpx; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-.bf-kicker { font-size: 21rpx; letter-spacing: 5rpx; color: #E8C77A; font-weight: 600; }
 .bf-dl { flex: none; font-size: 24rpx; color: #0B2748; font-weight: 700; background: linear-gradient(135deg, #F2EAD2, #E8C77A); padding: 10rpx 24rpx; border-radius: 40rpx; }
-.bf-h1 { flex: none; font-size: 44rpx; font-weight: 700; }
+.bf-h1 { flex: none; font-size: 38rpx; font-weight: 700; }
 .bf-date { flex: 1; text-align: right; font-size: 24rpx; color: rgba(255,255,255,0.6); margin-left: 20rpx; }
 
 .bf-stats { margin: 0 32rpx; padding-bottom: 18rpx; }
@@ -45,7 +43,7 @@
 .bf-syn-h3 { font-size: 32rpx; font-weight: 700; line-height: 1.45; color: #14253B; padding-right: 36rpx; }
 .bf-syn-p { font-size: 25rpx; line-height: 1.6; color: #4F5B6B; margin-top: 14rpx; }
 .bf-src { display: flex; align-items: center; justify-content: space-between; margin-top: 20rpx; padding-top: 18rpx; border-top: 1rpx dashed #E2E6EE; }
-.bf-from { flex: 1; font-size: 22rpx; color: #97A1B0; margin-right: 16rpx; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bf-from { flex: 1; min-width: 0; font-size: 22rpx; color: #97A1B0; margin-right: 16rpx; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .bf-open { flex: none; font-size: 23rpx; color: #2C5B96; font-weight: 600; background: #EEF3FA; padding: 10rpx 20rpx; border-radius: 32rpx; }
 .bf-go { position: absolute; right: 26rpx; top: 28rpx; font-size: 30rpx; color: #B6C0CD; }
 .bf-tip { text-align: center; font-size: 21rpx; color: #AAB3C0; margin-top: 8rpx; }

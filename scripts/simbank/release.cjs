@@ -7,7 +7,8 @@ const { createHash } = require('node:crypto');
 const packageId = 'shanghai-tech-bank';
 const schemaVersion = '3.1.0';
 const digestPattern = /^[a-f0-9]{64}$/;
-const scope = 'owner_authorized_local_projects_read_only';
+const localPublication = Object.freeze({ scope: 'owner_authorized_local_projects_read_only', stage: 'local_validated' });
+const cloudPublication = Object.freeze({ scope: 'private_cvm_authorized_projects_read_only', stage: 'cloud_validated' });
 const paths = Object.freeze({
   search: 'retrieval/search.py',
   chunks: 'retrieval/chunks.json',
@@ -56,8 +57,20 @@ function readBounded(file, limit) {
   }
 }
 
-function discover(kbRoot) {
-  const root = path.resolve(kbRoot);
+function cloudBundleRoot(final) {
+  const base = path.dirname(final);
+  requireCondition(path.basename(final) === 'FINAL' && fs.realpathSync(base) === base &&
+    fs.lstatSync(final).isSymbolicLink(), 'UNSAFE_CLOUD_KB_POINTER');
+  const target = path.resolve(base, fs.readlinkSync(final));
+  const relative = path.relative(base, target);
+  requireCondition(/^releases\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\/bundle\/FINAL$/.test(relative), 'UNSAFE_CLOUD_KB_POINTER');
+  return inside(base, relative, true);
+}
+
+function discover(kbRoot, { cloud = false } = {}) {
+  const requested = path.resolve(kbRoot);
+  const { scope, stage } = cloud ? cloudPublication : localPublication;
+  const root = cloud ? cloudBundleRoot(requested) : requested;
   requireCondition(fs.realpathSync(root) === root && fs.lstatSync(root).isDirectory(), 'UNSAFE_KB_ROOT');
   const rootRead = (relative, cap = 256 * 1024) => readBounded(inside(root, relative), cap);
   const currentBytes = rootRead('CURRENT.json');
@@ -70,7 +83,7 @@ function discover(kbRoot) {
     entry.current_entry === 'CURRENT.json' && entry.knowledge_attribute === 'fictional_simulation', 'WRONG_KB_PACKAGE');
   requireCondition(current.consume_scope === scope && entry.consume_scope === scope &&
     current.publication_status === 'approved_for_scope' && entry.publication_status === current.publication_status &&
-    current.stage === 'local_validated' && entry.stage === current.stage, 'KB_SCOPE_NOT_APPROVED');
+    current.stage === stage && entry.stage === current.stage, 'KB_SCOPE_NOT_APPROVED');
   requireCondition(typeof current.knowledge_version === 'string' && /^\d+\.\d+\.\d+$/.test(current.knowledge_version) &&
     entry.current_version === current.knowledge_version && entry.schema_version === schemaVersion &&
     current.schema_version === schemaVersion, 'KB_VERSION_OR_SCHEMA_MISMATCH');
@@ -106,7 +119,7 @@ function discover(kbRoot) {
     return { file, bytes };
   }
   function verify() {
-    requireCondition(rootRead('CURRENT.json').equals(currentBytes) &&
+    requireCondition(fs.realpathSync(root) === root && rootRead('CURRENT.json').equals(currentBytes) &&
       rootRead('KNOWLEDGE_CATALOG.json').equals(catalogBytes) &&
       rootRead(current.manifest).equals(manifestBytes), 'KB_RELEASE_CHANGED');
     for (const relative of used.keys()) asset(relative);

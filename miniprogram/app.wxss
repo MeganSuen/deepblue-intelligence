@@ -22,6 +22,11 @@ page {
 .gate-dolphin { width: 260rpx; height: 260rpx; margin-bottom: 40rpx; }
 .gate-title { font-size: 34rpx; font-weight: 600; color: #0F2A4A; margin-bottom: 24rpx; }
 .gate-text { font-size: 26rpx; color: #666; text-align: center; line-height: 2; }
+.cloud-data-status {
+  margin: 32rpx 24rpx; padding: 24rpx;
+  border-radius: 12rpx; background: #faf7ee;
+  color: #294560; font-size: 28rpx; text-align: center;
+}
 
 /* ====== 通用头部 ====== */
 .page-header {
@@ -103,7 +108,21 @@ page {
 
 .review-detail-link { margin-left: auto; padding: 12rpx 20rpx; color: #27517d; font-size: 26rpx; }
 .favorite-control { flex: none; font-size: 38rpx; line-height: 1; padding: 10rpx 14rpx; }
+.card-bottom .meta { flex: 1; min-width: 0; }
+.card-bottom .meta-source { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-bottom .meta-time { flex: none; white-space: nowrap; }
+.card-bottom .actions { display: flex; align-items: center; gap: 8rpx; flex-shrink: 0; }
+.lightning { display: flex; align-items: center; justify-content: center; flex: none; min-width: 48rpx; height: 52rpx; color: #E8842C; font-size: 30rpx; line-height: 1; }
+.lightning:active { opacity: 0.6; }
 .detail-header .detail-actions { display: flex; align-items: center; }
+
+.detail-panel .detail-title { overflow-wrap: anywhere; }
+.detail-panel .detail-time { display: flex; align-items: baseline; gap: 8rpx; }
+.detail-time-source { min-width: 0; overflow-wrap: anywhere; }
+.detail-time-date { flex: none; white-space: nowrap; }
+
+.md-table-scroll { width: 100%; }
+.md-table-scroll .md-th, .md-table-scroll .md-td { min-width: 0; box-sizing: border-box; overflow-wrap: anywhere; }
 
 .archive-detail { margin: 12rpx 0 24rpx; font-size: 24rpx; line-height: 1.55; color: #50647b; overflow-wrap: anywhere; }
 .archive-associations { margin-top: 10rpx; }

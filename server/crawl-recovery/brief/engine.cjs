@@ -25,34 +25,42 @@ function validateDocument(doc, rows) {
   }
   unique(all);
 }
+async function buildBrief(snapshot, previous, call, now, options = {}) {
+  const { force } = options;
+  const featured={},pool={};
+  for(const cat of CATEGORIES) {
+    const rows=candidates(snapshot.cards.filter(r=>categoryOf(r)===cat),cat,now,options);
+    pool[cat]=rows.length>5?rankedPool(rows,(await call('rankCategory',{category:cat,candidates:rows,max:10,themeIndustries:options.themeIndustries||[],contract:{deduplicateSameEvent:true,retainThemeInTop5WhenPresent:cat==='行业'}})).keep):rows;
+    featured[cat]=pool[cat].slice(0,5);
+    if(cat==='行业' && rows.some(r=>(r.industries||[]).some(i=>(options.themeIndustries||[]).includes(i)))) check(featured[cat].some(r=>(r.industries||[]).some(i=>(options.themeIndustries||[]).includes(i))),'THEME_DIVERSITY_INVALID');
+  }
+  const ids=groups=>Object.fromEntries(CATEGORIES.map(c=>[c,groups[c].map(r=>r._id)]));
+  const featuredIds=ids(featured), poolIds=ids(pool);
+  // Legacy ordering: scoring + ranking ALWAYS precede the ordered-ID comparison.
+  const old=previous;
+  const unchanged=old?.featured && old?.pool && CATEGORIES.every(c=>Array.isArray(old.featured[c]) && old.featured[c].length===featuredIds[c].length && old.featured[c].every((id,i)=>id===featuredIds[c][i]));
+  if(unchanged && !force) return {skipped:true,date:snapshot.date,stats:snapshot.stats,featured:featuredIds,pool:poolIds};
+  const synthCards={},roleStatus={};
+  for(const cat of CATEGORIES) {const result=await synthesize(cat,featured[cat],call,options);synthCards[cat]=result.card;roleStatus[cat]=result.roles;}
+  const briefBullets=await bulletsFor(featured,synthCards,call);
+  const document={date:snapshot.date,stats:snapshot.stats,featured:featuredIds,pool:poolIds,synthCards,briefBullets,updatedAt:{futureServerDate:true}};
+  validateDocument(document,snapshot.cards);
+  return {skipped:false,document,roleStatus};
+}
 function createBriefService(ports={}, options={}) {
   const guard=createGuard(ports);
   async function generate(input) {
     return guard.run('brief.ai',input,async({call,now,actor})=>{
       schema.fields(input,['requestId','date','force']); check(input.force===undefined || typeof input.force==='boolean');
       const snap=snapshotOf(ports), snapshot=inputSnapshot(snap.rows,{date:input.date,complete:snap.complete});
-      const featured={},pool={};
-      for(const cat of CATEGORIES) {
-        const rows=candidates(snapshot.cards.filter(r=>categoryOf(r)===cat),cat,now,options);
-        pool[cat]=rows.length>5?rankedPool(rows,(await call('rankCategory',{category:cat,candidates:rows,max:10,themeIndustries:options.themeIndustries||[],contract:{deduplicateSameEvent:true,retainThemeInTop5WhenPresent:cat==='行业'}})).keep):rows;
-        featured[cat]=pool[cat].slice(0,5);
-        if(cat==='行业' && rows.some(r=>(r.industries||[]).some(i=>(options.themeIndustries||[]).includes(i)))) check(featured[cat].some(r=>(r.industries||[]).some(i=>(options.themeIndustries||[]).includes(i))),'THEME_DIVERSITY_INVALID');
-      }
-      const ids=groups=>Object.fromEntries(CATEGORIES.map(c=>[c,groups[c].map(r=>r._id)]));
-      const featuredIds=ids(featured), poolIds=ids(pool), existing=snap.briefs.find(b=>b._id===snapshot.date);
-      // Legacy ordering: scoring + ranking ALWAYS precede the ordered-ID comparison.
-      const old=existing?.document;
-      const unchanged=old?.featured && old?.pool && CATEGORIES.every(c=>Array.isArray(old.featured[c]) && old.featured[c].length===featuredIds[c].length && old.featured[c].every((id,i)=>id===featuredIds[c][i]));
-      if(unchanged && !input.force) return {skipped:true,date:snapshot.date,stats:snapshot.stats,featured:featuredIds,pool:poolIds};
-      const synthCards={},roleStatus={};
-      for(const cat of CATEGORIES) {const result=await synthesize(cat,featured[cat],call);synthCards[cat]=result.card;roleStatus[cat]=result.roles;}
-      const briefBullets=await bulletsFor(featured,synthCards,call);
-      const document={date:snapshot.date,stats:snapshot.stats,featured:featuredIds,pool:poolIds,synthCards,briefBullets,updatedAt:{futureServerDate:true}};
-      validateDocument(document,snapshot.cards);
+      const previous=snap.briefs.find(b=>b._id===snapshot.date)?.document;
+      const result=await buildBrief(snapshot,previous,call,now,{...options,force:input.force});
+      if(result.skipped) return result;
+      const {document,roleStatus}=result;
       const plan=atomicPlan({kind:'DailyBriefWritePlan',id:input.requestId,epoch:snap.epoch,reads:readsFor(snap,snapshot.date,ports),mutations:[{table:'brief',id:snapshot.date,operation:'SET',after:document}],actor,createdAt:now},ports.hash);
       return {skipped:false,plan,document,roleStatus};
     },{budget:options.budget});
   }
   return Object.freeze({generate});
 }
-module.exports={createBriefService,snapshotOf,readsFor,validateDocument};
+module.exports={createBriefService,snapshotOf,readsFor,validateDocument,buildBrief};

@@ -12,7 +12,9 @@ const activeDataset = path.join(mini, 'demo-data/active-dataset.js');
 const activeMarketing = path.join(mini, 'demo-data/active-marketing.js');
 const activeEnrichment = path.join(mini, 'demo-data/active-enrichment.js');
 const legacyMarketing = path.join(mini, 'demo-data/active-legacy-marketing.js');
-const names = ['intel', 'brief', 'source', 'marketing', 'profile', 'review', 'favorites', 'about'];
+const productDetails = path.join(mini, 'demo-data/active-product-details.js');
+const agentAccess = path.join(mini, 'demo-data/active-agent.js');
+const names = ['intel', 'brief', 'agent', 'source', 'marketing', 'profile', 'review', 'favorites', 'about', 'welcome', 'monitor'];
 const routes = names.map(name => 'pages/' + name + '/' + name);
 const read = rel => fs.readFileSync(path.join(mini, rel), 'utf8');
 const config = JSON.parse(read('app.json'));
@@ -20,7 +22,7 @@ const nativeMethods = [
   'getWindowInfo', 'getMenuButtonBoundingClientRect', 'createSelectorQuery',
   'showToast', 'showModal', 'navigateTo', 'switchTab', 'navigateBack', 'setClipboardData'
 ];
-const nativeElements = new Set(['page-meta', 'view', 'block', 'text', 'image', 'input', 'scroll-view', 'picker', 'textarea', 'template']);
+const nativeElements = new Set(['page-meta', 'view', 'block', 'text', 'image', 'input', 'scroll-view', 'picker', 'textarea', 'template', 'button']);
 const directions = new Set(['browse', 'back', 'tab']);
 
 function modulePath(parent, request) {
@@ -28,18 +30,20 @@ function modulePath(parent, request) {
   const candidate = path.resolve(path.dirname(parent), request);
   const file = candidate.endsWith('.js') ? candidate : candidate + '.js';
   assert(file.startsWith(mini + path.sep), 'Module escaped the mini program');
-  assert([activeDataset, activeMarketing, activeEnrichment, legacyMarketing].includes(file) || fs.statSync(file).isFile(), 'Missing local module ' + request);
+  assert([activeDataset, activeMarketing, activeEnrichment, legacyMarketing, productDetails, agentAccess].includes(file) || fs.statSync(file).isFile(), 'Missing local module ' + request);
   return file;
 }
 
-function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOverride, legacyOverride) {
+function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOverride, legacyOverride, cityParksOverride) {
   const modules = new Map();
   const definitions = new Map();
   const calls = [];
   const forbidden = [];
+  const intervals = new Set();
   const stack = ['/' + routes[0]];
   let app, loadingPage;
   const actions = {
+    getDeviceInfo: () => ({ platform: cityParksOverride ? 'devtools' : 'ios' }),
     getWindowInfo: () => ({ statusBarHeight: 24, windowHeight: 800 }),
     getMenuButtonBoundingClientRect: () => ({ bottom: 64 }),
     createSelectorQuery() {
@@ -50,18 +54,27 @@ function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOve
           selected.push(selector);
           return { boundingClientRect: () => query };
         },
+        selectAll() { selected.push(null); return { fields: () => query }; },
         exec(callback) {
-          callback(selected.map(selector => selector === '.page-header' ? { bottom: 112 } : { height: 240 }));
+          callback(selected.map(selector => selector === null ? [] : selector === '.page-header' ? { bottom: 112 } : { height: 240 }));
         }
       };
       return query;
     },
     setClipboardData({ data }) { calls.push({ kind: 'clipboard', data }); },
     showToast({ title }) { calls.push({ kind: 'toast', title }); },
-    showModal({ success }) { calls.push({ kind: 'modal' }); success({ confirm: true }); },
+    showModal({ title, content, showCancel, success }) {
+      calls.push({ kind: 'modal', title, content, showCancel });
+      if (success) success({ confirm: true });
+    },
     navigateTo({ url }) { record('browse', url); stack.push(url); },
     switchTab({ url }) { record('tab', url); stack.splice(0, stack.length, url); },
     navigateBack({ delta }) { assert.equal(delta, 1); stack.pop(); record('back', stack.at(-1)); }
+  };
+  if (cityParksOverride) actions.getStorageSync = key => {
+    assert.equal(key, 'deepblue:city-parks:2026-08-14');
+    calls.push({ kind: 'city-parks-read' });
+    return cityParksOverride;
   };
   const wx = new Proxy(actions, {
     get(target, key) {
@@ -81,13 +94,16 @@ function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOve
   }
 
   const context = vm.createContext({
-    wx, Date: clock, App(definition) { app = definition; },
+    wx, Date: clock, setInterval(callback) { intervals.add(callback); return callback; },
+    clearInterval(callback) { intervals.delete(callback); }, App(definition) { app = definition; },
     Page(definition) { definitions.set(loadingPage, definition); },
     getCurrentPages: () => stack.slice()
   }, { codeGeneration: { strings: false, wasm: false } });
 
   function load(file) {
     if (modules.has(file)) return modules.get(file).exports;
+    if (file === agentAccess) throw new Error('Missing agent pairing in offline fixture');
+    if (file === productDetails) throw new Error('Missing optional product description fixture');
     if (file === legacyMarketing && legacyOverride === undefined) throw new Error('Missing legacy marketing fixture');
     if (file === activeEnrichment && enrichmentOverride === undefined) throw new Error('Missing local enrichment fixture');
     if (file === activeMarketing && marketingOverride === undefined) throw new Error('Missing local marketing fixture');
@@ -129,7 +145,8 @@ function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOve
     return instance;
   }
 
-  return { calls, forbidden, app, api, adapter, page, definition, wx,
+  return { calls, forbidden, app, api, adapter, page, definition, wx, intervals,
+    transport: load(path.join(mini, 'utils/agent-transport.js')),
     input: value => vm.runInContext('JSON.parse(' + JSON.stringify(JSON.stringify(value)) + ')', context) };
 }
 
@@ -171,10 +188,10 @@ function checkAsset(filename, specifier) {
   assert(resolved.startsWith(mini + path.sep) && fs.statSync(resolved).isFile(), 'Missing local resource ' + specifier);
 }
 
-test('app registers eight pages, including favorites, about and review, and retains three tabs', () => {
+test('app registers the restored welcome page and retains three tabs', () => {
   assert.deepEqual(config.pages, routes);
-  assert.equal(config.window.navigationBarTitleText, '科技金融情报智能体');
-  assert.deepEqual(config.tabBar.list.map(item => item.pagePath), [routes[0], routes[3], routes[4]]);
+  assert.equal(config.window.navigationBarTitleText, '深蓝智研');
+  assert.deepEqual(config.tabBar.list.map(item => item.pagePath), ['pages/intel/intel', 'pages/marketing/marketing', 'pages/profile/profile']);
   const files = new Set();
   for (const name of names) for (const ext of ['js', 'json', 'wxml', 'wxss']) files.add('pages/' + name + '/' + name + '.' + ext);
   for (const file of ['app.js', 'app.json', 'app.wxss', 'sitemap.json']) files.add(file);
@@ -197,7 +214,7 @@ test('all native WXML events match page methods and resource dependencies resolv
     const xml = inspectTemplate(name, h.definition(name));
     const xmlPath = path.join(mini, 'pages', name, name + '.wxml');
     for (const [, specifier] of xml.matchAll(/\bsrc="([^"]+)"/g)) {
-      if (specifier.startsWith('{{')) assert(['{{brandLogo}}', '{{emptyImage}}', '{{briefVM.background}}', '{{starIcon}}', '{{aboutIcon}}'].includes(specifier));
+      if (specifier.startsWith('{{')) assert(['{{brandLogo}}', '{{welcomeImage}}', '{{thinkingImage}}', '{{emptyImage}}', '{{homeBriefBackground || briefVM.background}}', '{{starIcon}}', '{{aboutIcon}}'].includes(specifier));
       else checkAsset(xmlPath, specifier);
     }
     assert(read('pages/' + name + '/' + name + '.wxss').trim());
@@ -230,10 +247,9 @@ test('app launch is synthetic, performs no native I/O, and relaunch resets all c
 test('intel filters categories, importance, search and industries and opens a detail', () => {
   const h = harness();
   const page = h.page('intel');
-  assert.equal(page.data.totalPages, 2);
+  assert.equal(page.data.totalPages, 1);
   assert.equal(page.data.briefVM.total, 7);
-  page.onNextPage();
-  assert.equal(page.data.intelList.length, 1);
+  assert.equal(page.data.intelList.length, 7);
   page.onCategoryTap(tap({ cat: '同业' }));
   assert(page.data.intelList.length > 0 && page.data.intelList.every(item => item.category === '同业'));
   page.onCategoryTap(tap({ cat: '只看重要' }));
@@ -247,10 +263,427 @@ test('intel filters categories, importance, search and industries and opens a de
   page.closeDetail();
   assert.equal(page.data.showDetail, false);
   page.onSearchInput(input(''));
-  page.onThemeTap(tap({ theme: '人工智能' }));
-  assert(page.data.intelList.length > 0 && page.data.intelList.every(item => item.industries.includes('人工智能')));
+  const industryRows = h.api.listIntel(h.input({ industry: '人工智能' }));
+  assert(industryRows.length > 0 && industryRows.every(item => item.industries.includes('人工智能')));
   page.onBriefTap();
   assert.equal(lastCall(h, 'browse').url, '/pages/brief/brief');
+});
+
+test('home and sticky controls share the same tabs, with an unread indicator tied to visible items', () => {
+  const h = harness();
+  const home = h.page('intel');
+  const template = read('pages/intel/intel.wxml');
+  assert.equal([...template.matchAll(/<template is="intel-controls"/g)].length, 2);
+  assert.equal([...template.matchAll(/<template name="intel-controls"/g)].length, 1);
+  assert.match(template, /产业热点/);
+  assert.doesNotMatch(template, /onThemeTap|themeIndustries/);
+  assert.deepEqual(home.data.categories.map(tab => tab.label), ['最新', '要闻', '政策', '同业', '行业']);
+  assert.match(template, /<text class="brief-title">每日科创金融讯息<\/text>/);
+  const brief = read('pages/brief/brief.wxml');
+  assert.match(brief, /<text class="bf-h1">每日科创金融讯息<\/text>/);
+  assert.doesNotMatch(brief, /DAILY BRIEF/);
+  assert.equal(home.data.hasUnreadIntel, true);
+  home.onMainScroll({ detail: { scrollTop: 240 } });
+  assert(home.data.filterFixed);
+  home.onCategoryTap(tap({ cat: '只看重要' }));
+  assert(home.data.intelList.every(row => row.importance === 'important'));
+  home.onSearchInput(input('找不到的合成关键词'));
+  assert.equal(home.data.intelList.length, 0);
+  assert.equal(home.data.hasUnreadIntel, true);
+  for (const item of h.api.listIntel()) h.api.intelDetail(item._id);
+  home.onShow();
+  assert(!home.data.hasUnreadIntel);
+  home.onMainScroll({ detail: { scrollTop: 0 } });
+  assert(!home.data.filterFixed);
+});
+
+test('restored agent page stays unavailable without local pairing and never simulates a response', async () => {
+  const h = harness();
+  h.page('intel').onAgentEntry();
+  assert.equal(lastCall(h, 'browse').url, '/pages/agent/agent');
+  const agent = h.page('agent');
+  await Promise.resolve();
+  agent.onInput(input('问一个问题'));
+  agent.sendMessage();
+  assert.equal(agent.data.available, false);
+  assert.equal(agent.data.messages.length, 0);
+  assert.deepEqual(h.forbidden, []);
+});
+
+test('preset guide types locally and stays out of authorized chat, follow-up and lead state', async () => {
+  const h = harness();
+  h.page('intel').onAgentEntry();
+  const agent = h.page('agent');
+  await Promise.resolve();
+  assert.equal(agent.data.available, false);
+  assert.equal(agent.data.guideQuestion, '请告诉我如何使用深蓝智研？');
+  agent.onPresetGuide();
+  agent.onPresetGuide();
+  assert.equal(h.intervals.size, 1);
+  assert(agent.data.guide.typing);
+  assert.equal(agent.data.guide.parts.length, 0);
+  for (const tick of h.intervals) tick();
+  assert(agent.data.guide.parts[0].text.startsWith('你好'));
+  assert(agent.data.guide.typing);
+  for (let count = 0; count < 150 && h.intervals.size; count++) for (const tick of h.intervals) tick();
+  assert.equal(h.intervals.size, 0);
+  assert.equal(agent.data.guide.typing, false);
+  const table = agent.data.guide.parts.find(part => part.type === 'table');
+  assert.deepEqual(table.headers, ['板块', '能帮你做什么']);
+  assert.deepEqual(table.rows.map(row => row.cells[0]), ['📋 情报', '⚡ 营销', '💬 智能体']);
+  assert.deepEqual(agent.data.messages, []);
+  assert.equal(agent.priorId, undefined);
+  assert.deepEqual(h.forbidden, []);
+
+  agent.setData({ available: true });
+  const actions = [];
+  h.transport.run = (kind, request) => {
+    actions.push([kind, plain(request)]);
+    return { promise: Promise.resolve({ id: 'live-turn', answer: '已核验。', sources: [],
+      sections: [{ markdown: '已核验。', sources: [] }] }) };
+  };
+  agent.onFollowUp(tap({ id: 'offline-guide' }));
+  agent.onLeadFromReply(tap({ id: 'offline-guide' }));
+  assert.deepEqual(actions, []);
+  agent.onInput(input('新业务问题'));
+  agent.sendMessage();
+  await Promise.resolve();
+  assert.deepEqual(actions, [['chat', { question: '新业务问题', sourceId: '', settings: plain(h.api.settings()) }]]);
+  assert.deepEqual(agent.data.messages.map(row => row.id), ['live-turn']);
+});
+
+test('accepted turns consume the composer, while a pre-acceptance rejection retains its draft and quote', async t => {
+  for (const terminal of ['success', 'failure', 'cancel', 'rejected']) await t.test(terminal, async () => {
+    const { dataset } = historyMarketingFixture();
+    const h = harness(dataset);
+    if (terminal === 'success') h.transport.profile = () => 'cvm-test';
+    const sourceId = h.api.listIntel()[0]._id;
+    const question = '请核对项目的资金安排和可行服务';
+    const flush = () => new Promise(resolve => setImmediate(resolve));
+    let probes = 0, calls = 0, cancels = 0;
+    let settle, refresh, accept, preview;
+    h.transport.status = () => ++probes === 1
+      ? Promise.resolve({ modelReady: true, state: 'CONNECTED', knowledgeMatches: 2 })
+      : new Promise(resolve => { refresh = resolve; });
+    h.transport.run = (kind, request, onChunk, onAccepted) => {
+      calls++;
+      assert.equal(kind, 'chat');
+      assert.equal(request.sourceId, sourceId);
+      assert.equal(request.question, question);
+      accept = onAccepted;
+      preview = onChunk;
+      return {
+        promise: new Promise((resolve, reject) => { settle = { resolve, reject }; }),
+        cancel() { cancels++; }
+      };
+    };
+    h.api.navigate('agent', sourceId);
+    const agent = h.page('agent');
+    await flush();
+    assert.equal(agent.data.available, true);
+    agent.onInput(input(question));
+    agent.sendMessage();
+    assert.equal(calls, 1);
+    if (terminal !== 'rejected') {
+      accept({ historicalReplay: false });
+      assert.equal(agent.data.draft, '');
+      assert.equal(agent.data.quote, null);
+      assert.equal(agent.data.pendingTurn.quote._id, sourceId);
+      assert.equal(agent.data.scrollTarget, agent.data.pendingTurn.anchor);
+      const { scrollTarget, scrollTop } = agent.data;
+      preview('**先核实公开事实。**');
+      preview('\n\n- 联系企业财务负责人。');
+      assert(agent.data.previewParts.some(part => part.type === 'list-item'));
+      assert.equal(agent.data.messages.length, 0);
+      agent.copyReply(tap({ id: agent.data.pendingTurn.anchor }));
+      assert.equal(lastCall(h, 'clipboard'), undefined);
+      assert.equal(agent.data.scrollTarget, scrollTarget);
+      assert.equal(agent.data.scrollTop, scrollTop);
+    }
+    if (terminal === 'failure' || terminal === 'rejected') settle.reject(new Error('未交付回答。'));
+    if (terminal === 'cancel') {
+      agent.cancel();
+      assert.equal(probes, 1);
+      assert.equal(cancels, 1);
+      assert.equal(agent.data.available, false);
+    }
+    if (terminal === 'success' || terminal === 'cancel') settle.resolve({ id: 'turn-1', answer: '收到完整结果。', sources: [],
+      sections: [{ markdown: '收到完整结果。', sources: [] }] });
+    await flush();
+    assert.equal(probes, 2);
+    assert.equal(agent.data.messages.length, terminal === 'success' ? 1 : 0);
+    assert.deepEqual(agent.data.previewParts, []);
+    assert.equal(agent.data.available, false);
+    assert.equal(agent.data.canRetry, false);
+    agent.sendMessage();
+    agent.retry();
+    refresh({ modelReady: false, state: 'CONNECTED', knowledgeMatches: 2 });
+    await flush();
+    assert.equal(agent.data.available, false);
+    assert.equal(agent.data.canRetry, false);
+    assert.match(agent.data.notice, /授权已关闭或额度已用完/);
+    assert.equal(agent.data.draft, terminal === 'rejected' ? question : '');
+    assert.equal(agent.data.quote?._id, terminal === 'rejected' ? sourceId : undefined);
+    if (terminal === 'success') {
+      assert.equal(agent.data.messages[0].quote._id, sourceId);
+      assert.equal(agent.data.messages[0].profile, 'cvm-test');
+    }
+    agent.sendMessage();
+    agent.retry();
+    assert.equal(calls, 1);
+    assert.deepEqual(h.forbidden, []);
+  });
+  const template = read('pages/agent/agent.wxml');
+  assert.match(template, /wx:if="{{available && canRetry && \(!deepSelected \|\| deepReady\)}}"[^>]*bindtap="retry"/);
+  assert.match(template, /disabled="{{!\(deepSelected \? deepReady : standardReady\) \|\| !draft}}"[^>]*bindtap="sendMessage"/);
+});
+
+test('a failed turn can only offer manual retry when an updated session still has budget', async () => {
+  const { dataset } = historyMarketingFixture();
+  const h = harness(dataset);
+  let probes = 0, calls = 0;
+  h.transport.status = async () => {
+    probes++;
+    return { modelReady: true, state: 'CONNECTED', knowledgeMatches: 2 };
+  };
+  h.transport.run = (_kind, _request, _chunk, onAccepted) => {
+    calls++;
+    return { promise: Promise.resolve().then(() => {
+      onAccepted({ historicalReplay: false });
+      throw new Error('连接失败');
+    }) };
+  };
+  const agent = h.page('agent');
+  await new Promise(resolve => setImmediate(resolve));
+  agent.onInput(input('合成问题'));
+  agent.sendMessage();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(probes, 2);
+  assert.equal(calls, 1);
+  assert.equal(agent.data.available, true);
+  assert.equal(agent.data.canRetry, true);
+  agent.retry();
+  assert.equal(agent.data.draft, '合成问题');
+  assert.equal(calls, 1);
+});
+
+test('completed Agent replies reuse native Markdown and sources; mismatched bodies never enter the transcript', async () => {
+  const h = harness();
+  const agent = h.page('agent');
+  await Promise.resolve();
+  const { renderAnswer } = require('../../scripts/agent/answer.cjs');
+  const answer = '**按适用范围筛选。** "窗口"以公开细则为准。\n\n## 两类申报窗口\n| 项目 | 公告窗口 | 首个动作 |\n| --- | --- | --- |\n| **研发** | 30日 | 核对对象 |';
+  const { sections } = renderAnswer(answer, { intel: [], knowledge: [{ id: 'guide', title: '公开细则', text: '核对适用对象。' }] });
+  const sources = sections[0].sources;
+  let next = { id: 'policy-turn', answer, sections, sources };
+  h.transport.run = () => ({ promise: Promise.resolve(next) });
+  const send = async () => {
+    agent.setData({ available: true });
+    agent.onInput(input('怎样核对申报条件？'));
+    agent.sendMessage();
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  await send();
+  assert.equal(agent.data.messages.length, 1);
+  const { parts, citations } = agent.data.messages[0];
+  assert.equal(citations.length, sources.length);
+  assert(parts.some(part => part.type === 'heading'));
+  assert(parts.some(part => part.type === 'bold'));
+  const table = parts.find(part => part.type === 'table');
+  assert.deepEqual(table.headers.map(cell => cell.inlines[0].text), ['项目', '公告窗口', '首个动作']);
+  assert.deepEqual(table.rows[0].cells[0].inlines, [{ text: '研发', bold: true, segIdx: 0 }]);
+  assert.equal(agent.data.messages[0].referencesOpen, undefined);
+  agent.toggleReferences(tap({ id: 'policy-turn' }));
+  assert.equal(agent.data.messages[0].referencesOpen, true);
+  agent.toggleReferences(tap({ id: 'policy-turn' }));
+  assert.equal(agent.data.messages[0].referencesOpen, false);
+  agent.openKnowledge(tap({ message: 'policy-turn', id: sections[0].sources[0].id }));
+  assert.equal(lastCall(h, 'modal').content, sections[0].sources[0].excerpt);
+  agent.copyReply(tap({ id: 'policy-turn' }));
+  assert.equal(lastCall(h, 'clipboard').data, answer);
+  next = { ...next, id: 'mismatch', answer: '独立未校验正文。' };
+  await send();
+  assert.equal(agent.data.messages.length, 1);
+  assert.match(agent.data.error, /未收到通过校验/);
+  assert.deepEqual(h.forbidden, []);
+});
+
+test('completed reply controls stay visible while replay, closed authorization and stale context prevent actions', async () => {
+  const { dataset } = historyMarketingFixture();
+  const h = harness(dataset);
+  const sourceId = h.api.listIntel()[0]._id;
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  let replay = true, modelReady = true, probes = 0, chatRequests = 0;
+  h.transport.status = async () => {
+    probes++;
+    return { modelReady, historicalReplay: replay, state: 'CONNECTED', knowledgeMatches: 2 };
+  };
+  h.transport.run = (kind, _input, _chunk, accepted) => {
+    assert.equal(kind, 'chat');
+    return { promise: Promise.resolve().then(() => {
+      accepted({ historicalReplay: replay });
+      return { id: 'reply-' + ++chatRequests, contextVersion: h.transport.contextVersion(),
+        answer: '收到完整回答。', sections: [{ markdown: '收到完整回答。', sources: [] }], sources: [] };
+    }) };
+  };
+  h.api.navigate('agent', sourceId);
+  const agent = h.page('agent');
+  await flush();
+  agent.onInput(input('回放原问题'));
+  agent.sendMessage();
+  await flush();
+  assert.equal(agent.data.messages[0].sourceId, sourceId);
+  const noAction = async id => {
+    const before = [probes, chatRequests, h.calls.length];
+    agent.onFollowUp(tap({ id }));
+    agent.onLeadFromReply(tap({ id }));
+    await flush();
+    assert.deepEqual([probes, chatRequests, h.calls.length], before);
+    assert.equal(agent.data.quote, null);
+  };
+  await noAction('reply-1');
+  agent.copyReply(tap({ id: 'reply-1' }));
+  assert.equal(lastCall(h, 'clipboard').data, '收到完整回答。');
+
+  replay = false;
+  await agent.refreshAvailability();
+  await noAction('reply-1');
+  h.api.navigate('agent', sourceId);
+  agent.onShow();
+  await flush();
+  agent.onInput(input('正常引用问题'));
+  agent.sendMessage();
+  await flush();
+  assert.equal(agent.data.messages.at(-1).sourceId, sourceId);
+  modelReady = false;
+  await agent.refreshAvailability();
+  await noAction('reply-2');
+  modelReady = true;
+  await agent.refreshAvailability();
+  agent.clearQuote();
+  agent.onInput(input('正常独立问题'));
+  agent.sendMessage();
+  await flush();
+  assert.equal(agent.data.messages.at(-1).sourceId, '');
+  h.api.setOperatorMode(true);
+  submitReview(h, sourceId, 'rejected', ['LOW_QUALITY']);
+  await flush();
+  assert.deepEqual(agent.data.messages.map(message => message.id), ['reply-3']);
+  assert.notEqual(agent.data.messages[0].contextVersion, agent.data.contextVersion);
+  await noAction('reply-3');
+
+  const markup = read('pages/agent/agent.wxml');
+  const follow = markup.match(/<button[^>]+bindtap="onFollowUp"[^>]+>/)[0];
+  const lead = markup.match(/<button[^>]+bindtap="onLeadFromReply"[^>]+>/)[0];
+  assert.doesNotMatch(follow, /wx:if/);
+  assert.match(lead, /wx:if="{{item.sourceId}}"/);
+  for (const control of [follow, lead]) {
+    assert(control.includes('|| replayMode || item.historicalReplay || item.contextVersion !== contextVersion'));
+  }
+  assert(lead.includes('dailyQuota ? leadReady'));
+});
+
+test('ordinary sends resume the last turn, explicit quotes take priority, and clearing starts fresh', async () => {
+  const { dataset } = historyMarketingFixture();
+  const h = harness(dataset);
+  const sourceId = h.api.listIntel()[0]._id;
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  let historicalReplay = false, rejectNext = false;
+  const requests = [];
+  h.transport.status = async () => ({ modelReady: true, state: 'CONNECTED', knowledgeMatches: 2, historicalReplay });
+  h.transport.run = (_kind, input, _chunk, accepted) => {
+    requests.push(input);
+    const id = 'round-' + requests.length;
+    return { promise: Promise.resolve().then(() => {
+      if (rejectNext) throw Object.assign(new Error('旧会话已失效'), { code: 'SESSION_EXPIRED' });
+      accepted({ historicalReplay });
+      return { id, contextVersion: h.transport.contextVersion(), answer: '已有依据的回答。',
+        sections: [{ markdown: '已有依据的回答。', sources: [] }], sources: [] };
+    }) };
+  };
+  h.api.navigate('agent', sourceId);
+  const agent = h.page('agent');
+  await flush();
+  agent.onInput(input('原问题'));
+  agent.selectDeep();
+  agent.sendMessage();
+  assert.equal(requests.length, 0);
+  assert.equal(agent.data.draft, '原问题');
+  agent.selectStandard();
+  agent.sendMessage();
+  await flush();
+  const send = async (page, question) => {
+    page.onInput(input(question));
+    page.sendMessage();
+    await flush();
+    return requests.at(-1);
+  };
+  assert.equal(agent.data.quote, null);
+  await send(agent, '不点击追问的第二轮');
+  assert.equal(requests[1].priorId, 'round-1');
+  assert.equal(requests[1].sourceId, sourceId);
+  assert.equal(agent.data.messages[1].quote, null);
+  agent.onFollowUp(tap({ id: 'round-1' }));
+  assert.equal(agent.data.quote.title, '已有依据的回答。');
+  assert.equal((await send(agent, '显式追问第一轮')).priorId, 'round-1');
+  assert.equal(agent.data.messages[2].quote.priorId, 'round-1');
+  agent.onFollowUp(tap({ id: 'round-1' }));
+  agent.clearQuote();
+  const afterCancel = await send(agent, '取消引用后独立提问');
+  assert.equal(afterCancel.priorId, undefined);
+  assert.equal(afterCancel.sourceId, '');
+  historicalReplay = true;
+  await agent.refreshAvailability();
+  assert.equal((await send(agent, '历史原问题')).priorId, undefined);
+  agent.onFollowUp(tap({ id: 'round-5' }));
+  agent.onLeadFromReply(tap({ id: 'round-5' }));
+  assert.equal(agent.data.quote, null);
+  assert.equal(agent.data.messages.at(-1).historicalReplay, true);
+  assert.equal(agent.data.messages.at(-1).question, '历史原问题');
+  assert.equal(requests.length, 5);
+  agent.onUnload();
+  historicalReplay = false;
+  const reopened = h.page('agent');
+  await flush();
+  assert.deepEqual(reopened.data.messages.map(message => message.id), ['round-1', 'round-2', 'round-3', 'round-4']);
+  rejectNext = true;
+  assert.equal((await send(reopened, '本地会话刚过期')).priorId, 'round-4');
+  assert.equal(reopened.data.draft, '本地会话刚过期');
+  assert.equal(requests.length, 6);
+  rejectNext = false;
+  assert.equal((await send(reopened, '手动再次发送')).priorId, undefined);
+  h.transport.setReview([sourceId]);
+  await flush();
+  reopened.onFollowUp(tap({ id: 'round-7' }));
+  assert.equal(reopened.data.quote, null);
+  assert.equal((await send(reopened, '复核改变后提问')).priorId, undefined);
+  reopened.clearChat();
+  assert.deepEqual(reopened.data.messages, []);
+  assert.equal((await send(reopened, '清空后的新对话')).priorId, undefined);
+});
+
+test('clear, hide, back and unload settle the guide timer without carrying draft text into a new welcome', () => {
+  const h = harness();
+  h.page('intel').onAgentEntry();
+  const agent = h.page('agent');
+  agent.onPresetGuide();
+  agent.clearChat();
+  assert.equal(h.intervals.size, 0);
+  assert.equal(agent.data.guide, null);
+  agent.onPresetGuide();
+  agent.onHide();
+  assert.equal(h.intervals.size, 0);
+  assert.equal(agent.data.guide.typing, false);
+  agent.clearChat();
+  agent.onPresetGuide();
+  agent.onBack();
+  assert.equal(h.intervals.size, 0);
+  assert.equal(lastCall(h, 'back').url, '/pages/intel/intel');
+  agent.clearChat();
+  agent.onPresetGuide();
+  agent.onUnload();
+  assert.equal(h.intervals.size, 0);
+  assert.deepEqual(agent.data.messages, []);
 });
 
 test('brief shows three synthetic categories and switches the role analysis in the same card', () => {
@@ -354,6 +787,8 @@ test('profile persists only in-memory city, industries and role across the five 
   const page = h.page('profile');
   page.openCity();
   page.selectCity(tap({ v: '上海' }));
+  assert.equal(h.api.settings().city, '上海');
+  assert.equal(page.data.locationPicker, '');
   page.openRole();
   page.selectRole(tap({ v: '研究员' }));
   page.openIndustry();
@@ -362,7 +797,8 @@ test('profile persists only in-memory city, industries and role across the five 
   assert.deepEqual(plain(h.api.settings()), { city: '上海', district: '', parks: [], role: '研究员', industries: ['高端装备制造'], nickname: '' });
   const intel = h.page('intel');
   assert(intel.data.intelList.every(item => ['上海', '全国'].includes(item.city)));
-  assert.equal(intel.data.themeIndustries[0], '高端装备制造');
+  assert.deepEqual(plain(intel.data.categories).map(tab => tab.label), ['最新', '要闻', '政策', '同业', '行业']);
+  assert(h.api.industryTags.includes('高端装备制造'));
   assert.equal(h.page('brief').data.role, '研究员');
   page.openIndustry();
   page.toggleIndustry(tap({ v: '人工智能' }));
@@ -441,10 +877,6 @@ test('saved industries and immediate role changes rank actual home items, and cl
   const ids = () => home.data.intelList.map(row => row._id);
   const baseline = ids();
   assert.deepEqual(baseline.slice(0, 3), ['intel-peer-1', 'intel-policy-1', 'intel-industry-1']);
-  home.onNextPage();
-  home.onShow();
-  assert.equal(home.data.currentPage, 2);
-  assert.equal(home.data.intelList.length, 1);
   profile.openIndustry();
   profile.toggleIndustry(tap({ v: '集成电路' }));
   profile.saveIndustry();
@@ -503,7 +935,7 @@ test('ranker applies strict archive dates, city bonuses and deterministic date a
     ['a-two', 'z-three', '0-duplicate', 'b-none']);
 });
 
-test('home filters category, search, city and topic before slicing a globally ranked list without duplicates', () => {
+test('home filters city and search before paging, and the data API still filters category and industry', () => {
   const fixtures = require('../../miniprogram/demo-data/fixtures');
   const sample = fixtures.intel.find(row => row._id === 'intel-industry-1');
   const intel = Array.from({ length: 9 }, (_, i) => ({
@@ -517,16 +949,15 @@ test('home filters category, search, city and topic before slicing a globally ra
   const h = harness({ ...fixtures, intel, mode: 'SYNTHETIC' });
   h.api.saveSettings(h.input({ city: '上海', industries: ['人工智能'] }));
   const home = h.page('intel');
-  home.onThemeTap(tap({ theme: '集成电路' }));
   home.onSearchInput(input('分页'));
-  assert.equal(home.data.totalPages, 2);
+  assert.equal(home.data.totalPages, 1);
   const pageOne = home.data.intelList.map(row => row._id);
-  home.onNextPage();
-  const ids = [...pageOne, ...home.data.intelList.map(row => row._id)];
-  assert.deepEqual(ids, ['rank-8', 'bad-category', 'rank-7', 'rank-9', 'rank-2', 'rank-4', 'rank-6', 'rank-1', 'rank-3', 'rank-5']);
-  assert.equal(new Set(ids).size, 10);
+  const ids = Array.from(pageOne);
+  assert.deepEqual(ids.filter(id => id !== 'bad-topic'), ['rank-8', 'bad-category', 'rank-7', 'rank-9', 'rank-2', 'rank-4', 'rank-6', 'rank-1', 'rank-3', 'rank-5']);
+  assert(ids.includes('bad-topic'));
+  assert.equal(new Set(ids).size, 11);
   const filtered = h.api.listIntel(h.input({ category: '行业', industry: '集成电路', search: '分页' }));
-  assert.deepEqual(Array.from(filtered, row => row._id), ids.filter(id => id !== 'bad-category'));
+  assert.deepEqual(Array.from(filtered, row => row._id), ids.filter(id => !['bad-category', 'bad-topic'].includes(id)));
 });
 
 test('marketing uses source IDs, edits and ignores sample leads, and adopts once', () => {
@@ -638,6 +1069,97 @@ test('historical marketing cards and product details retain status, context and 
   assert.deepEqual(plain(h.api.getLead(equity._id).matches), plain(equity.matches));
 });
 
+test('lightning reuses pending leads by visible historical intel ID and rejects unauthorized or stale input', async () => {
+  const { dataset, marketing } = historyMarketingFixture();
+  const h = harness(dataset, marketing);
+  const home = h.page('intel');
+  const market = h.page('marketing');
+  const lead = marketing.leads[0];
+  const sourceId = lead.sourceIntelId;
+  home.onSearchInput(input(dataset.intel.find(item => item._id === sourceId).title));
+  assert(home.data.intelList.some(item => item._id === sourceId && item.hasLinkedLead));
+  assert.throws(() => h.api.navigate('marketing', 'rejected'), /暂无/);
+  market.onTabSwitch(tap({ tab: 'todos' }));
+  home.onLinkedLeadTap(tap({ id: sourceId }));
+  assert.equal(h.api.listLeads().length, 3);
+  assert.equal(lastCall(h, 'tab').url, '/pages/marketing/marketing');
+  market.onShow();
+  assert.equal(market.data.activeTab, 'leads');
+  assert.equal(market.data.leadSourceFilter, sourceId);
+  assert(market.data.displayLeads.length && market.data.displayLeads.every(item => item.sourceIntelId === sourceId));
+  assert.equal(h.api.listLeads().length, 3);
+  assert.equal(h.api.listTodos().length, 0);
+  market.onClearLeadSource();
+  assert.equal(market.data.displayLeads.length, 3);
+  home.onLinkedLeadTap(tap({ id: sourceId }));
+  h.api.setOperatorMode(true);
+  submitReview(h, sourceId, 'rejected');
+  market.onShow();
+  assert.equal(market.data.leadSourceFilter, '');
+  assert.throws(() => h.api.navigate('marketing', sourceId), /暂无/);
+  home.onShow();
+  assert(!home.data.intelList.some(item => item._id === sourceId));
+  await home.onLinkedLeadTap(tap({ id: sourceId }));
+  assert.equal(lastCall(h, 'toast').title, '该情报已不可查看');
+  const synth = harness();
+  assert.deepEqual(plain(synth.api.pendingLeadIntelIds()), []);
+  assert(!synth.page('intel').data.intelList.some(item => item.hasLinkedLead));
+  const unpaired = harness(dataset, marketing);
+  const withoutLead = dataset.intel.find(item => unpaired.api.intelAvailable(item._id) &&
+    !unpaired.api.pendingLeadIntelIds().includes(item._id));
+  assert(withoutLead);
+  await unpaired.page('intel').onLinkedLeadTap(tap({ id: withoutLead._id }));
+  assert.equal(lastCall(unpaired, 'toast').title, '即时生成新线索暂未开放');
+  assert.equal(unpaired.api.listLeads().length, 3);
+  assert.deepEqual(unpaired.forbidden, []);
+});
+
+test('a saved lightning lead opens marketing without asking for candidate confirmation', async () => {
+  const { dataset } = historyMarketingFixture();
+  const h = harness(dataset);
+  const sourceId = h.api.listIntel()[0]._id;
+  const home = h.page('intel');
+  let requests = 0;
+  const lead = h.input({ _id: 'live-' + 'a'.repeat(64), sourceIntelId: sourceId,
+    title: '合成沟通方向', description: '原情报提供线索', products: [], actionSuggestion: '先核实需求',
+    knowledge: { package_id: 'shanghai-tech-bank', knowledge_version: 'synthetic', manifest_sha256: 'b'.repeat(64) } });
+  h.transport.takeConfirmation = receipt => receipt === lead;
+  h.transport.status = async () => ({ leadReady: true });
+  h.transport.run = (kind, input) => {
+    assert.equal(kind, 'lead');
+    assert.equal(input.sourceId, sourceId);
+    assert.equal(input.priorId, undefined);
+    requests++;
+    return { promise: Promise.resolve({
+      lead, leadSaved: true,
+      leadReview: { status: 'direction_only' },
+      confirm() { assert.fail('Already saved lead must not call confirm'); }
+    }) };
+  };
+  h.wx.showModal = () => assert.fail('Saved lead must not ask the user to confirm');
+  await home.onLinkedLeadTap(tap({ id: sourceId }));
+  assert.equal(requests, 1);
+  assert.equal(lastCall(h, 'tab').url, '/pages/marketing/marketing');
+  assert.deepEqual(plain(h.api.pendingLeadIntelIds()), [sourceId]);
+});
+
+test('list, source and favorite views show stable-ID lightning in the card and shared detail without a visibility condition', () => {
+  for (const page of ['intel', 'source', 'favorites']) {
+    const list = read('pages/' + page + '/' + page + '.wxml');
+    assert.match(list, /catchtap="onFavoriteTap"[^>]*>[^<]+<\/text>\s*<text class="lightning"(?=[^>]*data-id="\{\{item\._id\}\}")(?=[^>]*catchtap="onLinkedLeadTap")(?![^>]*wx:if)/);
+    assert.match(list, /<include src="\.\.\/\.\.\/templates\/intel-detail\.wxml"/);
+  }
+  const detail = read('templates/intel-detail.wxml');
+  const header = detail.split('class="detail-scroll')[0];
+  assert.match(header, /catchtap="onFavoriteTap"[^>]*>[^<]+<\/text>\s*<text class="lightning"[^>]*data-id="\{\{detailItem\._id\}\}"[^>]*catchtap="onLinkedLeadTap"/);
+  assert.doesNotMatch(header, /onDetailAsk|onCopyIntel/);
+  assert.match(detail, /<\/scroll-view>\s*<view class="detail-tools">[\s\S]+复制全文[\s\S]+data-id="{{detailItem\._id}}" bindtap="onDetailAsk"[\s\S]+向深蓝提问[\s\S]+复制原文链接/);
+  const guideMarkup = read('pages/agent/agent.wxml').split('class="offline-guide"')[1].split('wx:for="{{messages}}"')[0];
+  assert.match(guideMarkup, /离线使用指南/);
+  assert.match(guideMarkup, /class="guide-table"/);
+  assert.doesNotMatch(guideMarkup, /onFollowUp|onLeadFromReply|retry/);
+});
+
 test('historical adoption links verified-output metadata to an editable in-memory verification todo exactly once', () => {
   const { dataset, marketing } = historyMarketingFixture();
   class LocalClock extends Date {
@@ -711,33 +1233,62 @@ test('adapter rejects unconnected workflow operations and any unregistered or ma
   for (const operation of ['generateLead', 'recomputeBrief', 'rejectIntel', 'demoteBrief', 'login', 'request', 'constructor', '__proto__']) {
     assert.throws(() => h.adapter.request(operation), /尚未接入/);
   }
-  for (const page of ['agent', 'webview', 'feedback', 'approval', 'https://example.invalid', '__proto__']) {
+  for (const page of ['webview', 'feedback', 'approval', 'https://example.invalid', '__proto__']) {
     assert.throws(() => h.api.navigate(page), /不在本地演示范围/);
   }
   assert.throws(() => h.api.navigate('source', '同业?external=1'), /不在本地演示范围/);
   assert.throws(() => h.api.navigate('intel', 'missing-id'), /不存在/);
+  assert.throws(() => h.api.navigate('agent', 'intel-policy-1'), /不可引用/);
+  assert.throws(() => h.api.storeAgentLead(h.input({ origin: 'agent' })), /未通过本地确认/);
   assert.throws(() => h.api.saveSettings(h.input({ isAdmin: true })), /不可修改/);
   assert.deepEqual(h.calls, []);
 });
 
-test('workspace code contains only the allowlisted local native calls and removes sensitive routes and configuration', () => {
+test('workspace code allows only the bounded local and phone transports and excludes private runtime configuration', () => {
   const forbidden = /\b(?:https?|wss?):\/\/|\bwx[a-f\d]{16}\b|REAL_INTEL_READONLY|INTEL_CLOUD_ENV|recovery-(?:transport|session)|\b(?:wsToken|wsUrl|envId|apiKey|secretId|cloudfunctionRoot)\b|上海银行|上银|Bank of Shanghai|bosc\.(?:cn|com)|本行|我行|行内|深蓝|内部体验|申请体验|科创投联贷|选择权贷款|远期共赢利息贷款|安企贷|孵化贷|@import\s+['"]https?/i;
-  const unconnected = /\/pages\/(?:agent|monitor|approval|webview|feedback|welcome)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
+  const unconnected = /\/pages\/(?:approval|webview|feedback)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
-    ![activeDataset, activeMarketing, activeEnrichment, legacyMarketing].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 49);
+    ![activeDataset, activeMarketing, activeEnrichment, legacyMarketing, productDetails, agentAccess].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
+  assert.equal(code.length, 66);
   assert(code.includes('demo-data/dataset.js'));
   assert(code.includes('utils/intel-ranking.js'));
+  assert(code.includes('utils/business-state.js'));
   for (const rel of code) {
     const value = read(rel);
-    const briefLabel = ['pages/intel/intel.wxml', 'pages/brief/brief.wxml'].includes(rel);
-    assert.doesNotMatch(briefLabel ? value.replace("historical ? '深蓝简报' : '每日简报'", '') : value, forbidden, rel);
+    const isTransport = rel === 'utils/agent-transport.js';
+    const isMobile = rel === 'utils/mobile-transport.js';
+    if (isTransport) assert.match(value, /const loopback = 'http:\/\/127\.0\.0\.1:17841'/);
+    if (isMobile) assert.match(value, /const enabled = isMobileOrigin\(endpoint\)/);
+    if (rel === 'utils/mobile-endpoint.js') assert.match(value, /module\.exports = '';/);
+    const withoutApprovedEndpoint = isTransport
+      ? value.replace('http://127.0.0.1:17841', '').replace('http://127.0.0.1:17843', '')
+      : value;
+    const knownBrand = rel.startsWith('pages/agent/') ? /深蓝智研|问深蓝|我是深蓝(?=[ ，])/g : /深蓝智研|问深蓝/g;
+    const approvedSource = rel === 'pages/welcome/welcome.wxss'
+      ? withoutApprovedEndpoint.replace('深蓝渐变背景', '渐变背景')
+      : rel === 'templates/intel-detail.wxml' ? withoutApprovedEndpoint.replace('向深蓝提问', '') : withoutApprovedEndpoint;
+    assert.doesNotMatch(approvedSource.replace(knownBrand, ''), forbidden, rel);
+    if (rel !== 'utils/business-state.js') assert.doesNotMatch(value, /\/pages\/agent\//, rel);
     assert.doesNotMatch(value, unconnected, rel);
-    if (rel !== 'utils/restore-demo-adapter.js') assert.doesNotMatch(value, /\/pages\/(?:review|favorites|about)\//, rel);
+    if (rel !== 'utils/business-state.js') assert.doesNotMatch(value, /\/pages\/(?:review|favorites|about)\//, rel);
     if (!rel.endsWith('.js')) continue;
     assert.doesNotMatch(value, /\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(|\bglobalThis\b|\bprocess\b|\bXMLHttpRequest\b|\bWebSocket\b|\bfetch\s*\(/, rel);
     const uses = [...value.matchAll(/\bwx\b/g)].map(match => value.slice(match.index).match(/^wx\s*\.\s*([a-zA-Z]\w*)/)?.[1]);
-    assert(uses.every(method => nativeMethods.includes(method)), 'Nonlocal native call in ' + rel);
+    const isGeography = rel === 'utils/intel-geography.js';
+    if (isGeography) {
+      assert.match(value, /platform !== 'devtools'/);
+      assert.equal((value.match(/wx\.getStorageSync\('/g) || []).length, 1);
+      assert.match(value, /getStorageSync\('deepblue:city-parks:2026-08-14'\)/);
+    }
+    if (isTransport) {
+      assert.match(value, /platform !== 'devtools'/);
+      assert.match(value, /wx.getStorageSync\('deepblue:cvm-preview'\)/);
+    }
+    assert(uses.every(method => nativeMethods.includes(method) || (rel === 'app.js' && method === 'reLaunch') ||
+      (rel === 'pages/welcome/welcome.js' && method === 'setStorageSync' && /setStorageSync\('deepblue_welcomed', true\)/.test(value)) ||
+      isTransport && ['request', 'getDeviceInfo', 'getStorageSync'].includes(method) ||
+      isMobile && ['request', 'login'].includes(method) ||
+      isGeography && ['getDeviceInfo', 'getStorageSync'].includes(method)), 'Nonlocal native call in ' + rel);
     const imports = [...value.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g)];
     assert.equal(imports.length, [...value.matchAll(/\brequire\s*\(/g)].length, rel + ' has a dynamic module load');
     for (const [, request] of imports) modulePath(path.join(mini, rel), request);
@@ -762,6 +1313,7 @@ test('home headlines use original card titles for each archive date and the full
     const original = archive.briefs.find(entry => entry.date === date);
     assert.equal(home.data.briefVM.dateLabel, date);
     assert.equal(home.data.briefVM.background, '/images/legacy-local/bg-' + (Number(date.slice(8)) % 7 + 1) + '.jpg');
+    assert.equal(home.data.homeBriefBackground, '/images/legacy-local/bg-1.jpg');
     assert.equal(home.data.briefVM.total, original.stats.total);
     assert.equal(home.data.briefVM.headlines[0].text, original.synthCards.政策.title);
     assert.equal(brief.data.vm.bullets[0].text, original.briefBullets.政策);
@@ -829,7 +1381,7 @@ test('the collection and a cached favorite detail cannot disclose a rejected rec
   assert.equal(favorites.data.detailItem, null);
 });
 
-test('about explains the archive and enables review separately from business role, with page and API guards', () => {
+test('public about explains the archive and the separate operator panel preserves review guards', () => {
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);
   const profile = h.page('profile'), home = h.page('intel');
@@ -837,8 +1389,11 @@ test('about explains the archive and enables review separately from business rol
   assert.equal(lastCall(h, 'browse').url, '/pages/about/about');
   const about = h.page('about');
   assert(about.data.historical);
-  assert.match(read('pages/about/about.wxml'), /模拟银行.*事后研判/);
-  assert.match(read('pages/about/about.wxml'), /本次运行中，重启后清空/);
+  assert.equal(about.data.title, '深蓝智研');
+  assert.match(read('pages/about/about.wxml'), /上海科技银行（模拟）为虚构银行/);
+  assert.match(read('pages/about/about.wxml'), /仅在本次本地体验期间保留/);
+  assert.match(read('pages/about/about.wxml'), /保存在已授权的云端账户中/);
+  assert.doesNotMatch(read('pages/about/about.wxml'), /运营演示/);
   const reviewPage = h.page('review', { id: 'policy-one' });
   assert.equal(reviewPage.data.operator, false);
   assert.deepEqual(reviewPage.data.items, []);
@@ -848,14 +1403,16 @@ test('about explains the archive and enables review separately from business rol
   assert.throws(() => h.api.setOperatorMode('true'), /无效/);
   for (const work of [() => h.api.navigate('review'), () => h.api.reviewList(), () => h.api.reviewDetail('policy-one'),
     () => h.api.submitReview(h.input({ id: 'policy-one', transition: 'rejected' }))]) {
-    assert.throws(work, /启用运营演示/);
+    assert.throws(work, /启用运营管理/);
   }
   profile.openNickname();
   profile.onNicknameInput(input('  新昵称  '));
   profile.saveNickname();
   assert.equal(profile.data.nickname, '新昵称');
   assert.equal(h.api.settings().nickname, '新昵称');
-  about.onToggleOperator();
+  profile.openOperatorPanel();
+  assert(profile.data.showOperatorPanel);
+  profile.toggleOperator();
   home.onShow();
   profile.onShow();
   assert(home.data.operator && profile.data.operator);
@@ -864,11 +1421,15 @@ test('about explains the archive and enables review separately from business rol
   reviewPage.onDetail(tap({ id: 'policy-one' }));
   assert(reviewPage.data.detail);
   const { session } = h.api.reviewDetail('policy-one');
-  about.onToggleOperator();
+  profile.openOperatorPanel();
+  assert(profile.data.showOperatorPanel);
+  profile.toggleOperator();
   reviewPage.onShow();
   assert(!reviewPage.data.operator && reviewPage.data.detail === null);
   assert.deepEqual(reviewPage.data.items, []);
-  about.onToggleOperator();
+  profile.openOperatorPanel();
+  assert(profile.data.showOperatorPanel);
+  profile.toggleOperator();
   assert.throws(() => h.api.submitReview(h.input({ id: 'policy-one', expectedState: 'pending',
     session, transition: 'rejected' })), /状态已更新/);
   h.app.onLaunch();
@@ -885,6 +1446,7 @@ test('the public app needs no private artwork, with local image bindings inactiv
     for (const key of keys) assert.equal(page.data[key], '');
   }
   assert.equal(intel.data.briefVM.background, '');
+  assert.equal(intel.data.homeBriefBackground, '');
   assert.equal(intel.data.briefVM.headlines.length, 3);
   assert.equal(h.api.operatorMode(), false);
   assert.deepEqual(h.forbidden, []);
@@ -1129,7 +1691,7 @@ test('historical pages retain original statistics and roles, reject inaccessible
   const intel = h.page('intel');
   assert.equal(intel.data.todayDate, input.date);
   assert.equal(intel.data.briefVM.total, 30);
-  assert(intel.data.themeIndustries.includes('养老科技'));
+  assert(h.api.industryTags.includes('养老科技'));
   assert(h.api.listIntel(h.input({})).some(row => row._id === 'excluded-theme'));
   assert(h.api.listIntel(h.input({})).some(row => row._id === 'demoted'));
   assert(h.api.listIntel(h.input({ industry: '养老科技' })).some(row => row._id === 'excluded-theme'));
@@ -1283,45 +1845,124 @@ test('archive weights affect feed order without modifying preference, brief sour
   page.onHotspotTap(tap({ industry: '大模型' }));
   assert.equal(page.data.activeHotspot, '大模型');
   assert.deepEqual(Array.from(page.data.intelList, row => row._id), ['policy-two']);
-  assert.throws(() => h.api.priorityIndustries(), /启用运营演示/);
+  page.toggleHotspotMenu(tap());
+  page.onHotspotTap(tap({ industry: '大模型' }));
+  assert.equal(page.data.activeHotspot, '大模型');
+  page.onCategoryTap(tap({ cat: '只看重要' }));
+  assert.equal(page.data.activeHotspot, '');
+  assert.equal(page.data.showThemeMenu, false);
+  assert.equal(page.data.currentPage, 1);
+  assert.throws(() => h.api.priorityIndustries(), /启用运营管理/);
   h.api.setOperatorMode(true);
   assert.deepEqual(plain(h.api.priorityIndustries()), [{ industry: '养老科技', weight: 7 }, { industry: '大模型', weight: 7 }]);
 });
 
-test('district and parks use exact city scope, reset dependent choices and retain national sources', () => {
+test('independent location pickers save single choices and discard unsaved park changes', () => {
   const { enrichmentFixture } = require('../history-preview/enrichment-fixture.cjs');
   const { dataset, data } = enrichmentFixture();
-  const h = harness(dataset, undefined, Date, data);
+  const cityParks = { 上海: { 示例西区: ['同名园'], 示例东区: ['同名园', '另一园', '无情报园'], 示例空区: [] },
+    北京: { 示例北区: ['同名园'] }, 天津: { 示例区: [] } };
+  const h = harness(dataset, undefined, Date, data, undefined, { cityParks });
   const ids = () => Array.from(h.api.listIntel(), row => row._id);
   const profile = h.page('profile');
   const home = h.page('intel');
-  profile.selectCity(tap({ v: '上海' }));
+
+  assert.deepEqual(profile.data.cities.slice(0, 4), ['全国', '上海', '北京', '天津']);
   profile.openDistrict();
-  assert.deepEqual(plain(profile.data.districts), ['示例东区', '示例西区']);
-  profile.selectDistrict(tap({ v: '示例东区' }));
-  assert(!ids().includes('pending-pool') && ids().includes('policy-one'));
-  assert(ids().includes('demoted'));
+  assert.equal(profile.data.locationPicker, '');
+  assert.equal(lastCall(h, 'toast').title, '请先选择所在城市');
   profile.openPark();
+  assert.equal(lastCall(h, 'toast').title, '请先选择所在城市');
+  profile.openCity();
+  assert.equal(profile.data.locationPicker, 'city');
+  assert.equal(h.api.settings().city, '全国');
+  profile.selectCity(tap({ v: '上海' }));
+  assert.equal(profile.data.locationPicker, '');
+  assert.equal(h.api.settings().city, '上海');
+  profile.openPark();
+  assert.equal(profile.data.locationPicker, '');
+  assert.equal(lastCall(h, 'toast').title, '请先选择所在区域');
+  profile.openDistrict();
+  assert.equal(profile.data.locationPicker, 'district');
+  assert.deepEqual(profile.data.districts, ['示例西区', '示例东区', '示例空区']);
+  profile.selectDistrict(tap({ v: '示例空区' }));
+  assert.equal(h.api.settings().district, '示例空区');
+  profile.openPark();
+  assert.equal(profile.data.locationPicker, '');
+  assert.equal(lastCall(h, 'toast').title, '所在区域暂无可选园区');
+
+  profile.openDistrict();
+  profile.selectDistrict(tap({ v: '示例东区' }));
+  profile.openPark();
+  assert.equal(profile.data.locationPicker, 'park');
+  assert.deepEqual(profile.data.parkOptions, ['同名园', '另一园', '无情报园']);
   profile.togglePark(tap({ v: '同名园' }));
   profile.togglePark(tap({ v: '另一园' }));
+  assert.deepEqual(profile.data.draftParks, ['同名园', '另一园']);
+  assert.deepEqual(plain(h.api.settings().parks), []);
+  profile.closePicker();
+  profile.openPark();
+  assert.deepEqual(profile.data.draftParks, []);
   profile.togglePark(tap({ v: '另一园' }));
-  profile.saveParks();
-  assert.deepEqual(plain(h.api.settings().parks), ['同名园']);
+  profile.onHide();
+  profile.openPark();
+  assert.deepEqual(profile.data.draftParks, []);
+  profile.togglePark(tap({ v: '无情报园' }));
+  profile.savePark();
+  assert.deepEqual(profile.data.selectedParks, ['无情报园']);
+  home.onShow();
+  assert(home.data.parkScopeEmpty);
+  assert(h.api.listIntel().length > 0);
+  assert(h.api.listIntel().every(item => item.city === '全国'));
+
+  profile.openPark();
+  profile.clearParks();
+  assert.deepEqual(profile.data.draftParks, []);
+  profile.togglePark(tap({ v: '同名园' }));
+  profile.savePark();
+  assert.deepEqual(profile.data.selectedParks, ['同名园']);
   assert(!ids().includes('policy-two') && !ids().includes('pending-pool') && ids().includes('policy-one'));
   home.setData({ currentPage: 2 });
   home.onShow();
   assert.equal(home.data.currentPage, 1);
+  assert(!home.data.parkScopeEmpty);
+  profile.openDistrict();
   profile.selectDistrict(tap({ v: '示例西区' }));
   assert.deepEqual(plain(h.api.settings().parks), []);
+  assert(ids().includes('pending-pool') && !ids().includes('policy-two'));
+  assert(h.api.listIntel().some(item => item.city === '全国'));
+  profile.openPark();
+  profile.togglePark(tap({ v: '同名园' }));
+  profile.savePark();
+  profile.openDistrict();
+  profile.selectDistrict(tap({ v: '示例西区' }));
+  assert.equal(h.api.settings().district, '');
+  assert.deepEqual(plain(h.api.settings().parks), []);
+  profile.openCity();
   profile.selectCity(tap({ v: '北京' }));
   assert.equal(h.api.settings().district, '');
   assert(!ids().includes('combined-city'));
   assert.throws(() => h.api.saveSettings(h.input({ district: '示例西区' })), /范围/);
   assert.deepEqual(Array.from(h.api.listIntel(h.input({ search: '示例器件公司' }))), []);
+  profile.openCity();
   profile.selectCity(tap({ v: '全国' }));
   for (const search of ['示例器件公司', '同名园', '合成发布者']) {
     assert(Array.from(h.api.listIntel(h.input({ search })), row => row._id).includes('policy-one'));
   }
+});
+
+test('historical lookups never infer area options from articles and synthetic mode ignores the private projection', () => {
+  const { enrichmentFixture } = require('../history-preview/enrichment-fixture.cjs');
+  const { dataset, data } = enrichmentFixture();
+  const historical = harness(dataset, undefined, Date, data);
+  historical.api.saveSettings(historical.input({ city: '上海' }));
+  assert.deepEqual(plain(historical.api.regionChoices().districts), []);
+  assert(historical.api.listIntel().some(item => item.district === '示例东区'));
+  const synthetic = harness(undefined, undefined, Date, undefined, undefined, { cityParks: { 字典测试市: { 示例区: ['仅私有园区'] } } });
+  assert.equal(synthetic.api.mode, 'SYNTHETIC');
+  assert(!synthetic.api.regionChoices().cities.includes('字典测试市'));
+  assert.equal(lastCall(synthetic, 'city-parks-read'), undefined);
+  assert.deepEqual(synthetic.forbidden, []);
 });
 
 test('copy actions share the visible ID gate across intel, source and favorites', () => {
@@ -1384,12 +2025,12 @@ test('same-event legacy advice shares one adoption with a verified official matc
   assert.equal(formal.origin, 'simbank');
   assert(formal.sameSourceUnconfirmed);
   assert(h.api.listLeads().some(item => item._id === rows[1]._id));
-  page.onLeadView(tap({ view: 'adopted' }));
-  assert.equal(page.data.displayLeads[0]._id, rows[2]._id);
+  assert.equal(h.api.listLeads('adopted')[0]._id, rows[2]._id);
+  assert(!page.data.displayLeads.some(lead => lead._id === rows[2]._id));
   assert.throws(() => h.api.getLead(rows[2]._id), /已处理/);
   assert.throws(() => h.api.adoptLead(rows[2]._id), /已处理/);
-  page.onLeadView(tap({ view: 'ignored' }));
-  assert.equal(page.data.displayLeads[0]._id, rows[3]._id);
+  assert.equal(h.api.listLeads('ignored')[0]._id, rows[3]._id);
+  assert(!page.data.displayLeads.some(lead => lead._id === rows[3]._id));
   assert.equal(h.api.listTodos().length, 0);
   const result = h.api.adoptLead(rows[0]._id);
   assert.equal(h.api.adoptLead(sim._id).outcome, 'ALREADY_ADOPTED');
@@ -1458,4 +2099,87 @@ test('manual historical todos remain available without any valid lead projection
   assert(!h.api.getTodo(todo._id).completed);
   page.onDeleteTodo(tap({ id: todo._id }));
   assert.equal(h.api.listTodos().length, 0);
+});
+
+test('marketing searches remain in the header and region entries guide users through city and district', () => {
+  const market = read('pages/marketing/marketing.wxml');
+  assert(market.indexOf('搜索线索') < market.indexOf('class="sub-tabs"'));
+  assert(market.indexOf('搜索待办') < market.indexOf('class="sub-tabs"'));
+  assert.doesNotMatch(market.slice(0, market.indexOf('class="lead-list"')), /历史已采纳|历史已忽略|onLeadView/);
+  const h = harness();
+  const profile = h.page('profile');
+  profile.openPark();
+  assert.equal(profile.data.locationPicker, '');
+  assert.equal(lastCall(h, 'toast').title, '请先选择所在城市');
+  profile.openDistrict();
+  assert.equal(profile.data.locationPicker, '');
+  assert.equal(lastCall(h, 'toast').title, '请先选择所在城市');
+  const profileMarkup = read('pages/profile/profile.wxml');
+  const settings = profileMarkup.slice(profileMarkup.indexOf('>个性化设置</text>'), profileMarkup.indexOf('>运营管理</text>'));
+  const rows = Array.from(settings.matchAll(/<text class="sr-label">(.*?)<\/text>/g), match => match[1]);
+  assert.deepEqual(rows, ['昵称', '我的角色', '所在城市', '所在区域', '关注行业', '关注园区']);
+  assert.equal((profileMarkup.match(/class="industry-tags"/g) || []).length, 2);
+  assert.deepEqual(Array.from(profileMarkup.matchAll(/locationPicker === '([^']+)'/g), m => m[1]), ['city', 'district', 'park']);
+  assert.doesNotMatch(profileMarkup, /关注区域|regionDraft|saveRegion/);
+});
+
+test('marketing cards render three business sections while retaining official evidence internally', () => {
+  const market = read('pages/marketing/marketing.wxml');
+  assert.deepEqual(Array.from(market.matchAll(/class="lc-label">([^<]+)/g), match => match[1]), ['线索', '产品', '推进']);
+  assert.doesNotMatch(market, /SimBank|旧版档案|历史字典命中|verify|ruleText|knowledgeVersion|statusText/);
+  const { dataset, marketing } = historyMarketingFixture();
+  const h = harness(dataset, marketing);
+  const page = h.page('marketing');
+  assert(page.data.displayLeads.every(row => row.heading.includes('关注') && row.heading !== row.subjectCompany));
+  assert.equal(page.data.displayLeads.flatMap(row => row.official).length, 4);
+  assert(page.data.displayLeads.some(row => row.official.some(match => match.label.includes('合作机构咨询'))));
+  const legacy = legacyWorkspace(), older = harness(legacy.dataset, legacy.marketing, Date, undefined, legacy.projection).page('marketing');
+  const independent = older.data.displayLeads.find(row => row._id === legacy.rows[1]._id);
+  assert.deepEqual(independent.official, []);
+  assert.deepEqual(independent.directions, ['历史产品方向']);
+  assert.deepEqual(independent.actions, ['核对披露依据']);
+});
+
+test('marketing discovers overflow from rendered lines and expands each original section independently', () => {
+  const h = harness();
+  const [lead] = h.api.listLeads();
+  const descriptionKey = lead._id + ':description';
+  const actionKey = lead._id + ':actions';
+  const row = (key, height) => ({ dataset: { key }, height, lineHeight: '16px' });
+  let rows = [row(descriptionKey, 65), row(actionKey, 48)];
+  h.wx.createSelectorQuery = () => {
+    const query = { in: () => query, selectAll: () => ({ fields() {} }), exec: callback => callback([rows]) };
+    return query;
+  };
+  const page = h.page('marketing');
+  assert.deepEqual(page.data.clippedLeadText, { [descriptionKey]: true });
+  assert.equal(page.data.displayLeads[0].description, lead.description);
+  page.onToggleLeadText(tap({ key: actionKey }));
+  assert.deepEqual(page.data.expandedLeadText, {});
+  page.onToggleLeadText(tap({ key: descriptionKey }));
+  assert.deepEqual(page.data.expandedLeadText, { [descriptionKey]: true });
+  rows = [row(descriptionKey, 65), row(actionKey, 81)];
+  page.onResize();
+  page.onToggleLeadText(tap({ key: actionKey }));
+  page.onToggleLeadText(tap({ key: descriptionKey }));
+  assert.deepEqual(page.data.expandedLeadText, { [actionKey]: true });
+  assert.equal(page.data.displayLeads[0].description, lead.description);
+});
+
+test('profile restores current-account data without hard-coded quota or an unpaired monitor', async () => {
+  const h = harness();
+  h.api.intelDetail('intel-policy-1');
+  h.api.toggleFavorite('intel-policy-1');
+  const profile = h.page('profile');
+  await profile.onShow();
+  assert.equal(profile.data.weekRead, 1);
+  assert.equal(profile.data.favoriteCount, 1);
+  assert.equal(profile.data.quota, null);
+  assert.equal(profile.data.monitorAvailable, false);
+  h.api.setOperatorMode(true);
+  assert.throws(() => h.api.navigate('monitor'), /当前运营监控不可用/);
+  const monitor = h.page('monitor');
+  await monitor.onShow();
+  assert.equal(monitor.data.error, '当前运营监控不可用');
+  assert.deepEqual(h.forbidden, []);
 });

@@ -8,8 +8,8 @@ function dayRange(date) {
   check(Number.isFinite(start) && shanghaiDate(start) === date, 'INVALID_DATE');
   return freeze({ date, timezone: TIMEZONE, start, end: start + 86400000 });
 }
-function resolveDate(rows, requestedDate) {
-  syntheticRows(rows);
+function resolveDate(rows, requestedDate, options) {
+  syntheticRows(rows, options);
   if (requestedDate !== undefined) return dayRange(requestedDate);
   const dates = rows.filter(realCandidate).map(r => timestamp(r.createdAt));
   check(dates.length, 'NO_REAL_DATA');
@@ -27,9 +27,9 @@ function statsFor(rows) {
   const hotTracks = Object.entries(byIndustry).sort((a,b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, 5).map(([name,count]) => ({ name, count }));
   return freeze({ total: rows.length, byCategory, byIndustry, hotTracks });
 }
-function inputSnapshot(rows, { date, complete = true } = {}) {
+function inputSnapshot(rows, { date, complete = true, manual = false } = {}) {
   check(complete === true, 'INCOMPLETE_SNAPSHOT');
-  const range = resolveDate(rows, date);
+  const range = resolveDate(rows, date, { manual });
   const population = rows.filter(r => validContent(r) && timestamp(r.createdAt) >= range.start && timestamp(r.createdAt) < range.end);
   check(population.length > 0, 'NO_VALID_DATA');
   return freeze({ kind: 'BriefInputSnapshot', dataClass: 'SYNTHETIC', ...range,

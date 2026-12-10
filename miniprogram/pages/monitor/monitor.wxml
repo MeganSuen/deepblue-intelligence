@@ -1,0 +1,31 @@
+<view class="monitor-page">
+  <view class="monitor-header" style="padding-top:{{statusBarHeight}}px">
+    <view class="monitor-row" style="height:{{barHeight}}px">
+      <text bindtap="onBack">‹ 返回</text>
+      <text>系统监控</text>
+      <text bindtap="refresh">刷新</text>
+    </view>
+  </view>
+  <scroll-view scroll-y class="monitor-main">
+    <view wx:if="{{loading}}" class="monitor-note">加载中…</view>
+    <view wx:elif="{{error}}" class="monitor-note">{{error}}</view>
+    <block wx:elif="{{overview}}">
+      <view class="monitor-card monitor-review" bindtap="openReview">爬虫审核 ›</view>
+      <view class="monitor-card">
+        <text>{{overview.statusText}}</text>
+        <view class="monitor-row monitor-counts">
+          <text>采集入库总量 {{overview.totalIntel}}</text>
+          <text>今日采集 {{overview.todayIntel}}</text>
+        </view>
+      </view>
+      <view class="monitor-note">最近 7 天采集记录</view>
+      <view wx:if="{{!overview.logs.length}}" class="monitor-note">暂无采集记录</view>
+      <view wx:for="{{overview.logs}}" wx:key="id" class="monitor-card">
+        <view class="monitor-row"><text>{{item.date}}</text><text>{{item.statusText}}</text></view>
+        <view class="monitor-row monitor-counts">
+          <text>直采解析 {{item.directParsed}}</text><text>搜索解析 {{item.searchParsed}}</text><text>暂存 {{item.staged}}</text>
+        </view>
+      </view>
+    </block>
+  </scroll-view>
+</view>

@@ -24,7 +24,14 @@ function privatePath(relative) {
     git(['check-ignore', '--', relative]) === relative, 'PRIVATE_PATH_MUST_BE_IGNORED');
 }
 
-function runDirectory() {
+function runDirectory(runRoot) {
+  if (runRoot !== undefined) {
+    const root = path.resolve(runRoot);
+    const stat = fs.lstatSync(root);
+    check(stat.isDirectory() && fs.realpathSync(root) === root && stat.uid === process.getuid() &&
+      (stat.mode & 0o077) === 0, 'UNSAFE_MATCH_RUN_ROOT');
+    return fs.mkdtempSync(path.join(root, 'run-'));
+  }
   privatePath(tmp + '/run-check/input.json');
   for (const relative of ['tmp', tmp]) {
     const directory = path.join(repo, relative);
@@ -71,8 +78,8 @@ function historicalSnapshot(expected) {
   return dataset;
 }
 
-function historicalRequest({ intel_id, dataset_sha256, event_date, payload, query }) {
-  const dataset = historicalSnapshot(dataset_sha256);
+function historicalRequest({ intel_id, dataset_sha256, event_date, payload, query }, readSnapshot = historicalSnapshot) {
+  const dataset = readSnapshot(dataset_sha256);
   const eligible = dataset.intel.filter(row => row._id === intel_id && row.admission === 'APPROVED_PRIVATE');
   check(eligible.length === 1, 'HISTORICAL_SOURCE_NOT_ADMITTED');
   const [record] = eligible;
@@ -118,6 +125,24 @@ function validateSearch(output) {
   }
 }
 
+function retrieve(pack, query) {
+  check(typeof query === 'string' && query.trim() && query.length <= 180 &&
+    !/[\u0000-\u001f]/.test(query), 'INVALID_RETRIEVAL_QUERY');
+  const search = pack.asset(paths.search);
+  const chunks = pack.asset(paths.chunks);
+  const { value } = python(search.file, ['--limit', String(searchLimit), '--', query],
+    [chunks.file], repo, 'RETRIEVAL');
+  validateSearch(value);
+  const byId = new Map(parse(chunks.bytes).map(chunk => [chunk.id, chunk]));
+  const hits = Object.values(value).flat().sort((a, b) => b.score - a.score).slice(0, searchLimit);
+  const references = hits.map(hit => {
+    const chunk = byId.get(hit.chunk_id);
+    check(chunk?.entity_id === hit.id && chunk.title === hit.title && typeof chunk.text === 'string', 'INVALID_RETRIEVAL_REFERENCE');
+    return { ...hit, text: chunk.text.slice(0, 480) };
+  });
+  pack.verify();
+  return references;
+}
 function references(rows, data, payload, historical) {
   const entities = new Map([...data.products, ...data.services].map(entity => [entity.id, entity]));
   const rules = new Map(data.rules.map(rule => [rule.id, rule]));
@@ -195,9 +220,14 @@ function validateUnits(units, rows, scope) {
   check(outstanding.size === 0, 'MISSING_OPPORTUNITY_UNIT');
 }
 
-function assess(pack, { payload, query, source }) {
+function assess(pack, { payload, query, source }, { runRoot, readSnapshot } = {}) {
   const historical = source?.kind === 'historical';
   check(historical || source?.kind === 'synthetic_reference', 'INPUT_PROVENANCE_REQUIRED');
+  check(runRoot === undefined || !historical || typeof readSnapshot === 'function', 'HISTORICAL_RUN_ROOT_NOT_ALLOWED');
+  const verifySource = () => historicalRequest({ ...source, payload, query }, readSnapshot).source;
+  if (historical && readSnapshot) {
+    check(equal(verifySource(), { ...source, method: 'human_assisted_retrospective_assessment' }), 'HISTORICAL_SOURCE_CHANGED');
+  }
   check(typeof query === 'string' && query.trim() && query.length <= 180 && !/[\u0000-\u001f]/.test(query), 'INVALID_RETRIEVAL_QUERY');
   const input = Buffer.from(JSON.stringify(payload));
   check(input.length <= maxInput, 'MATCH_INPUT_TOO_LARGE');
@@ -212,7 +242,7 @@ function assess(pack, { payload, query, source }) {
   const data = parse(knowledge.bytes);
   check(data.knowledge_version === pack.identity.knowledge_version &&
     data.schema_version === pack.identity.schema_version, 'KB_DATA_VERSION_MISMATCH');
-  const directory = runDirectory();
+  const directory = runDirectory(runRoot);
   save(directory, 'input.json', input);
   save(directory, 'context.json', JSON.stringify({ source, query, as_of: payload.as_of ?? null }, null, 2));
   const file = path.join(directory, 'input.json');
@@ -229,7 +259,10 @@ function assess(pack, { payload, query, source }) {
   save(directory, 'opportunity-units.raw.json', grouped.bytes);
   validateUnits(grouped.value, matched.value, payload.scope ?? null);
   const fingerprints = pack.verify();
-  if (historical) historicalSnapshot(source.dataset_sha256);
+  if (historical) {
+    if (readSnapshot) verifySource();
+    else historicalSnapshot(source.dataset_sha256);
+  }
   const result = { knowledge: pack.identity, fingerprints, source, as_of: payload.as_of ?? null, query,
     retrieval: retrieval.value, matches: matched.value, opportunity_units: grouped.value, citations };
   save(directory, 'result.json', JSON.stringify(result, null, 2));
@@ -253,4 +286,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { assess, historicalRequest };
+module.exports = { assess, historicalRequest, historicalSnapshot, retrieve };

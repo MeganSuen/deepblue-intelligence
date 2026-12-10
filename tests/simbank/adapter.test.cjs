@@ -84,11 +84,11 @@ function knowledge(version) {
 }
 
 function packageFixture(t, options = {}) {
-  const marker = 'owner_authorized_local_projects_read_only';
-  const version = '17.4.2';
+  const marker = options.cloud ? 'private_cvm_authorized_projects_read_only' : 'owner_authorized_local_projects_read_only';
+  const version = options.version ?? '17.4.2';
   execFileSync('git', ['check-ignore', '--quiet', '--', 'tmp/B02-05-SIMBANK-01/testpack-check'], { cwd: repo });
   fs.mkdirSync(tmp, { recursive: true, mode: 0o700 });
-  const root = fs.mkdtempSync(path.join(tmp, 'testpack-'));
+  const root = options.root ?? fs.mkdtempSync(path.join(tmp, 'testpack-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const placement = 'releases/' + version;
   const release = path.join(root, placement);
@@ -110,7 +110,8 @@ function packageFixture(t, options = {}) {
     [paths.inputSchema]: inputSchema,
     [paths.outputSchema]: outputSchema
   }).map(([relative, value]) => ({ path: relative, ...write(placement + '/' + relative, value) }));
-  const publication = { consume_scope: marker, stage: 'local_validated', publication_status: 'approved_for_scope' };
+  const publication = { consume_scope: marker, stage: options.cloud ? 'cloud_validated' : 'local_validated',
+    publication_status: 'approved_for_scope' };
   const manifestFile = placement + '/manifest.json';
   const manifest = { package_id: 'shanghai-tech-bank', knowledge_version: version, schema_version: '3.1.0', files, ...publication };
   const manifestDigest = write(manifestFile, manifest).sha256;
@@ -133,6 +134,39 @@ test('discovers the catalog-selected version, validates asset fingerprints and d
   fixture.write('CURRENT.json', { ...fixture.current, knowledge_version: '99.0.0' });
   assert.throws(() => pack.verify(), /KB_RELEASE_CHANGED/);
   assert.throws(() => discover(fixture.root), /KB_VERSION_OR_SCHEMA_MISMATCH/);
+});
+
+test('cloud FINAL pins an approved immutable release and the next business discovers a rotated pointer', t => {
+  fs.mkdirSync(tmp, { recursive: true, mode: 0o700 });
+  const base = fs.mkdtempSync(path.join(fs.realpathSync(tmp), 'cvm-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const first = packageFixture(t, { cloud: true, root: path.join(base, 'releases/a/bundle/FINAL') });
+  const second = packageFixture(t, { cloud: true, root: path.join(base, 'releases/b/bundle/FINAL'), version: '17.4.3' });
+  const final = path.join(base, 'FINAL');
+  fs.symlinkSync(path.relative(base, first.root), final);
+  const pinned = discover(final, { cloud: true });
+  pinned.asset(paths.search);
+  fs.symlinkSync(second.root, final + '.next');
+  fs.renameSync(final + '.next', final);
+  assert.equal(pinned.identity.knowledge_version, first.version);
+  assert.equal(pinned.verify()[paths.search], hash(pinned.asset(paths.search).bytes));
+  assert.equal(discover(final, { cloud: true }).identity.knowledge_version, second.version);
+  assert.throws(() => discover(final), /UNSAFE_KB_ROOT/);
+  assert.throws(() => discover(second.root), /KB_SCOPE_NOT_APPROVED/);
+
+  const local = packageFixture(t, { root: path.join(base, 'releases/local/bundle/FINAL') });
+  fs.unlinkSync(final);
+  fs.symlinkSync(local.root, final);
+  assert.throws(() => discover(final, { cloud: true }), /KB_SCOPE_NOT_APPROVED/);
+  fs.unlinkSync(final);
+  fs.symlinkSync('../outside/FINAL', final);
+  assert.throws(() => discover(final, { cloud: true }), /UNSAFE_CLOUD_KB_POINTER/);
+  fs.unlinkSync(final);
+  fs.symlinkSync('a', path.join(base, 'releases', 'alias'));
+  fs.symlinkSync('releases/alias/bundle/FINAL', final);
+  assert.throws(() => discover(final, { cloud: true }), /UNSAFE_PACKAGE_PATH/);
+  fs.appendFileSync(path.join(first.release, paths.search), '\n# changed bytes\n');
+  assert.throws(() => pinned.verify(), /KB_ASSET_DIGEST_MISMATCH/);
 });
 
 test('fails closed for a wrong package, version, manifest digest or tampered program', t => {

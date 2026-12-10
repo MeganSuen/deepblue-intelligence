@@ -1,0 +1,82 @@
+/* 深海主题登录页:深蓝渐变背景 + 白字 + 玻璃卡 + 汉白玉选中态/按钮 + 深海氛围动画 */
+/* 位置/顺序/大小不动,仅换皮肤加动画;角色 2x2 沿用纯百分比布局(鸿蒙兼容,不用 grid) */
+.welcome-page {
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  padding: 180rpx 48rpx 48rpx;
+  box-sizing: border-box;
+  background: linear-gradient(168deg, #123A66 0%, #0C2A4D 48%, #06182F 100%);
+}
+
+/* 装饰层:光晕 + 网格(纯氛围,不挡点击) */
+.wp-mesh { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none;
+  background: radial-gradient(720rpx 480rpx at 78% 12%, rgba(237,234,226,.14), transparent 62%),
+              radial-gradient(840rpx 640rpx at 12% 88%, rgba(60,120,210,.20), transparent 60%); }
+.wp-grid { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; opacity: .09;
+  background-image: linear-gradient(rgba(255,255,255,.6) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255,255,255,.6) 1px, transparent 1px);
+  background-size: 60rpx 60rpx;
+  -webkit-mask-image: radial-gradient(720rpx 720rpx at 50% 28%, #000, transparent 75%);
+  mask-image: radial-gradient(720rpx 720rpx at 50% 28%, #000, transparent 75%); }
+
+/* 动画:水下光束 */
+.wp-ray { position: absolute; top: -12%; width: 160rpx; height: 150%; filter: blur(7px);
+  transform: skewX(-16deg); pointer-events: none;
+  background: linear-gradient(to bottom, rgba(170,210,250,.20), rgba(170,210,250,0));
+  animation: wpRay 4s ease-in-out infinite; }
+/* 动画:上浮气泡 */
+.wp-bubble { position: absolute; bottom: -24rpx; border-radius: 50%; pointer-events: none;
+  background: rgba(180,215,250,.5); animation: wpRise 4s linear infinite; }
+
+/* 海豚:上下浮动 + 身后声呐波纹(不加发光圆盘) */
+.wp-dolphin-wrap { position: relative; width: 300rpx; height: 300rpx; margin-bottom: 32rpx;
+  display: flex; align-items: center; justify-content: center; z-index: 2; }
+.wp-sping { position: absolute; left: 50%; top: 50%; width: 240rpx; height: 240rpx; border-radius: 50%;
+  transform: translate(-50%,-50%); border: 1px solid rgba(237,234,226,.5);
+  animation: wpPing 2.4s ease-out infinite; pointer-events: none; }
+.wp-dolphin { width: 300rpx; height: 300rpx; position: relative; z-index: 2;
+  animation: wpBob 2.4s ease-in-out infinite; }
+
+.wp-title { font-size: 40rpx; font-weight: 700; color: #fff; margin-bottom: 12rpx;
+  position: relative; z-index: 2; letter-spacing: 2rpx; }
+.wp-sub { font-size: 26rpx; color: #9db4d4; margin-bottom: 48rpx;
+  position: relative; z-index: 2; letter-spacing: 4rpx; }
+
+/* 玻璃卡:包昵称 + 角色 */
+.wp-form { width: 100%; margin-bottom: 32rpx; box-sizing: border-box;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+  border-radius: 16rpx; padding: 30rpx; backdrop-filter: blur(6px);
+  position: relative; z-index: 2; }
+.wp-row { margin-bottom: 32rpx; width: 100%; box-sizing: border-box; }
+.wp-row:last-child { margin-bottom: 0; }
+.wp-label { font-size: 28rpx; font-weight: 600; color: #cfe0f5; margin-bottom: 12rpx; display: block; }
+.wp-input-wrap { width: 100%; padding: 20rpx 24rpx; background: rgba(0,0,0,.22);
+  border: 1px solid rgba(255,255,255,.14); border-radius: 12rpx; box-sizing: border-box; }
+.wp-input { width: 100%; font-size: 28rpx; color: #eaf1fa; }
+
+/* 角色 2x2:纯百分比(鸿蒙兼容),仅换皮肤 */
+.wp-roles { display: flex; flex-wrap: wrap; width: 100%; box-sizing: border-box; }
+.wp-role { width: 48%; margin: 0 1% 16rpx 1%; box-sizing: border-box; padding: 16rpx 0;
+  text-align: center; font-size: 28rpx; color: #cfe0f5;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 12rpx; }
+.wpr-active { background: linear-gradient(135deg, #FBFAF6, #D9D4C7); color: #0C2A4D;
+  font-weight: 700; border-color: transparent; }
+.wpr-bold { font-weight: bold; }
+
+.wp-hint { font-size: 22rpx; color: #7f97b4; margin-bottom: 40rpx; position: relative; z-index: 2; }
+/* 按钮两态:默认(昵称空)暗淡禁用 / canStart 汉白玉亮 */
+.wp-btn { width: 100%; padding: 24rpx; text-align: center; font-size: 32rpx; box-sizing: border-box;
+  color: #7f97b4; background: rgba(255,255,255,.08); border-radius: 12rpx;
+  position: relative; z-index: 2; letter-spacing: 8rpx; }
+.wpb-active { background: linear-gradient(135deg, #FBFAF6, #E4DFD3); color: #0C2A4D; font-weight: 700; }
+
+/* keyframes */
+@keyframes wpRise { 0% { transform: translateY(0) translateX(0); opacity: 0; }
+  12% { opacity: .65; } 88% { opacity: .5; }
+  100% { transform: translateY(-800rpx) translateX(28rpx); opacity: 0; } }
+@keyframes wpBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-18rpx); } }
+@keyframes wpPing { 0% { transform: translate(-50%,-50%) scale(.6); opacity: .5; }
+  100% { transform: translate(-50%,-50%) scale(1.8); opacity: 0; } }
+@keyframes wpRay { 0%, 100% { opacity: .12; } 50% { opacity: .3; } }

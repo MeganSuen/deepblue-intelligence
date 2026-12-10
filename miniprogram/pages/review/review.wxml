@@ -17,10 +17,10 @@
       <text class="rv-back" bindtap="onBack">‹ 返回</text>
       <text class="rv-title">人工情报复核</text>
     </view>
-    <view wx:if="{{operator}}" class="rv-note">运营演示 · 复核仅在本次运行有效</view>
+    <view wx:if="{{operator}}" class="rv-note">{{cloudConnected ? '运营管理' : '运营管理 · 复核仅在本次运行有效'}}</view>
   </view>
 
-  <view wx:if="{{!operator}}" class="rv-empty">请从「关于说明」启用运营演示。</view>
+  <view wx:if="{{!operator}}" class="rv-empty">此页需要进入运营管理。</view>
   <block wx:if="{{operator}}">
   <view class="rv-controls">
     <view class="rv-tabs">
@@ -64,6 +64,7 @@
       <view class="rv-detail-top"><text class="rv-section">情报详情</text><text class="rv-open" bindtap="closeDetail">关闭</text></view>
       <scroll-view scroll-y class="rv-detail-scroll">
         <view class="rv-meta">{{detail.category}} · {{detail.date}} · {{detail.source}}</view>
+        <text wx:if="{{detail.originalUrl}}" class="rv-open" bindtap="copySource">复制原文链接</text>
         <view class="rv-card-title">{{detail.title}}</view>
         <view wx:if="{{detail.status === 'rejected'}}" class="rv-archive-reasons">本次剔除 · {{detail.reasonText || '已跳过原因'}}</view>
         <view class="rv-content-heading">事实正文</view>
