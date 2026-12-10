@@ -39,7 +39,8 @@ Page({
     util.syncAgent(this);
     this.syncPreferences();
     const date = api.briefDate();
-    this.setData({ operator: api.operatorMode(), todayDate: date, briefVM: util.briefView(api.brief(date), {}, api.historical) });
+    this.setData({ operator: api.operatorMode(), todayDate: date, briefVM: util.briefView(api.brief(date), {}, api.historical) },
+      () => this.measureSticky());
     if (this.data.detailItem && !api.intelAvailable(this.data.detailItem._id)) this.closeDetail();
     util.syncDetailFavorite(this);
     const pending = api.consumeIntelSelection();
@@ -57,7 +58,10 @@ Page({
   },
 
   onReady() { this.measureSticky(); },
-  onResize() { this.measureSticky(); },
+  onResize() {
+    const { capsuleBottom } = util.metrics();
+    this.setData({ capsuleBottom }, () => this.measureSticky());
+  },
   onUnload() {
     this.listRequest = (this.listRequest || 0) + 1;
     if (this.searchTimer) clearTimeout(this.searchTimer);
@@ -69,11 +73,11 @@ Page({
     query.select('.top-zone').boundingClientRect();
     query.exec(results => {
       const [header, top] = results || [];
-      if (!header || !top || header.bottom <= 0 || top.height <= 0) return;
-      this.topZoneHeight = top.height;
+      if (!header || header.bottom <= 0) return;
+      this.topZoneHeight = top?.height || 0;
       this.setData({ headerHeight: header.bottom,
         scrollHeight: Math.max(0, wx.getWindowInfo().windowHeight - header.bottom),
-        filterFixed: (this.lastScroll || 0) >= top.height });
+        filterFixed: this.topZoneHeight > 0 && (this.lastScroll || 0) >= this.topZoneHeight });
     });
   },
 

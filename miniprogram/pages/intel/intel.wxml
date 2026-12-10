@@ -2,8 +2,8 @@
 <template name="intel-controls">
   <view class="search-bar">
     <view class="search-input-wrap">
-      <text class="search-icon">🔍</text>
-      <input class="search-input" placeholder="搜索情报..." value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search"/>
+      <image class="search-icon" src="/images/intel/search.svg" mode="aspectFit"/>
+      <input class="search-input" placeholder="搜索情报..." placeholder-class="search-placeholder" value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search"/>
     </view>
     <view class="ask-capsule" bindtap="onAgentEntry" aria-role="button" aria-label="问深蓝">
       <image wx:if="{{brandLogo}}" class="ask-dolphin" src="{{brandLogo}}" mode="aspectFit"/>
@@ -30,8 +30,8 @@
           <text class="header-title">{{title}}</text>
         </view>
         <view class="header-right">
-          <text class="city-btn" bindtap="onCityTap">{{currentCity}} ▾</text>
-          <text class="role-btn" bindtap="onRoleTap">{{currentRole}} ▾</text>
+          <view class="city-btn" bindtap="onCityTap"><text>{{currentCity}}</text><text class="header-arrow">▾</text></view>
+          <view class="role-btn" bindtap="onRoleTap"><text class="role-name">{{currentRole}}</text><text class="header-arrow">▾</text></view>
         </view>
       </view>
     </view>
@@ -60,20 +60,21 @@
 
       <view wx:if="{{cloudMessage}}" class="cloud-data-status">{{cloudMessage}}</view>
       <block wx:else>
-      <view class="top-zone">
+      <view class="top-zone {{isCollapsed ? 'top-zone-collapsed' : ''}}">
         <block wx:if="{{!isCollapsed}}">
           <view class="brief-card" wx:if="{{briefVM}}" bindtap="onBriefTap">
-            <image wx:if="{{homeBriefBackground || briefVM.background}}" class="brief-bg" src="{{homeBriefBackground || briefVM.background}}" mode="aspectFill" />
-            <view wx:else class="brief-bg"></view>
-            <view class="brief-shade"></view>
+            <view wx:if="{{homeBriefBackground || briefVM.background}}" class="brief-art">
+              <image class="brief-bg" src="{{homeBriefBackground || briefVM.background}}" mode="aspectFill" />
+              <view class="brief-shade"></view>
+            </view>
             <view class="brief-content">
-              <view class="brief-kicker">DAILY BRIEF</view>
-              <view class="brief-heading">
+              <view class="brief-masthead">
+                <view class="brief-kicker">DAILY BRIEF</view>
                 <text class="brief-title">每日科创金融讯息</text>
                 <text class="brief-date">{{briefVM.dateLabel}}</text>
               </view>
               <view class="brief-bullet" wx:for="{{briefVM.headlines}}" wx:key="cat">
-                <text class="brief-tag brief-tag-{{item.cls}}">{{item.cat}}</text>
+                <text class="brief-tag">{{item.cat}}</text>
                 <text class="brief-headline">{{item.text}}</text>
               </view>
               <view wx:if="{{briefVM.reviewWithheld}}" class="brief-bullet"><text class="brief-btxt">{{briefVM.reviewWithheld}}分类因人工复核暂停展示</text></view>
@@ -99,10 +100,9 @@
           wx:for="{{intelList}}" wx:key="_id"
           data-id="{{item._id}}" bindtap="onIntelTap">
 
-          <view class="bar {{item.importance === 'important' ? 'bar-red' : 'bar-blue'}}"></view>
           <view class="card-body">
             <view class="card-top">
-              <view class="dot {{item.importance === 'important' ? 'dot-red' : 'dot-blue'}}"></view>
+              <view wx:if="{{item.importance === 'important'}}" class="dot-red"></view>
               <view class="tag {{item.categoryStyle}}">{{item.category}}</view>
               <text wx:if="{{item.cityBadge}}" class="geo-tag">{{item.cityBadge}}</text>
             </view>
@@ -116,9 +116,15 @@
               </view>
               <view class="actions">
                 <text wx:if="{{operator && activeHotspot}}" class="review-detail-link" data-id="{{item._id}}" catchtap="onDemoteTheme">移出热点</text>
-                <text class="favorite-control {{item.isFavorited ? 'star-on' : 'star-off'}}" data-id="{{item._id}}" catchtap="onFavoriteTap" aria-label="{{item.isFavorited ? '取消收藏' : '收藏'}}">{{item.isFavorited ? '★' : '☆'}}</text>
-                <text class="lightning" catchtap="onLinkedLeadTap" data-id="{{item._id}}"
-                  aria-role="button" aria-label="{{item.hasLinkedLead ? '查看已有营销线索' : '发现营销线索'}}">⚡︎</text>
+                <view class="favorite-control" data-id="{{item._id}}" catchtap="onFavoriteTap"
+                  aria-role="button" aria-label="{{item.isFavorited ? '取消收藏' : '收藏'}}">
+                  <image wx:if="{{item.isFavorited}}" class="card-action-icon" src="/images/intel/star-filled.svg" mode="aspectFit"/>
+                  <image wx:else class="card-action-icon" src="/images/intel/star.svg" mode="aspectFit"/>
+                </view>
+                <view class="lightning" catchtap="onLinkedLeadTap" data-id="{{item._id}}"
+                  aria-role="button" aria-label="{{item.hasLinkedLead ? '查看已有营销线索' : '发现营销线索'}}">
+                  <image class="card-action-icon" src="/images/intel/lightning.svg" mode="aspectFit"/>
+                </view>
               </view>
             </view>
           </view>

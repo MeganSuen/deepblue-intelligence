@@ -1148,7 +1148,14 @@ test('a saved lightning lead opens marketing without asking for candidate confir
 test('list, source and favorite views show stable-ID lightning in the card and shared detail without a visibility condition', () => {
   for (const page of ['intel', 'source', 'favorites']) {
     const list = read('pages/' + page + '/' + page + '.wxml');
-    assert.match(list, /catchtap="onFavoriteTap"[^>]*>[^<]+<\/text>\s*<text class="lightning"(?=[^>]*data-id="\{\{item\._id\}\}")(?=[^>]*catchtap="onLinkedLeadTap")(?![^>]*wx:if)/);
+    const buttons = list.match(/<(?:view|text)\b[^>]*\bcatchtap="on(?:FavoriteTap|LinkedLeadTap)"[^>]*>/g) || [];
+    assert.equal(buttons.length, 2);
+    const [favorite, lightning] = buttons;
+    assert.match(favorite, /class="favorite-control(?:[ "\t])[^>]*data-id="\{\{item\._id\}\}"/);
+    assert.match(favorite, /catchtap="onFavoriteTap"/);
+    assert.match(lightning, /class="lightning"[^>]*data-id="\{\{item\._id\}\}"/);
+    assert.match(lightning, /catchtap="onLinkedLeadTap"/);
+    assert.doesNotMatch(lightning, /wx:if/);
     assert.match(list, /<include src="\.\.\/\.\.\/templates\/intel-detail\.wxml"/);
   }
   const detail = read('templates/intel-detail.wxml');
@@ -1251,7 +1258,8 @@ test('workspace code allows only the bounded local and phone transports and excl
   const unconnected = /\/pages\/(?:approval|webview|feedback)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
     ![activeDataset, activeMarketing, activeEnrichment, legacyMarketing, productDetails, agentAccess].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 66);
+  assert.equal(code.length, 67);
+  assert(code.includes('pages/intel/intel-detail.wxss'));
   assert(code.includes('demo-data/dataset.js'));
   assert(code.includes('utils/intel-ranking.js'));
   assert(code.includes('utils/business-state.js'));
