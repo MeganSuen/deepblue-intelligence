@@ -116,6 +116,22 @@ test('production-format operations in a disposable directory require an independ
   const retag = await operations.retag('retag.dryRun','mock-operation-retag');
   assert.equal(retag.status,'PLANNED');
   assert.equal(retag.count,1);
+  assert.deepEqual(retag.impacts[0].affected, []);
+  update({...permission,id:'mock-apply-permit',actions:['retag.apply'],retagDigest:retag.digest});
+  const { DatabaseSync } = require('node:sqlite');
+  const other = new DatabaseSync(path.join(state,'operations.sqlite'));
+  try {
+    const original = other.prepare('SELECT document FROM candidates').get().document;
+    const replace = other.prepare('UPDATE candidates SET document=? WHERE id=?');
+    const id = snapshot.intel[0]._id;
+    replace.run(JSON.stringify({...JSON.parse(original), city:'北京、上海'}), id);
+    await assert.rejects(operations.retag('retag.apply','mock-operation-stale',retag.digest), /RETAG_STALE/);
+    assert.equal(feed.snapshot(NOW).intel[0].city,'北京、上海');
+    replace.run(original,id);
+  } finally { other.close(); }
+  const saved = await operations.retag('retag.apply','mock-operation-apply',retag.digest);
+  assert.equal(saved.updated,1);
+  await assert.rejects(operations.retag('retag.apply','mock-operation-replay',retag.digest), /RETAG_PLAN_UNAVAILABLE/);
   for (const method of ['evaluatePolicyStage2','generateTags']) {
     assert.deepEqual(referencesByRetag.get(method), referencesByMethod.get(method));
   }
@@ -139,4 +155,38 @@ test('operation request caps keep the existing envelope when references do not f
   for (const limit of [{ maxInputTokens: original.conservativeInput }, { maxRequestBytes: Buffer.byteLength(original.body) }]) {
     assert.deepEqual(modelEnvelope('generateIndustryCard', withContext, limit), original);
   }
+});
+
+test('retag separates ranking changes from versioned dependencies and unrelated leads', () => {
+  const { retagImpact } = require('../../server/crawl-recovery/operations/live-runtime.cjs');
+  const row = { _id:'item', subjectCompany:'甲公司', subject:'企业', city:'北京', eventChainId:'single', analysis:'甲公司拟投资' };
+  const events = ['item','other'].map(id => ({ operation:'storeAgentLead',
+    value:{ _id:id, sourceIntelId:id, scope:{ subject:'甲公司' } } }));
+  const briefs = [{ date:'2026-09-20', featured:{ 行业:['item'] }, synthCards:{ 行业:'甲公司拟投资' } }];
+  const impact = patch => retagImpact(row, { ...row, ...patch }, briefs, events, {}, [row]).affected;
+  assert.deepEqual(impact({city:'上海'}), []);
+  assert.deepEqual(impact({subjectCompany:' 甲公司 '}), []);
+  const changed = {subjectCompany:'乙公司'};
+  const before = impact(changed);
+  assert.deepEqual(before.map(x=>x.kind), ['lead','brief','analysis']);
+  events.push({operation:'editLead',value:{id:'item',title:'人工改动'}});
+  assert.notEqual(impact(changed)[0].version, before[0].version);
+  assert.deepEqual(impact(changed).slice(1), before.slice(1));
+});
+
+test('only synthesis gets intact qualified paragraphs, before optional background', () => {
+  const item = { _id:'card', title:'原标题', summary:'原摘要', category:'行业',
+    detail:['拟融资。','背景介绍。','适用条件：','一方或联合体最低出资五亿元。','【AI 分析，仅供参考】不应外发'].join('\n\n') };
+  const data = {category:'行业',items:[item]};
+  const read = envelope => JSON.parse(JSON.parse(envelope.body).messages.at(-1).content);
+  const base = modelEnvelope('synthesizeIndustry',data);
+  const result = read(base).items[0];
+  assert.equal(result.summary,item.summary);
+  assert.deepEqual(result.evidence.map(x=>x.paragraph),[1,3,4]);
+  assert.equal(result.evidence[2].text,'一方或联合体最低出资五亿元。');
+  assert.doesNotMatch(base.body,/不应外发/);
+  assert.deepEqual(modelEnvelope('synthesizeIndustry',{...data,background:['附加']},
+    {maxRequestBytes:Buffer.byteLength(base.body)}),base);
+  assert.throws(()=>modelEnvelope('synthesizeIndustry',data,{maxInputTokens:base.conservativeInput-1}),/BRIEF_FACTS_EXCEED_PERMIT/);
+  assert.equal(read(modelEnvelope('rankCategory',{category:'行业',candidates:[item]})).candidates[0].evidence,undefined);
 });

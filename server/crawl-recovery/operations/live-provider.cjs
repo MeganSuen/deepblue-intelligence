@@ -22,7 +22,7 @@ const models = Object.freeze({
   generatePeerCard: ['deepseek-v4-flash',3000,'写清银行主体、做法、服务机制、客群和条件。其可借鉴之处写入分析。'],
   generateIndustryCard: ['deepseek-v4-flash',3000,'写清实际事件、主体及产业链位置。融资、商业化和产业生态判断均须有依据。'],
   backfillAnalysis: ['deepseek-v4-flash',400,'仅补一段对模拟科创金融有用的分析。区分来源事实、判断和条件。输出 {analysis}，不重复标题或正文。'],
-  generateTags: ['qwen-plus',2000,'根据单一可确认主体、真实地理和事件生成 {subjectCompany,district,park,eventFingerprint}。不能确认的填空，勿把对手方当主体。'],
+  generateTags: ['qwen-plus',2000,'根据单一可确认主体、真实地理和事件生成 {subjectCompany,district,park,eventFingerprint}。不能确认的填空，勿把对手方当主体。区园须有事件依据，不能用登记地址推断。'],
   batchQualityReview: ['deepseek-v4-flash',6000,'按批逐条核事实、分类、来源质量与科创金融价值。每个索引恰好一次，返回 [{index,decision,reason}]。错误或无价值用 drop，价值一般用 soft-drop，其余 keep。']
 });
 const denied = () => { throw Error('REAL_DATA_DENIED'); };
@@ -49,7 +49,7 @@ function readOperationsPermit(config, state, manifest, now = Date.now()) {
   return { ...p, fingerprint: hash(raw) };
 }
 
-const privateFields = /^(?:dictionaryContext|dictionaryReference|sasacHits|chainHits|parks?Hits|clusterParksHits|investHits|reviewedBy|sourceSite|originalUrl|url|contentPassed|recordKind|owner|openid|analysis|aiAnalysis)$/i;
+const privateFields = /^(?:reportedCity|dictionaryContext|dictionaryReference|sasacHits|chainHits|parks?Hits|clusterParksHits|investHits|reviewedBy|sourceSite|originalUrl|url|contentPassed|recordKind|owner|openid|analysis|aiAnalysis)$/i;
 const forbiddenText = /(?<!\d)1[3-9]\d{9}(?!\d)|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:客户|个人)(?:名单|身份证|账户号)|私钥|不得外传|仅限内部|\bsk-[a-z0-9_-]{15,}/i;
 const publicFields = (value, depth = 0) => {
   if (depth > 12) denied();
@@ -58,6 +58,33 @@ const publicFields = (value, depth = 0) => {
     .filter(([key])=>!privateFields.test(key)).map(([key,item])=>[key,publicFields(item,depth+1)]));
   return value;
 };
+// Keep complete paragraphs. A condition or list may qualify the preceding
+// sentence, so never cut an excerpt at a character or token boundary.
+function synthesisRow(item) {
+  const row = briefRow(item);
+  const facts = (item.detail || '').split(/(?:^|\n)\s*(?:#{1,6}\s*)?(?:\*\*)?【?AI\s*分析/iu)[0];
+  const paragraphs = facts.split(/\n\s*\n/).filter(part => part.trim());
+  if (!paragraphs.length) throw Error('BRIEF_FACTS_MISSING');
+  const needed = /单家|联合体|尚待|不得|仅限|尚需|前提|未完成|联合申请|(?:不|至少|至多|最低|最高)[低高少多超于]|门槛|条件|适用|限于|除外|不含|须|应当|方可|截至|截止|期限|期间|尚未|待确认|意向|拟|计划|已经|已完成|已支付|已交割|终止|取消|取决于|视.{1,12}而定|\d[\d.,%]*(?:年|月|日|亿|万|元|%|％)/u;
+  const selected = new Set([0]);
+  paragraphs.forEach((text, i) => {
+    if (!needed.test(text)) return;
+    selected.add(i);
+    if (i && /[：:]\s*$/.test(paragraphs[i - 1])) selected.add(i - 1);
+  });
+  // Keep the full qualifying list with its heading, including continuations
+  // that contain no numeric threshold themselves.
+  const list = /^\s*(?:[-*•]|\d+[.、)]|[（(][一二三四五六七八九十\d]+[）)])/u;
+  for (const i of [...selected]) {
+    let start = i;
+    while (start && list.test(paragraphs[start])) selected.add(--start);
+    for (let j = i + 1; j < paragraphs.length &&
+      (list.test(paragraphs[j]) || /[：:]\s*$/.test(paragraphs[j - 1])); j++) selected.add(j);
+  }
+  const evidence = paragraphs.flatMap((text, i) => selected.has(i) ? [{ paragraph: i + 1, text }] : []);
+  return { ...row, evidence };
+}
+
 const briefRow = ({ _id,title,summary,category,industries }) => ({ _id,title,summary,category,industries });
 const dictionaryClassification = new Set(['evaluateStage1', 'evaluatePolicyStage2', 'evaluatePeerStage2',
   'evaluateIndustryStage2', 'secondaryCheck', 'generatePolicyCard', 'generatePeerCard', 'generateIndustryCard',
@@ -70,13 +97,13 @@ function modelEnvelope(method, payload, { maxInputTokens = Infinity, maxRequestB
     const plan = briefDispatch(method,data.category);
     ({ model,maxTokens:maxOutput,instructions:instruction } = plan);
     if (data.candidates) data.candidates = data.candidates.map(briefRow);
-    if (data.items) data.items = data.items.map(briefRow);
+    if (data.items) data.items = data.items.map(dictionarySynthesis.has(method) ? synthesisRow : briefRow);
     if (data.featured) data.featured = Object.fromEntries(Object.entries(data.featured).map(([category, rows])=>[category,rows.map(briefRow)]));
     if (data.synthCards) data.synthCards = Object.fromEntries(Object.entries(data.synthCards)
       .map(([category, card])=>[category,card && { title: card.title,summary: card.summary }]));
     instruction += method==='rankCategory' ? '\n输出 {keep:[从0开始的索引]}。' :
       method==='generateBullets' ? '\n输出 {bullets:{政策,同业,行业},sourceIds:{政策,同业,行业}}，sourceIds 值为数组。' :
-        '\n输出 {title,summary,detail,sourceIds,facts,assessment,aiAnalysis}。facts 和 assessment 使用合同的键，aiAnalysis 使用给定三个角色，来源用输入 _id。';
+        '\n输出 {title,summary,detail,sourceIds,facts,assessment,aiAnalysis}。facts 和 assessment 使用合同的键，aiAnalysis 使用给定三个角色，来源用输入 _id。evidence 为同条情报的事实原段，保留主体、时点、门槛和限定条件，缺证不补写。';
   }
   if (!model) denied();
   if (method.endsWith('Stage2')) {
@@ -84,7 +111,7 @@ function modelEnvelope(method, payload, { maxInputTokens = Infinity, maxRequestB
       INDUSTRIES.flatMap(industry=>INDUSTRY_EVENTS.map(event=>industry+'·'+event)).concat('其他·其他');
     data.allowed = { subjects: SUBJECTS, industries: INDUSTRIES,
       categoryL2: method.includes('Industry') ? { industries: INDUSTRIES, events: INDUSTRY_EVENTS, separator: '·', other:'其他·其他' } : categories };
-    instruction += '\n输出 {relevant,subject,categoryL2,industries,city,assessment}。assessment 使用 requiredAssessment 的布尔项；最多三个行业。';
+    instruction += '\n输出 {relevant,subject,categoryL2,industries,city,assessment}。assessment 使用 requiredAssessment 的布尔项；最多三个行业。city 取政策适用地或报道有据的事件发生及覆盖地，多城用顿号完整列出。明确全国才填全国，未知填空并允许通过地域核验。企业和来源地址不能代替事件地点。';
   }
   if (method.startsWith('generate') && method.endsWith('Card')) {
     instruction += '\n标题不超过25字。摘要70至100字。正文先写100至300字事实导语，再用小标题或列表展开；普通300至600字，重要最多800字。最后独立标【AI 分析，仅供参考】。输出 {title,summary,detail,importance,evidence,assessment}。evidence 各维度用原文短句，且写入事实正文；assessment 是合同中布尔核验。importance 为 important 或 normal。';
@@ -98,8 +125,19 @@ function modelEnvelope(method, payload, { maxInputTokens = Infinity, maxRequestB
     const conservativeInput = messages.reduce((bytes, {content}) => bytes + Buffer.byteLength(content), 256);
     return { model,maxOutput,body,conservativeInput };
   };
-  const result = withDictionaryReference(dictionaryContext, scope, build, candidate =>
-    candidate.conservativeInput <= maxInputTokens && Buffer.byteLength(candidate.body) <= maxRequestBytes);
+  const fits = candidate => candidate.conservativeInput <= maxInputTokens &&
+    Buffer.byteLength(candidate.body) <= maxRequestBytes;
+  if (dictionarySynthesis.has(method)) {
+    if (!fits(build())) delete outgoing.background;
+    const required = build();
+    if (!fits(required)) {
+      const error = Error('BRIEF_FACTS_EXCEED_PERMIT');
+      error.inputLimits = { ids: outgoing.items.map(item => item._id), bytes: Buffer.byteLength(required.body),
+        conservativeInput: required.conservativeInput, maxRequestBytes, maxInputTokens };
+      throw error;
+    }
+  }
+  const result = withDictionaryReference(dictionaryContext, scope, build, fits);
   if (forbiddenText.test(result.body)) throw Error('OPERATIONS_DISCLOSURE_DENIED');
   return result;
 }

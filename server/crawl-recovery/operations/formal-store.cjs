@@ -72,7 +72,7 @@ function openFormalStore(directory) {
         const [loc] = analysisSections(doc.detail);
         const _id = 'live-intel-' + hash(receipt.runId + ':' + id).slice(0, 32);
         const sources = doc.sources.map(source => ({ ...source, url: provenance.get(source.id + '\0' + source.name) || doc.originalUrl }));
-        const row = { ...doc, sources, _id, dataClass: 'PRODUCTION', admission: 'APPROVED_PRIVATE', qualityPassed: true,
+        const row = { ...doc, reportedCity: storagePlan.reportedCity, sources, _id, dataClass: 'PRODUCTION', admission: 'APPROVED_PRIVATE', qualityPassed: true,
           recordKind: 'INTELLIGENCE', contentPassed: true, source: doc.sourcesDisplay,
           detail: doc.detail.slice(0, loc.index).trim(), analysis: doc.detail.slice(loc.index + loc[0].length).trim(),
           createdAt: new Date(now).toISOString(), publishDate: doc.publishTime.slice(0,10), ingestedDate: shanghaiDate(now) };
@@ -118,10 +118,12 @@ function openFormalStore(directory) {
       return transact(() => {
         const row = db.prepare('SELECT plan,applied FROM retag WHERE digest=?').get(digest);
         if (!row || row.applied) throw Error('RETAG_PLAN_UNAVAILABLE');
-        const patches = verify(JSON.parse(row.plan), rows());
+        const plan = JSON.parse(row.plan);
+        const patches = verify(plan, rows());
+        const held = plan.records.filter(record => record.disposition === 'hold').map(record => record.id);
         for (const item of patches) db.prepare('UPDATE candidates SET document=? WHERE id=?').run(JSON.stringify(item), item._id);
         db.prepare('UPDATE retag SET applied=1 WHERE digest=?').run(digest);
-        return { status: 'SAVED', updated: patches.length };
+        return { status: 'SAVED', updated: patches.length, ...(held.length && { held }) };
       });
     },
     close: () => db.close() };
