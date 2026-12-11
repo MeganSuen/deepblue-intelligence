@@ -107,4 +107,4 @@
 .detail-panel .md-paragraph + .md-paragraph { margin-top: 12rpx; }
 .detail-panel .detail-tools { padding-bottom: max(40rpx, calc(16rpx + env(safe-area-inset-bottom))); min-height: 56rpx; }
 /* The native TabBar already reserves the bottom safe area on the intelligence home. */
-.page-container .detail-panel .detail-tools { padding-bottom: 40rpx; }
+.page-container .detail-panel .detail-tools { padding-bottom: 20rpx; }
