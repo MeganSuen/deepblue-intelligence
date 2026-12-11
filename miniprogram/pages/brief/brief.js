@@ -4,6 +4,31 @@ const api = require('../../utils/api');
 const config = require('../../utils/config');
 const util = require('../../utils/util');
 
+const genericTopics = new Set([...config.categories, '其他', '其它', '其他行业', '未分类', '未知', '综合', '通用', '全部', '无', '-', 'n/a']);
+
+function featuredTopics(card, sources) {
+  const briefText = (card.title + '\n' + card.summary).normalize('NFKC').toLowerCase();
+  const topics = new Map();
+  for (const source of sources) {
+    const seen = new Set();
+    for (const value of source.industries || []) {
+      if (typeof value !== 'string') continue;
+      const label = value.trim();
+      const key = label.normalize('NFKC').toLowerCase();
+      if (!key || genericTopics.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      const existing = topics.get(key);
+      if (existing) existing.count++;
+      else topics.set(key, { label, count: 1, inBrief: briefText.includes(key) });
+    }
+  }
+  return [...topics.values()]
+    .filter(topic => topic.inBrief || topic.count > 1)
+    .sort((a, b) => Number(b.inBrief) - Number(a.inBrief) || b.count - a.count)
+    .slice(0, 3)
+    .map(topic => topic.label);
+}
+
 Page({
   data: {
     cloudMessage: api.mobileDataMessage(),
@@ -14,7 +39,8 @@ Page({
 
   onLoad() {
     const { statusBarHeight, capsuleBottom } = util.metrics();
-    this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight });
+    this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight,
+      headerPhoto: util.legacyImage(api.historical, 'bg-1.jpg') });
     this.showDate(api.briefDate());
     this.syncRole();
   },
@@ -25,8 +51,9 @@ Page({
     const operational = api.isOperationalBrief(date);
     const pendingRecomputes = operational && api.operatorMode() && api.canManageBrief(date) ?
       [...new Set([...(this.brief.reviewWithheld || []), ...(this.brief.unavailable || [])])] : [];
-    this.setData({ dateIndex: this.data.dates.indexOf(date), vm: util.briefView(this.brief, sources, api.historical),
-      operational, pendingRecomputes });
+    const vm = util.briefView(this.brief, sources, api.historical);
+    vm.cards = vm.cards.map(card => ({ ...card, topics: featuredTopics(card, sources[card.cat]) }));
+    this.setData({ dateIndex: this.data.dates.indexOf(date), vm, operational, pendingRecomputes });
   },
 
   onDateChange(event) {

@@ -1,68 +1,81 @@
 <view class="bf-page">
-  <view class="bf-topbar" style="padding-top:{{statusBarHeight}}px">
-    <view class="bf-nav" style="height:{{barHeight}}px">
-      <view class="bf-back" bindtap="onBack">‹ 返回</view>
+  <view class="bf-masthead {{vm && !cloudMessage ? 'bf-masthead-reading' : ''}}">
+    <view wx:if="{{vm && !cloudMessage && headerPhoto}}" class="bf-scenery" aria-hidden="true">
+      <image class="bf-scenery-image" src="{{headerPhoto}}" mode="aspectFill" />
     </view>
+    <view class="bf-topbar" style="padding-top:{{statusBarHeight}}px">
+      <view class="bf-nav" style="height:{{barHeight}}px">
+        <view class="bf-back" bindtap="onBack" aria-role="button" aria-label="返回">
+          <view class="bf-chevron bf-chevron-back" aria-hidden="true"></view>
+          <text>返回</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{cloudMessage}}" class="cloud-data-status">{{cloudMessage}}</view>
+    <block wx:elif="{{vm}}">
+      <view class="bf-head">
+        <view class="bf-head-r2">
+          <text class="bf-h1">每日科创金融讯息</text>
+          <picker wx:if="{{historical || isolatedBrief}}" class="bf-date-control" mode="selector" range="{{dates}}" value="{{dateIndex}}" bindchange="onDateChange">
+            <text class="bf-date">{{vm.dateLabel}} ▾</text>
+          </picker>
+          <text wx:else class="bf-date">{{vm.dateLabel}}</text>
+        </view>
+        <picker class="bf-role-control" mode="selector" range="{{roles}}" value="{{roleIndex}}" bindchange="onRoleChange">
+          <view class="bf-readonly">分析视角 · {{role}} ▾</view>
+        </picker>
+      </view>
+      <view class="bf-stats">
+        <view class="bf-statbox">
+          <view class="bf-srow">
+            <view class="bf-srow-l"><text class="bf-snum">{{vm.total}}</text><text class="bf-slabel">本期收录情报</text></view>
+            <view class="bf-legend">
+              <view class="bf-lg" wx:for="{{vm.legend}}" wx:key="cat"><text class="bf-dot bf-seg-{{item.cls}}"></text>{{item.cat}} {{item.n}}</view>
+            </view>
+          </view>
+          <view class="bf-bar">
+            <view class="bf-seg bf-seg-{{item.cls}}" style="width:{{item.width}}%" wx:for="{{vm.segs}}" wx:key="cls"></view>
+          </view>
+          <view class="bf-hot" wx:if="{{vm.hot}}"><text class="bf-hot-label">热门赛道:</text><text>{{vm.hot}}</text></view>
+        </view>
+      </view>
+    </block>
   </view>
 
-  <view wx:if="{{cloudMessage}}" class="cloud-data-status">{{cloudMessage}}</view>
-  <block wx:elif="{{vm}}">
-    <view class="bf-head">
-      <view class="bf-head-r2">
-        <text class="bf-h1">每日科创金融讯息</text>
-        <picker wx:if="{{historical || isolatedBrief}}" mode="selector" range="{{dates}}" value="{{dateIndex}}" bindchange="onDateChange">
-          <text class="bf-date">{{vm.dateLabel}} ▾</text>
-        </picker>
-        <text wx:else class="bf-date">{{vm.dateLabel}}</text>
-      </view>
-      <picker mode="selector" range="{{roles}}" value="{{roleIndex}}" bindchange="onRoleChange">
-        <view class="bf-readonly">分析视角 · {{role}} ▾</view>
-      </picker>
-    </view>
-
-    <view class="bf-stats">
-      <view class="bf-statbox">
-        <view class="bf-srow">
-          <view class="bf-srow-l"><text class="bf-snum">{{vm.total}}</text><text class="bf-slabel">本期收录情报</text></view>
-          <view class="bf-legend">
-            <view class="bf-lg" wx:for="{{vm.legend}}" wx:key="cat"><text class="bf-dot bf-seg-{{item.cls}}"></text>{{item.cat}} {{item.n}}</view>
-          </view>
-        </view>
-        <view class="bf-bar">
-          <view class="bf-seg bf-seg-{{item.cls}}" style="width:{{item.width}}%" wx:for="{{vm.segs}}" wx:key="cls"></view>
-        </view>
-        <view class="bf-hot" wx:if="{{vm.hot}}">热门赛道:<text class="bf-hot-b">{{vm.hot}}</text></view>
+  <view wx:if="{{vm && !cloudMessage}}" class="bf-body">
+    <view wx:if="{{vm.bullets.length}}" class="bf-key-points">
+      <view class="bf-key-title">要点速览</view>
+      <view wx:for="{{vm.bullets}}" wx:key="cat" class="bf-key-point">
+        <text class="bf-tag bf-tag-{{item.cls}}">{{item.cat}}</text>
+        <text class="bf-key-text">{{item.text}}</text>
       </view>
     </view>
-
-    <view class="bf-body">
-      <view wx:if="{{vm.bullets.length}}" class="bf-syn bf-key-points">
-        <view class="bf-syn-h3">要点速览</view>
-        <view wx:for="{{vm.bullets}}" wx:key="cat" class="bf-key-point">
-          <text class="bf-tag bf-tag-{{item.cls}}">{{item.cat}}</text>
-          <text class="bf-key-text">{{item.text}}</text>
-        </view>
+    <block wx:for="{{vm.cards}}" wx:key="cat">
+      <view class="bf-sech">
+        <text class="bf-section-name">{{item.cat}}</text>
+        <text class="bf-n">综合 {{item.count}} 条精选</text>
       </view>
-      <block wx:for="{{vm.cards}}" wx:key="cat">
-        <view class="bf-sech">
-          <text class="bf-tag bf-tag-{{item.cls}}">{{item.cat}}</text>
-          <text class="bf-n">综合 {{item.count}} 条精选</text>
-        </view>
-        <view class="bf-syn {{item.jade ? 'bf-jade' : ''}}" data-cat="{{item.cat}}" bindtap="onSynthTap">
+      <view class="bf-syn {{item.jade ? 'bf-jade' : ''}}" data-cat="{{item.cat}}" bindtap="onSynthTap">
+        <view class="bf-research-label">{{item.cat}}综合研究摘要</view>
+        <view class="bf-syn-title-row">
           <view class="bf-syn-h3">{{item.title}}</view>
-          <view class="bf-syn-p">{{item.summary}}</view>
-          <view class="bf-src">
-            <text class="bf-from">{{item.from}}</text>
-            <view class="bf-open" data-cat="{{item.cat}}" catchtap="onOpenSource">展开来源 ›</view>
-          </view>
-          <text class="bf-go">›</text>
+          <view class="bf-chevron bf-go" aria-hidden="true"></view>
         </view>
-      </block>
-      <view wx:if="{{vm.reviewWithheld}}" class="bf-tip">{{vm.reviewWithheld}}分类因人工复核暂停展示。{{operational ? '统计已按有效情报更新。' : '原收录统计保留。'}}</view>
-      <view wx:if="{{vm.unavailable}}" class="bf-tip">{{vm.unavailable}}分类暂不可展示。{{operational ? '统计按有效情报计算。' : '收录统计保留档案口径。'}}</view>
-      <view wx:for="{{pendingRecomputes}}" wx:key="*this" class="bf-open" data-cat="{{item}}" bindtap="onRecompute">重算{{item}}简报 ›</view>
-    </view>
-  </block>
+        <view class="bf-syn-p">{{item.summary}}</view>
+        <view wx:if="{{item.topics.length}}" class="bf-topics">
+          <text wx:for="{{item.topics}}" wx:for-item="topic" wx:key="*this" class="bf-topic">#{{topic}}</text>
+        </view>
+        <view class="bf-src">
+          <text class="bf-from">{{item.from}}</text>
+          <view class="bf-open" data-cat="{{item.cat}}" catchtap="onOpenSource" aria-role="button">展开来源 ›</view>
+        </view>
+      </view>
+    </block>
+    <view wx:if="{{vm.reviewWithheld}}" class="bf-tip">{{vm.reviewWithheld}}分类因人工复核暂停展示。{{operational ? '统计已按有效情报更新。' : '原收录统计保留。'}}</view>
+    <view wx:if="{{vm.unavailable}}" class="bf-tip">{{vm.unavailable}}分类暂不可展示。{{operational ? '统计按有效情报计算。' : '收录统计保留档案口径。'}}</view>
+    <view wx:for="{{pendingRecomputes}}" wx:key="*this" class="bf-open" data-cat="{{item}}" bindtap="onRecompute">重算{{item}}简报 ›</view>
+  </view>
 
   <view wx:if="{{showDetail}}" class="dp-mask" bindtap="closeDetail" catchtouchmove="preventTouchMove"></view>
   <view wx:if="{{showDetail}}" class="dp-panel {{detailAnimClass}}">

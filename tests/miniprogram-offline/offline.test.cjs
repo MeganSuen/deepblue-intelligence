@@ -215,7 +215,7 @@ test('all native WXML events match page methods and resource dependencies resolv
     const xml = inspectTemplate(name, h.definition(name));
     const xmlPath = path.join(mini, 'pages', name, name + '.wxml');
     for (const [, specifier] of xml.matchAll(/\bsrc="([^"]+)"/g)) {
-      if (specifier.startsWith('{{')) assert(['{{brandLogo}}', '{{welcomeImage}}', '{{thinkingImage}}', '{{emptyImage}}', '{{homeBriefBackground || briefVM.background}}', '{{starIcon}}', '{{aboutIcon}}'].includes(specifier));
+      if (specifier.startsWith('{{')) assert(['{{brandLogo}}', '{{welcomeImage}}', '{{thinkingImage}}', '{{emptyImage}}', '{{homeBriefBackground || briefVM.background}}', '{{starIcon}}', '{{aboutIcon}}', '{{headerPhoto}}'].includes(specifier));
       else checkAsset(xmlPath, specifier);
     }
     assert(read('pages/' + name + '/' + name + '.wxss').trim());
@@ -733,6 +733,27 @@ test('brief shows three synthetic categories and switches the role analysis in t
   assert.match(page.data.dpRoleNote, /营销团队/);
   assert.equal(h.api.settings().role, '营销团队');
   assert.equal(page.data.dpTitle, page.data.vm.cards[0].title);
+});
+
+test('brief topics use only supported tags from that card’s featured sources and leave other brief fields intact', () => {
+  const fixtures = require('../../miniprogram/demo-data/fixtures');
+  const brief = plain(fixtures.brief);
+  const policy = brief.synthCards.政策;
+  policy.summary = '人工智能试点涉及关键领域。';
+  const labels = {
+    'intel-policy-1': ['集成电路', '人工智能', '高端装备制造', '高端装备制造', '生物医药', '其他', '政策'],
+    'intel-policy-2': ['集成电路', '生物医药', '其他', '政策']
+  };
+  const intel = fixtures.intel.map(item => labels[item._id] ? { ...item, industries: labels[item._id] } : item);
+  const h = harness({ ...fixtures, brief, intel, mode: 'SYNTHETIC' });
+  h.page('intel').onBriefTap();
+  const page = h.page('brief');
+  const card = page.data.vm.cards.find(item => item.cat === '政策');
+  assert.deepEqual(card.topics, ['人工智能', '集成电路', '生物医药']);
+  assert.equal(card.summary, policy.summary);
+  assert.equal(card.count, brief.featured.政策.length);
+  assert.equal(page.data.vm.cards.find(item => item.cat === '同业').topics.length, 0);
+  assert(!Object.hasOwn(h.page('intel').data.briefVM.cards[0], 'topics'));
 });
 
 test('brief source links open only the selected category and source detail', () => {
