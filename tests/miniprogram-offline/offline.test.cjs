@@ -270,6 +270,32 @@ test('intel filters categories, importance, search and industries and opens a de
   assert.equal(lastCall(h, 'browse').url, '/pages/brief/brief');
 });
 
+test('shared detail keeps every table cell and sizes text, amount and date columns separately', () => {
+  const fixtures = require('../../miniprogram/demo-data/fixtures');
+  const id = 'intel-industry-1';
+  const detail = [
+    '| 属性 | 说明 |',
+    '| --- | --- |',
+    '| 范围 | 适用于科技企业和科研服务机构 |'
+  ].join('\n');
+  const analysis = [
+    '| 机构 | 金额 | 日期 | 投向 |',
+    '| --- | --- | --- | --- |',
+    '| 示例研发机构 | 12亿元 | 2026-08-14 | 科技企业成长阶段的设备及研发项目 | 补充范围 |'
+  ].join('\n');
+  const intel = fixtures.intel.map(row => row._id === id ? { ...row, detail, analysis } : row);
+  const home = harness({ ...fixtures, intel, mode: 'SYNTHETIC' }).page('intel');
+  home.openIntel(id);
+  const [small] = home.data.detailParts;
+  const [wide] = home.data.detailAiParts;
+  assert.deepEqual(small.columnIndexes, [0, 1]);
+  assert(small.tableMinWidth < 300);
+  assert.deepEqual(wide.columnIndexes, [0, 1, 2, 3, 4]);
+  assert.equal(wide.rows[0].cells[4], '补充范围');
+  const [name, amount, date, description] = [...wide.columnTracks.matchAll(/(\d+)fr/g)].map(match => Number(match[1]));
+  assert(amount < date && date < name && name < description);
+});
+
 test('home and sticky controls share the same tabs, with an unread indicator tied to visible items', () => {
   const h = harness();
   const home = h.page('intel');

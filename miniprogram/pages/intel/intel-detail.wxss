@@ -50,14 +50,15 @@
 .md-list-text { font-size: 28rpx; color: #35424d; line-height: 1.75; flex: 1; min-width: 0; }
 .md-hr { height: 1px; background: #e0e0e0; margin: 24rpx 0; }
 
-/* 表格 */
-.md-table { background: #fff; margin: 20rpx 0; border: 1rpx solid #d0d7de; border-radius: 8rpx; overflow: hidden; }
+/* 表格间距由滚动容器外部承担，避免分离的内容边距被视口裁剪。 */
+.md-table-block { margin: 20rpx 0; }
+.md-table { width: 100%; box-sizing: border-box; background: #fff; border: 1rpx solid #d0d7de; border-radius: 8rpx; overflow: hidden; }
 .md-thead { background: #f0f4f8; }
-.md-tr { display: flex; flex-direction: row; border-bottom: 1rpx solid #d0d7de; }
+.md-tr { display: grid; grid-template-columns: var(--md-columns); border-bottom: 1rpx solid #d0d7de; }
 .md-tr:last-child { border-bottom: none; }
-.md-th { flex: 1; font-size: 24rpx; font-weight: 700; color: #173d5e; padding: 14rpx 16rpx; border-right: 1rpx solid #d0d7de; }
+.md-th { font-size: 24rpx; font-weight: 700; color: #173d5e; padding: 14rpx 16rpx; border-right: 1rpx solid #d0d7de; }
 .md-th:last-child { border-right: none; }
-.md-td { flex: 1; font-size: 24rpx; color: #35424d; padding: 12rpx 16rpx; border-right: 1rpx solid #d0d7de; overflow-wrap: anywhere; }
+.md-td { font-size: 24rpx; color: #35424d; padding: 12rpx 16rpx; border-right: 1rpx solid #d0d7de; overflow-wrap: anywhere; }
 .md-td:last-child { border-right: none; }
 .md-tbody .md-tr:nth-child(even) { background: #f8f9fa; }
 

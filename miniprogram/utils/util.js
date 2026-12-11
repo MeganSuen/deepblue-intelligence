@@ -80,6 +80,31 @@ function inlineParts(text) {
   return _parseInlines(text).map((segment, segIdx) => ({ ...segment, segIdx }));
 }
 
+function detailTableLayout({ headers, rows }) {
+  const columnCount = Math.max(headers.length, ...rows.map(row => row.cells.length));
+  const columnIndexes = Array.from({ length: columnCount }, (_, column) => column);
+  const widths = columnIndexes.map(column => {
+    const values = rows.map(row => row.cells[column]?.trim()).filter(Boolean);
+    const cells = [headers[column] || '', ...values];
+    // At 24rpx, ASCII text generally takes about half the width of Chinese text.
+    const length = Math.max(...cells.map(cell =>
+      Array.from(cell, char => /^[\x00-\x7f]$/.test(char) ? .55 : 1).reduce((sum, unit) => sum + unit, 0)));
+    const readableWidth = Math.ceil(18 + length * 10);
+    if (values.length && values.every(value => /^(?:\d{4}[-/.]\d{1,2}(?:[-/.]\d{1,2})?|\d{4}年(?:\d{1,2}月(?:\d{1,2}日)?)?)$/.test(value))) {
+      return Math.max(88, Math.min(104, readableWidth));
+    }
+    if (values.length && values.every(value => /^(?:约|[<>≤≥])?[-+]?\d[\d,.]*(?:[%％倍元万亿个家项笔人只吨股]|人民币|美元|港元|欧元)*$/.test(value))) {
+      return Math.max(64, Math.min(88, readableWidth));
+    }
+    return Math.max(columnCount > 3 ? 100 : 68, Math.min(176, readableWidth));
+  });
+  return {
+    columnIndexes,
+    columnTracks: widths.map(width => `minmax(0, ${width}fr)`).join(' '),
+    tableMinWidth: widths.reduce((total, width) => total + width, 2)
+  };
+}
+
 function detailMarkdown(text) {
   const blocks = [];
   let paragraph, lineBreak = false;
@@ -97,7 +122,7 @@ function detailMarkdown(text) {
         bold: part.type === 'bold' });
       lineBreak = false;
     } else {
-      blocks.push(part);
+      blocks.push(part.type === 'table' ? { ...part, ...detailTableLayout(part) } : part);
       paragraph = undefined;
       lineBreak = false;
     }
