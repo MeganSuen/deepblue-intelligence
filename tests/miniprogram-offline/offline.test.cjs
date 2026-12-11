@@ -1160,7 +1160,11 @@ test('list, source and favorite views show stable-ID lightning in the card and s
   }
   const detail = read('templates/intel-detail.wxml');
   const header = detail.split('class="detail-scroll')[0];
-  assert.match(header, /catchtap="onFavoriteTap"[^>]*>[^<]+<\/text>\s*<text class="lightning"[^>]*data-id="\{\{detailItem\._id\}\}"[^>]*catchtap="onLinkedLeadTap"/);
+  const detailButtons = header.match(/<view\b[^>]*\bcatchtap="on(?:FavoriteTap|LinkedLeadTap)"[^>]*>/g) || [];
+  assert.equal(detailButtons.length, 2);
+  assert.match(detailButtons[0], /class="favorite-control"[^>]*data-id="\{\{detailItem\._id\}\}"[^>]*catchtap="onFavoriteTap"/);
+  assert.match(detailButtons[1], /class="lightning"[^>]*data-id="\{\{detailItem\._id\}\}"[^>]*catchtap="onLinkedLeadTap"/);
+  assert(detailButtons.every(button => !button.includes('wx:if')));
   assert.doesNotMatch(header, /onDetailAsk|onCopyIntel/);
   assert.match(detail, /<\/scroll-view>\s*<view class="detail-tools">[\s\S]+复制全文[\s\S]+data-id="{{detailItem\._id}}" bindtap="onDetailAsk"[\s\S]+向深蓝提问[\s\S]+复制原文链接/);
   const guideMarkup = read('pages/agent/agent.wxml').split('class="offline-guide"')[1].split('wx:for="{{messages}}"')[0];
