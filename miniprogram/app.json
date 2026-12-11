@@ -19,8 +19,8 @@
     "navigationBarTitleText": "深蓝智研"
   },
   "tabBar": {
-    "color": "#687581",
-    "selectedColor": "#102B46",
+    "color": "#788591",
+    "selectedColor": "#173D5E",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "white",
     "list": [

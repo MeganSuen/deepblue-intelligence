@@ -18,8 +18,8 @@
 }
 
 .page-header {
-  background: radial-gradient(65% 92% at 18% 100%, rgba(33,71,97,.34), rgba(33,71,97,0)),
-              linear-gradient(152deg, #0c223a 0%, #15344e 70%, #193a54 100%);
+  background: radial-gradient(ellipse 50% 96% at 16% 97%, rgba(166,205,226,.27) 0%, rgba(166,205,226,.12) 50%, rgba(166,205,226,0) 100%),
+              linear-gradient(150deg, #091c32 0%, #143653 52%, #285877 100%);
 }
 .page-header .header-inner { box-sizing: border-box; height: 100rpx; padding: 0 var(--inset) 8rpx; gap: 18rpx; }
 .page-header .header-left { flex: none; gap: 8rpx; }
