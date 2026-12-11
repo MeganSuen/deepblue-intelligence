@@ -7,7 +7,7 @@
     </view>
     <view class="ask-capsule" bindtap="onAgentEntry" aria-role="button" aria-label="问深蓝">
       <image wx:if="{{brandLogo}}" class="ask-dolphin" src="{{brandLogo}}" mode="aspectFit"/>
-      <view class="ask-state"><text class="ask-text">问深蓝</text><text wx:if="{{!agentAvailable}}" class="ask-status">离线指南</text></view>
+      <text class="ask-text">问深蓝</text>
     </view>
   </view>
   <view class="filter-bar">
@@ -37,7 +37,7 @@
     </view>
 
     <view class="freeze-zone freeze-fixed" style="top:{{headerHeight}}px" hidden="{{!filterFixed}}">
-      <template is="intel-controls" data="{{searchText, brandLogo, categories, activeCategory, hasUnreadIntel, activeHotspot, hotspots, agentAvailable}}" />
+      <template is="intel-controls" data="{{searchText, brandLogo, categories, activeCategory, hasUnreadIntel, activeHotspot, hotspots}}" />
     </view>
 
     <view wx:if="{{showThemeMenu}}" class="theme-menu-mask" bindtap="closeHotspotMenu"></view>
@@ -91,7 +91,7 @@
       </view>
 
       <view class="freeze-zone">
-        <template is="intel-controls" data="{{searchText, brandLogo, categories, activeCategory, hasUnreadIntel, activeHotspot, hotspots, agentAvailable}}" />
+        <template is="intel-controls" data="{{searchText, brandLogo, categories, activeCategory, hasUnreadIntel, activeHotspot, hotspots}}" />
       </view>
       <view wx:if="{{listError || (listLoading && !intelList.length)}}" class="cloud-data-status">{{listError || '正在加载情报…'}}</view>
       <view wx:if="{{!listError}}" class="intel-list">

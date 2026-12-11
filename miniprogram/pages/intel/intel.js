@@ -19,7 +19,7 @@ Page({
     emptyImage: util.legacyImage(api.historical, 'dolphin-hello.png'), operator: false,
     homeBriefBackground: util.legacyImage(api.historical, 'bg-1.jpg'),
     cities: config.cities, roles: config.roles, currentCity: '全国', currentRole: config.roles[0],
-    categories, activeCategory: '全部', hasUnreadIntel: false, agentAvailable: false,
+    categories, activeCategory: '全部', hasUnreadIntel: false,
     hotspots: [], activeHotspot: '', showThemeMenu: false, themeMenuTop: 112, searchText: '', intelList: [],
     currentPage: 1, totalPages: 1, jumpPage: '', filterFixed: false, isCollapsed: false,
     refreshing: false, listLoading: false, listError: '', briefVM: null, showDetail: false, detailItem: null, detailAnimClass: '',
@@ -36,7 +36,6 @@ Page({
     const cloudMessage = api.mobileDataMessage();
     this.setData({ cloudMessage });
     if (cloudMessage) return;
-    util.syncAgent(this);
     this.syncPreferences();
     const date = api.briefDate();
     this.setData({ operator: api.operatorMode(), todayDate: date, briefVM: util.briefView(api.brief(date), {}, api.historical) },
