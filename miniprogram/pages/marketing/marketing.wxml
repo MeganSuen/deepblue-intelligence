@@ -9,23 +9,23 @@
       </view>
         <view wx:if="{{activeTab === 'leads'}}" class="search-bar">
           <view class="search-input-wrap">
-            <text class="search-icon">🔍</text>
-            <input class="search-input" placeholder="搜索线索..." value="{{leadSearchText}}" bindinput="onLeadSearchInput" bindconfirm="onLeadSearchConfirm" confirm-type="search" placeholder-style="color:#7f97b4"/>
+            <image class="search-icon" src="/images/intel/search.svg" mode="aspectFit" aria-hidden="true"/>
+            <input class="search-input" placeholder="搜索线索..." value="{{leadSearchText}}" bindinput="onLeadSearchInput" bindconfirm="onLeadSearchConfirm" confirm-type="search" placeholder-class="search-placeholder"/>
           </view>
         </view>
         <view wx:else class="search-bar">
           <view class="search-input-wrap">
-            <text class="search-icon">🔍</text>
-            <input class="search-input" placeholder="搜索待办标题或对象..." value="{{todoSearchText}}" bindinput="onTodoSearchInput" bindconfirm="onTodoSearchConfirm" confirm-type="search" placeholder-style="color:#7f97b4"/>
+            <image class="search-icon" src="/images/intel/search.svg" mode="aspectFit" aria-hidden="true"/>
+            <input class="search-input" placeholder="搜索待办标题或对象..." value="{{todoSearchText}}" bindinput="onTodoSearchInput" bindconfirm="onTodoSearchConfirm" confirm-type="search" placeholder-class="search-placeholder"/>
           </view>
         </view>
-      <view class="sub-tabs">
-        <view class="sub-tab {{activeTab === 'leads' ? 'stab-active' : ''}}" data-tab="leads" bindtap="onTabSwitch">营销线索</view>
-        <view class="sub-tab {{activeTab === 'todos' ? 'stab-active' : ''}}" data-tab="todos" bindtap="onTabSwitch">营销待办</view>
-      </view>
+    </view>
+    <view class="sub-tabs">
+      <view class="sub-tab {{activeTab === 'leads' ? 'stab-active' : ''}}" data-tab="leads" bindtap="onTabSwitch">营销线索</view>
+      <view class="sub-tab {{activeTab === 'todos' ? 'stab-active' : ''}}" data-tab="todos" bindtap="onTabSwitch">营销待办</view>
     </view>
 
-    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh" scroll-into-view="{{leadScrollTarget}}" class="main-scroll">
+    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh" scroll-into-view="{{leadScrollTarget}}" class="main-scroll {{activeTab === 'leads' ? 'leads-scroll' : ''}}">
 
       <view wx:if="{{cloudMessage}}" class="cloud-data-status">{{cloudMessage}}</view>
       <block wx:else>
@@ -82,15 +82,15 @@
             </view>
             <view class="lc-actions">
               <view class="btn-adopt" data-id="{{item._id}}" bindtap="onAdoptLead">采纳</view>
-              <view class="btn-sub" data-id="{{item._id}}" bindtap="onEditLead">修改</view>
-              <view class="btn-sub" data-id="{{item._id}}" bindtap="onIgnoreLead">忽略</view>
+              <view class="btn-sub btn-edit" data-id="{{item._id}}" bindtap="onEditLead">修改</view>
+              <view class="btn-sub btn-ignore" data-id="{{item._id}}" bindtap="onIgnoreLead">忽略</view>
             </view>
           </view>
         </view>
-        <view wx:if="{{leadTotalPages > 1}}" class="pagination">
-          <text class="page-btn" bindtap="onLeadPrev">＜</text>
+        <view wx:if="{{leadTotalPages > 1}}" class="pagination lead-pagination">
+          <text class="page-btn {{leadPage <= 1 ? 'page-btn-disabled' : ''}}" bindtap="onLeadPrev">＜</text>
           <text class="page-info">第{{leadPage}}/{{leadTotalPages}}页</text>
-          <text class="page-btn" bindtap="onLeadNext">＞</text>
+          <text class="page-btn {{leadPage >= leadTotalPages ? 'page-btn-disabled' : ''}}" bindtap="onLeadNext">＞</text>
         </view>
       </block>
 
