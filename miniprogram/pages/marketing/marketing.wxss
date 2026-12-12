@@ -53,7 +53,7 @@
 .lead-list { padding: 14rpx 0 8rpx; }
 .lead-card {
   margin: 0 30rpx; padding: 20rpx 22rpx; background: #fff;
-  border: 1rpx solid var(--market-line); border-radius: 14rpx;
+  border: 1rpx solid #dde3e7; border-radius: 14rpx;
 }
 .lead-card + .lead-card { margin-top: 14rpx; }
 .lead-card-jade { background: #f7f4eb; border-color: #e5dcc8; }
@@ -63,52 +63,54 @@
   flex: 0 0 96rpx; box-sizing: border-box; border-radius: 8rpx;
   text-align: center; font-size: 24rpx; font-weight: 600; line-height: 40rpx;
 }
-.lc-section-signal .lc-label { background: #e7eff7; color: #345f87; }
-.lc-section-product .lc-label { background: #e4f0ed; color: #376f65; }
-.lc-section-action .lc-label { background: #f4ebd8; color: #7d5f32; }
+.lc-section-signal .lc-label { background: #e2ecf9; color: #24538a; }
+.lc-section-product .lc-label { background: #dcf0e6; color: #246b58; }
+.lc-section-action .lc-label { background: #f7eedb; color: #805b29; }
 .lc-value { position: relative; flex: 1; min-width: 0; padding-top: 1rpx; font-size: 25rpx; line-height: 1.5; }
 .lc-section + .lc-section .lc-value::before {
-  position: absolute; top: -8rpx; left: 0; right: 0; border-top: 1rpx solid #e8ebed; content: '';
+  position: absolute; top: -8rpx; left: 0; right: 0; border-top: 1rpx solid #e5e8eb; content: '';
 }
-.lc-body { color: #46535f; overflow-wrap: anywhere; }
+.lc-body { color: #414d58; overflow-wrap: anywhere; }
 .lc-muted { color: var(--market-muted); }
 /* 保持预览高度为继承字号下的三个行高。 */
 .lc-preview { max-height: 4.5em; overflow: hidden; }
 .lc-preview-open { max-height: none; overflow: visible; }
+.lc-expand, .lc-srclink {
+  color: #24578b; font-weight: 500; text-decoration: underline;
+  text-decoration-thickness: 1rpx; text-underline-offset: 3rpx;
+}
 .lc-expand {
-  display: inline-block; margin-top: 3rpx; padding: 4rpx 0; color: var(--market-blue);
-  font-size: 23rpx; line-height: 1.4; font-weight: 600;
+  display: inline-block; margin-top: 3rpx; padding: 4rpx 0;
+  font-size: 23rpx; line-height: 1.4;
 }
 .lc-products { display: flex; flex-wrap: wrap; gap: 8rpx; }
 .prod-tag { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; font-size: 22rpx; background: #E8F1FC; color: #204F82; padding: 4rpx 12rpx; border-radius: 6rpx; }
 .lc-products .prod-tag {
-  padding: 3rpx 10rpx; border: 1rpx solid #d9e2e9; border-radius: 8rpx;
-  background: #edf2f6; color: var(--market-blue); font-size: 23rpx;
+  padding: 3rpx 10rpx; border: 1rpx solid #d5e2ed; border-radius: 8rpx;
+  background: linear-gradient(180deg, #edf3f8, #e3edf5); color: #244c70; font-size: 23rpx;
 }
 .lc-srcrow { display: flex; justify-content: space-between; align-items: center; gap: 12rpx; margin-top: 14rpx; }
 .lc-srcdate { font-size: 23rpx; color: var(--market-muted); flex-shrink: 0; white-space: nowrap; }
 .lc-srclink {
-  display: block; min-width: 0; font-size: 23rpx; color: var(--market-blue); text-decoration: underline;
+  display: block; min-width: 0; font-size: 23rpx;
   max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .lc-actions { display: flex; gap: 12rpx; margin-top: 16rpx; }
 .btn-adopt, .btn-sub {
   display: flex; align-items: center; justify-content: center; min-width: 0;
-  padding: 14rpx 0; border-radius: 12rpx; font-size: 26rpx; font-weight: 600;
+  padding: 14rpx 0; border-radius: 12rpx; font-size: 26rpx;
 }
 .btn-adopt {
-  flex: 2; color: #fff;
-  background: linear-gradient(160deg, #285877, #1c4665 48%, #143653);
-  box-shadow: inset 0 0 0 1rpx rgba(16,43,70,.35), inset 0 2rpx rgba(222,239,249,.12);
+  flex: 2; color: #fff; font-weight: 600;
+  background: linear-gradient(180deg, #214c71 0%, #153b5e 40%, #0a2d4c 78%, #062541 100%);
+  box-shadow: inset 0 1rpx rgba(224,242,255,.30), inset 0 0 0 1rpx rgba(6,32,56,.24);
 }
-.btn-sub { flex: 1; }
+.btn-sub { flex: 1; font-weight: 500; box-shadow: inset 0 0 0 1rpx rgba(52,73,94,.06); }
 .btn-edit {
-  color: var(--market-blue); background: linear-gradient(#f3f6f9, #e5edf4);
-  box-shadow: inset 0 0 0 1rpx #d9e2e9;
+  color: #34495e; background: linear-gradient(180deg, #e8f0f6 0%, #dfe9f2 45%, #d8e4ef 100%);
 }
 .btn-ignore {
-  color: #5e6a72; background: linear-gradient(#f7f8f8, #eaeced);
-  box-shadow: inset 0 0 0 1rpx #dfe3e5;
+  color: #4a5661; background: linear-gradient(180deg, #eff1f2 0%, #eaedf0 50%, #e6eaed 100%);
 }
 .btn-adopt:active, .btn-sub:active { opacity: .8; }
 
