@@ -370,7 +370,7 @@ test('source page confirms the separate brief-only action and reloads its real i
     }
   };
   const util = { card: item => item, metrics: () => ({ statusBarHeight: 20, capsuleBottom: 64 }),
-    syncAgent() {}, syncDetailFavorite() {}, toast() {},
+    legacyImage: () => '', syncAgent() {}, syncDetailFavorite() {}, toast() {},
     action: (call, done) => { work = Promise.resolve(call()).then(done); } };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'miniprogram/pages/source/source.js'), 'utf8'), {
     require: file => file.endsWith('/api') ? api : file.endsWith('/config') ? require('../miniprogram/utils/config') : util,

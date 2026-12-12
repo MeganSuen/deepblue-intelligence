@@ -22,7 +22,8 @@ Page({
 
   onLoad(options) {
     const { statusBarHeight, capsuleBottom } = util.metrics();
-    this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight });
+    this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight,
+      headerPhoto: util.legacyImage(api.historical, 'bg-1.jpg') });
     const cat = sourceCategory(options?.cat);
     if (cat === null) {
       this.setData({ sourceError: '未找到此分类的来源' });
