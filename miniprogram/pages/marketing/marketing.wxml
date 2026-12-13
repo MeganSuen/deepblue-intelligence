@@ -25,7 +25,7 @@
       <view class="sub-tab {{activeTab === 'todos' ? 'stab-active' : ''}}" data-tab="todos" bindtap="onTabSwitch">营销待办</view>
     </view>
 
-    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh" scroll-into-view="{{leadScrollTarget}}" class="main-scroll {{activeTab === 'leads' ? 'leads-scroll' : ''}}">
+    <scroll-view scroll-y enhanced show-scrollbar="{{false}}" refresher-enabled refresher-triggered="{{refreshing}}" bindrefresherrefresh="onRefresh" scroll-into-view="{{leadScrollTarget}}" class="main-scroll {{activeTab === 'leads' ? 'leads-scroll' : 'todos-scroll'}}">
 
       <view wx:if="{{cloudMessage}}" class="cloud-data-status">{{cloudMessage}}</view>
       <block wx:else>
@@ -103,15 +103,15 @@
           <view class="todo-list">
             <view class="todo-card {{item.isExpired ? 'todo-expired' : ''}}" wx:for="{{pagedTodos}}" wx:key="_id">
               <view class="tc-title">{{item.title}}</view>
-              <view wx:if="{{item.targetDisplay}}" class="tc-field">对象：{{item.targetDisplay}}</view>
+              <view wx:if="{{item.targetDisplay}}" class="tc-field"><text class="tc-field-label">对象：</text>{{item.targetDisplay}}</view>
               <view wx:if="{{item.sourceInvalidated}}" class="tc-field source-invalidated">来源已剔除，需重新核实</view>
               <view class="tc-field" wx:if="{{item.deadline}}">
-                <text>截止：{{item.deadline}}</text>
+                <text class="tc-field-label">截止：</text><text class="tc-due">{{item.deadline}}</text>
                 <text wx:if="{{item.countdownText}}" class="tc-todo-status"> {{item.countdownText}}</text>
               </view>
-              <view class="tc-field" wx:elif="{{historical}}">{{item.completed ? '已完成' : '截止日期未设置'}}</view>
-              <view wx:if="{{item.location}}" class="tc-field">地点：{{item.location}}</view>
-              <view wx:if="{{item.remark}}" class="tc-field">备注：{{item.remark}}</view>
+              <view class="tc-field {{item.completed ? 'tc-todo-status' : ''}}" wx:elif="{{historical}}">{{item.completed ? '已完成' : '截止日期未设置'}}</view>
+              <view wx:if="{{item.location}}" class="tc-field"><text class="tc-field-label">地点：</text>{{item.location}}</view>
+              <view wx:if="{{item.remark}}" class="tc-field"><text class="tc-field-label">备注：</text>{{item.remark}}</view>
               <view wx:if="{{!item.sourceInvalidated && item.products.length}}" class="tc-products">
                 <text class="prod-tag" wx:for="{{item.products}}" wx:for-item="p" wx:key="*this">{{p}}</text>
               </view>
@@ -119,14 +119,14 @@
                 <text class="tc-date">{{historical ? '创建于 ' : ''}}{{item.createdDateText}}</text>
                 <text wx:if="{{!item.sourceInvalidated && item.sourceTitle}}" class="tc-source" data-id="{{item.sourceIntelId}}" catchtap="onSourceTap">{{historical ? '原情报 ›' : '情报：' + item.sourceTitle}}</text>
                 <view class="tc-btns">
-                  <view class="tc-btn" data-id="{{item._id}}" bindtap="onToggleTodo">{{item.completed ? '重新打开' : '完成'}}</view>
-                  <view class="tc-btn" data-id="{{item._id}}" bindtap="onEditTodo">修改</view>
-                  <view class="tc-btn" data-id="{{item._id}}" bindtap="onDeleteTodo">删除</view>
+                  <view class="tc-btn tc-complete" data-id="{{item._id}}" bindtap="onToggleTodo">{{item.completed ? '重新打开' : '完成'}}</view>
+                  <view class="tc-btn tc-edit" data-id="{{item._id}}" bindtap="onEditTodo">修改</view>
+                  <view class="tc-btn tc-delete" data-id="{{item._id}}" bindtap="onDeleteTodo">删除</view>
                 </view>
               </view>
             </view>
           </view>
-          <view wx:if="{{todoTotalPages > 1}}" class="pagination">
+          <view wx:if="{{todoTotalPages > 1}}" class="pagination todo-pagination">
             <view class="page-btn {{todoPage <= 1 ? 'page-btn-disabled' : ''}}" bindtap="onTodoPrev"><text>＜</text></view>
             <text class="page-info">第{{todoPage}}/{{todoTotalPages}}页</text>
             <view class="page-btn {{todoPage >= todoTotalPages ? 'page-btn-disabled' : ''}}" bindtap="onTodoNext"><text>＞</text></view>
