@@ -14,7 +14,7 @@ const activeEnrichment = path.join(mini, 'demo-data/active-enrichment.js');
 const legacyMarketing = path.join(mini, 'demo-data/active-legacy-marketing.js');
 const productDetails = path.join(mini, 'demo-data/active-product-details.js');
 const agentAccess = path.join(mini, 'demo-data/active-agent.js');
-const names = ['intel', 'brief', 'agent', 'source', 'marketing', 'profile', 'review', 'favorites', 'about', 'welcome', 'monitor'];
+const names = ['intel', 'brief', 'agent', 'source', 'marketing', 'profile', 'review', 'favorites', 'welcome', 'monitor'];
 const routes = names.map(name => 'pages/' + name + '/' + name);
 const read = rel => fs.readFileSync(path.join(mini, rel), 'utf8');
 const config = JSON.parse(read('app.json'));
@@ -215,7 +215,7 @@ test('all native WXML events match page methods and resource dependencies resolv
     const xml = inspectTemplate(name, h.definition(name));
     const xmlPath = path.join(mini, 'pages', name, name + '.wxml');
     for (const [, specifier] of xml.matchAll(/\bsrc="([^"]+)"/g)) {
-      if (specifier.startsWith('{{')) assert(['{{brandLogo}}', '{{welcomeImage}}', '{{thinkingImage}}', '{{emptyImage}}', '{{homeBriefBackground || briefVM.background}}', '{{starIcon}}', '{{aboutIcon}}', '{{headerPhoto}}'].includes(specifier));
+      if (specifier.startsWith('{{')) assert(['{{brandLogo}}', '{{welcomeImage}}', '{{thinkingImage}}', '{{emptyImage}}', '{{homeBriefBackground || briefVM.background}}', '{{headerPhoto}}'].includes(specifier));
       else checkAsset(xmlPath, specifier);
     }
     assert(read('pages/' + name + '/' + name + '.wxss').trim());
@@ -1293,7 +1293,7 @@ test('adapter rejects unconnected workflow operations and any unregistered or ma
   for (const operation of ['generateLead', 'recomputeBrief', 'rejectIntel', 'demoteBrief', 'login', 'request', 'constructor', '__proto__']) {
     assert.throws(() => h.adapter.request(operation), /尚未接入/);
   }
-  for (const page of ['webview', 'feedback', 'approval', 'https://example.invalid', '__proto__']) {
+  for (const page of ['about', 'webview', 'feedback', 'approval', 'https://example.invalid', '__proto__']) {
     assert.throws(() => h.api.navigate(page), /不在本地演示范围/);
   }
   assert.throws(() => h.api.navigate('source', '同业?external=1'), /不在本地演示范围/);
@@ -1306,10 +1306,10 @@ test('adapter rejects unconnected workflow operations and any unregistered or ma
 
 test('workspace code allows only the bounded local and phone transports and excludes private runtime configuration', () => {
   const forbidden = /\b(?:https?|wss?):\/\/|\bwx[a-f\d]{16}\b|REAL_INTEL_READONLY|INTEL_CLOUD_ENV|recovery-(?:transport|session)|\b(?:wsToken|wsUrl|envId|apiKey|secretId|cloudfunctionRoot)\b|上海银行|上银|Bank of Shanghai|bosc\.(?:cn|com)|本行|我行|行内|深蓝|内部体验|申请体验|科创投联贷|选择权贷款|远期共赢利息贷款|安企贷|孵化贷|@import\s+['"]https?/i;
-  const unconnected = /\/pages\/(?:approval|webview|feedback)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
+  const unconnected = /\/pages\/(?:approval|webview|feedback|about)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
     ![activeDataset, activeMarketing, activeEnrichment, legacyMarketing, productDetails, agentAccess].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 67);
+  assert.equal(code.length, 63);
   assert(code.includes('pages/intel/intel-detail.wxss'));
   assert(code.includes('demo-data/dataset.js'));
   assert(code.includes('utils/intel-ranking.js'));
@@ -1331,7 +1331,7 @@ test('workspace code allows only the bounded local and phone transports and excl
     assert.doesNotMatch(approvedSource.replace(knownBrand, ''), forbidden, rel);
     if (rel !== 'utils/business-state.js') assert.doesNotMatch(value, /\/pages\/agent\//, rel);
     assert.doesNotMatch(value, unconnected, rel);
-    if (rel !== 'utils/business-state.js') assert.doesNotMatch(value, /\/pages\/(?:review|favorites|about)\//, rel);
+    if (rel !== 'utils/business-state.js') assert.doesNotMatch(value, /\/pages\/(?:review|favorites)\//, rel);
     if (!rel.endsWith('.js')) continue;
     assert.doesNotMatch(value, /\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(|\bglobalThis\b|\bprocess\b|\bXMLHttpRequest\b|\bWebSocket\b|\bfetch\s*\(/, rel);
     const uses = [...value.matchAll(/\bwx\b/g)].map(match => value.slice(match.index).match(/^wx\s*\.\s*([a-zA-Z]\w*)/)?.[1]);
@@ -1469,7 +1469,7 @@ test('the collection and a cached favorite detail cannot disclose a rejected rec
   assert.equal(favorites.data.detailItem, null);
 });
 
-test('public about explains the archive and the separate operator panel preserves review guards', () => {
+test('profile explains the archive and the separate operator panel preserves review guards', () => {
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);
   const profile = h.page('profile'), home = h.page('intel');
@@ -1481,13 +1481,8 @@ test('public about explains the archive and the separate operator panel preserve
   assert.match(profileMarkup, /仅在本次本地体验期间保留/);
   assert.match(profileMarkup, /保存在已授权的云端账户中/);
   assert.doesNotMatch(profileMarkup, /openAbout|收藏列表|今日剩余问答/);
-  const about = h.page('about');
-  assert(about.data.historical);
-  assert.equal(about.data.title, '深蓝智研');
-  assert.match(read('pages/about/about.wxml'), /上海科技银行（模拟）为虚构银行/);
-  assert.match(read('pages/about/about.wxml'), /仅在本次本地体验期间保留/);
-  assert.match(read('pages/about/about.wxml'), /保存在已授权的云端账户中/);
-  assert.doesNotMatch(read('pages/about/about.wxml'), /运营演示/);
+  assert.match(profileMarkup, /上海科技银行（模拟）为虚构银行/);
+  assert.doesNotMatch(profileMarkup, /运营演示/);
   const reviewPage = h.page('review', { id: 'policy-one' });
   assert.equal(reviewPage.data.operator, false);
   assert.deepEqual(reviewPage.data.items, []);

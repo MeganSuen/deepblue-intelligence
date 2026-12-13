@@ -30,7 +30,7 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
   const leadFields = ['title', 'remark', 'actionPlan', 'urgency'];
   const reviewOperations = new Set(['reviewList', 'reviewDetail', 'submitReview', 'excludeTheme']);
   const tabs = Object.freeze({ intel: '/pages/intel/intel', marketing: '/pages/marketing/marketing', profile: '/pages/profile/profile' });
-  const pages = Object.freeze({ brief: '/pages/brief/brief', favorites: '/pages/favorites/favorites', about: '/pages/about/about' });
+  const pages = Object.freeze({ brief: '/pages/brief/brief', favorites: '/pages/favorites/favorites' });
   let state;
   let reviewSession = 0;
 

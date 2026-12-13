@@ -1,6 +1,4 @@
 <view class="welcome-page">
-  <image class="wp-ray" src="./refraction.svg" mode="scaleToFill" aria-hidden="true"/>
-
   <view class="wp-dolphin-wrap" aria-hidden="true">
     <view wx:if="{{welcomeImage}}" class="wp-skyline">
       <image class="wp-skyline-photo" src="/images/legacy-local/bg-1.jpg" mode="widthFix"/>

@@ -9,7 +9,6 @@
     "pages/profile/profile",
     "pages/review/review",
     "pages/favorites/favorites",
-    "pages/about/about",
     "pages/monitor/monitor"
   ],
   "window": {
