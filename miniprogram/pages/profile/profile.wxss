@@ -3,13 +3,15 @@
   height: 100vh;
   display: flex;
   flex-direction: column;
+}
+.page-container, .page-header {
+  /* 两层渐变都按整页高度绘制，头部只显示相同背景的顶部。 */
   background: linear-gradient(180deg, transparent 12%, #0b2339 87%),
               linear-gradient(150deg, #091c32 0%, #143653 52%, #285877 100%);
+  background-size: 100% 100vh;
 }
 .page-header {
   position: relative; flex: none; isolation: isolate; overflow: hidden;
-  background: radial-gradient(ellipse 50% 96% at 16% 97%, rgba(166,205,226,.27) 0%, rgba(166,205,226,.12) 50%, rgba(166,205,226,0) 100%),
-              linear-gradient(150deg, #091c32 0%, #143653 52%, #285877 100%);
 }
 .profile-scenery {
   position: absolute; pointer-events: none; right: 0; bottom: 0; width: 38%; height: 86rpx; opacity: .52;
