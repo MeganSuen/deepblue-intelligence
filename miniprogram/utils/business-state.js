@@ -19,7 +19,7 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
   const historicalOperations = new Set([
     'settings', 'saveSettings', 'welcomeCompleted', 'completeWelcome', 'listIntel', 'intelPage', 'intelDetail', 'brief', 'briefSources', 'consumeIntelSelection',
     'marketingReady', 'listLeads', 'leadMatch', 'getLead', 'editLead', 'listTodos', 'adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo',
-    'intelAvailable', 'listFavorites', 'isFavorite', 'toggleFavorite', 'getStats', 'excludeTheme',
+    'intelAvailable', 'listFavorites', 'listReading', 'browsingStats', 'isFavorite', 'toggleFavorite', 'getStats', 'excludeTheme',
     'intelCopy', 'regionChoices', 'industryThemes', 'priorityIndustries',
     'hasUnreadIntel', 'pendingLeadIntelIds', 'consumeLeadIntelSelection',
     'consumeAgentIntel', 'consumeAgentLead', 'agentIntelQuote', 'storeAgentLead',
@@ -258,6 +258,19 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
       item.source, ...(item.sources || []).map(source => source.name)].join(' ').toLowerCase().includes(query);
   }
 
+  function recentReads() {
+    const now = clock().getTime();
+    const weekAgo = now - 7 * 86400000;
+    return [...state.read].filter(([, at]) => at >= weekAgo && at <= now);
+  }
+
+  function browsingRows(ids, search) {
+    const visible = new Map(state.intel.map(item => [item._id, item]));
+    const query = clean(search, 100).toLowerCase();
+    return ids.map(id => visible.get(id)).filter(item => item &&
+      (!query || matchesSearch(item, query) || (item.detail || '').toLowerCase().includes(query)));
+  }
+
   function viewIntel(item) {
     return { ...copy(displayIntel(item)), isRead: state.read.has(item._id), isFavorited: state.favorites.has(item._id) };
   }
@@ -361,20 +374,25 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
     },
     intelAvailable: ({ id }) => state.intel.some(item => item._id === id),
     listFavorites({ search = '' }) {
-      const query = clean(search, 100).toLowerCase();
-      const visible = new Map(state.intel.map(item => [item._id, item]));
-      return [...state.favorites].reverse().map(id => visible.get(id))
-        .filter(item => item && (!query || (matchesSearch(item, query) || (item.detail || '').toLowerCase().includes(query))))
-        .map(viewIntel);
+      return browsingRows([...state.favorites].reverse(), search).map(viewIntel);
+    },
+    listReading({ search = '' }) {
+      const newest = recentReads().sort(([, a], [, b]) => b - a);
+      return browsingRows(newest.map(([id]) => id), search)
+        .map(({ _id, category, city, importance, title, summary, source, publishDate }) => ({
+          _id, category, city, importance, title, summary, source, publishDate,
+          isRead: true, isFavorited: state.favorites.has(_id)
+        }));
+    },
+    browsingStats() {
+      return {
+        readCount: browsingRows(recentReads().map(([id]) => id), '').length,
+        favCount: browsingRows([...state.favorites], '').length
+      };
     },
     isFavorite: ({ id }) => state.favorites.has(id),
     getStats() {
-      const now = clock().getTime();
-      const weekAgo = now - 7 * 86400000;
-      return {
-        readCount: [...state.read.values()].filter(at => at >= weekAgo && at <= now).length,
-        favCount: state.favorites.size
-      };
+      return { readCount: recentReads().length, favCount: state.favorites.size };
     },
     toggleFavorite({ id }) {
       row(state.intel, id);
@@ -577,6 +595,9 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
     }
     if (typeof page === 'string' && selection === undefined && date === undefined &&
         Object.prototype.hasOwnProperty.call(pages, page)) return wx.navigateTo({ url: pages[page] });
+    if (page === 'favorites' && selection === 'reading' && date === undefined) {
+      return wx.navigateTo({ url: pages.favorites + '?mode=reading' });
+    }
     if (page === 'review' && date === undefined) {
       requireOperator();
       const query = selection === undefined ? '' : '?id=' + encodeURIComponent(row(state.intel, selection)._id);

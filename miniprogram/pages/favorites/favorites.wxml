@@ -1,46 +1,66 @@
-<view class="fav-page">
-  <view class="fav-header" style="padding-top:{{capsuleBottom}}px">
-    <view class="fav-header-inner">
-      <view class="fav-back" bindtap="onBack"><text>←</text></view>
-      <text class="fav-title">我的收藏</text>
+<view class="src-page records-page">
+  <view class="src-masthead records-header">
+    <view wx:if="{{headerPhoto}}" class="src-scenery" aria-hidden="true">
+      <image class="src-scenery-image" src="{{headerPhoto}}" mode="aspectFill" />
     </view>
-    <view class="search-bar">
-      <view class="search-input-wrap">
-        <text class="search-icon">🔍</text>
-        <input class="search-input" placeholder="搜索收藏（标题、内容或来源）" value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search" />
+    <view class="src-topbar" style="padding-top:{{statusBarHeight}}px">
+      <view class="src-bar" style="height:{{barHeight}}px">
+        <view class="src-back" bindtap="onBack" aria-role="button" aria-label="返回">
+          <image class="src-back-icon" src="/images/intel/detail-back.svg" mode="aspectFit" aria-hidden="true" />
+          <text>返回</text>
+        </view>
       </view>
     </view>
+    <view class="src-head">
+      <view class="src-ttl">{{reading ? '本周阅读' : '我的收藏'}}</view>
+    </view>
+    <view class="records-search">
+      <image class="records-search-icon" src="/images/intel/search.svg" mode="aspectFit" aria-hidden="true" />
+      <input class="records-search-input" placeholder-class="records-placeholder" placeholder="{{reading ? '搜索阅读记录（标题、内容或来源）' : '搜索收藏（标题、内容或来源）'}}" value="{{searchText}}" maxlength="100" bindinput="onSearchInput" bindconfirm="onSearchConfirm" confirm-type="search" />
+    </view>
   </view>
-  <scroll-view scroll-y="{{!showDetail}}" class="fav-scroll">
-    <view class="intel-list">
-      <view class="intel-card {{item.isRead ? 'card-read' : ''}} {{item.importance === 'important' ? 'card-important' : ''}}"
-        wx:for="{{favList}}" wx:key="_id" data-id="{{item._id}}" bindtap="onIntelTap">
-        <view class="bar {{item.importance === 'important' ? 'bar-red' : 'bar-blue'}}"></view>
-        <view class="card-body">
-          <view class="card-top">
-            <view class="dot {{item.importance === 'important' ? 'dot-red' : 'dot-blue'}}"></view>
-            <view class="tag {{item.categoryStyle}}">{{item.category}}</view>
-            <text wx:if="{{item.isNational}}" class="geo-tag">全国</text>
-          </view>
-          <view class="card-title">{{item.title}}</view>
-          <view class="card-summary">{{item.summary}}</view>
-          <view class="card-bottom">
-            <view class="meta">
-              <text class="meta-source">{{item.source}}</text>
-              <text class="meta-time">{{item.timeText}}</text>
+  <scroll-view scroll-y="{{!showDetail}}" class="records-scroll">
+    <view class="src-body records-body">
+      <view wx:if="{{!listStatus && favList.length}}" class="intel-list">
+        <view
+          class="intel-card {{item.isRead ? 'card-read' : ''}} {{item.importance === 'important' ? 'card-important' : ''}}"
+          wx:for="{{favList}}" wx:key="_id"
+          data-id="{{item._id}}" bindtap="onIntelTap">
+
+          <view class="card-body">
+            <view class="card-top">
+              <view wx:if="{{item.importance === 'important'}}" class="dot-red"></view>
+              <view class="tag {{item.categoryStyle}}">{{item.category}}</view>
+              <text wx:if="{{item.isNational}}" class="geo-tag">全国</text>
             </view>
-            <view class="actions">
-              <text class="favorite-control star-on" data-id="{{item._id}}" catchtap="onFavoriteTap" aria-label="取消收藏">★</text>
-              <text class="lightning" data-id="{{item._id}}" catchtap="onLinkedLeadTap" aria-role="button" aria-label="营销线索">⚡︎</text>
+            <view class="card-title">{{item.title}}</view>
+            <view class="card-summary">{{item.summary}}</view>
+
+            <view class="card-bottom">
+              <view class="meta">
+                <text class="meta-source">{{item.source}}</text>
+                <text class="meta-time">{{item.timeText}}</text>
+              </view>
+              <view class="actions">
+                <view class="favorite-control" data-id="{{item._id}}" catchtap="onFavoriteTap"
+                  aria-role="button" aria-label="{{item.isFavorited ? '取消收藏' : '收藏'}}">
+                  <image wx:if="{{item.isFavorited}}" class="card-action-icon" src="/images/intel/star-filled.svg" mode="aspectFit" />
+                  <image wx:else class="card-action-icon" src="/images/intel/star.svg" mode="aspectFit" />
+                </view>
+                <view class="lightning" data-id="{{item._id}}" catchtap="onLinkedLeadTap" aria-role="button" aria-label="营销线索">
+                  <image class="card-action-icon" src="/images/intel/lightning.svg" mode="aspectFit" />
+                </view>
+              </view>
             </view>
           </view>
         </view>
       </view>
-    </view>
-    <view wx:if="{{!favList.length}}" class="empty-state">
-      <image wx:if="{{emptyImage}}" class="empty-dolphin" src="{{emptyImage}}" mode="aspectFit" />
-      <text class="empty-text">{{searchText ? '没有匹配的收藏' : '还没有收藏任何情报'}}</text>
-      <text wx:if="{{!searchText}}" class="empty-sub">在情报列表点 ☆ 即可收藏</text>
+      <view wx:if="{{listStatus}}" class="src-empty">{{listStatus}}</view>
+      <view wx:elif="{{!favList.length}}" class="empty-state">
+        <image wx:if="{{emptyImage}}" class="empty-dolphin" src="{{emptyImage}}" mode="aspectFit" />
+        <text class="empty-text">{{reading ? (searchText ? '没有匹配的阅读记录' : '本周还没有阅读任何情报') : (searchText ? '没有匹配的收藏' : '还没有收藏任何情报')}}</text>
+        <text wx:if="{{!reading && !searchText}}" class="empty-sub">在情报列表点 ☆ 即可收藏</text>
+      </view>
     </view>
   </scroll-view>
   <include src="../../templates/intel-detail.wxml" />

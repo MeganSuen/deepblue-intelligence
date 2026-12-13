@@ -1422,6 +1422,33 @@ test('favorites toggle the same ID across the feed, sources, shared detail and s
   assert.equal(lastCall(h, 'back').url, '/pages/intel/intel');
 });
 
+test('reading uses the collection page and can open and save an unfavorited record', async () => {
+  const h = harness();
+  const [item] = h.api.listIntel();
+  h.api.intelDetail(item._id);
+  const profile = h.page('profile');
+  await profile.loadStats();
+  assert.equal(profile.data.weekRead, 1);
+  assert.equal(profile.data.favoriteCount, 0);
+  profile.openReading();
+  assert.equal(lastCall(h, 'browse').url, '/pages/favorites/favorites?mode=reading');
+  const records = h.page('favorites', { mode: 'reading' });
+  assert(records.data.reading);
+  records.onSearchInput(input('未匹配'));
+  assert.equal(records.data.favList.length, 0);
+  records.onSearchInput(input(item.source));
+  assert.deepEqual(records.data.favList.map(row => row._id), [item._id]);
+  records.onIntelTap(tap({ id: item._id }));
+  assert.equal(records.data.detailItem._id, item._id);
+  assert.equal(records.data.detailItem.isFavorited, false);
+  records.onFavoriteTap(tap({ id: item._id }));
+  assert.equal(records.data.detailItem.isFavorited, true);
+  records.onFavoriteTap(tap({ id: item._id }));
+  assert(records.data.showDetail);
+  assert.equal(records.data.detailItem.isFavorited, false);
+  assert.equal(records.data.favList.length, 1);
+});
+
 test('the collection and a cached favorite detail cannot disclose a rejected record or accept the ID again', () => {
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);
@@ -1446,8 +1473,14 @@ test('public about explains the archive and the separate operator panel preserve
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);
   const profile = h.page('profile'), home = h.page('intel');
-  profile.openAbout();
-  assert.equal(lastCall(h, 'browse').url, '/pages/about/about');
+  assert(profile.data.historical);
+  assert.equal(profile.data.aboutCloud, false);
+  const profileMarkup = read('pages/profile/profile.wxml');
+  assert.match(profileMarkup, /个性化设置[\s\S]*浏览记录[\s\S]*关于说明/);
+  assert.match(profileMarkup, /历史存档.*合成示例/);
+  assert.match(profileMarkup, /仅在本次本地体验期间保留/);
+  assert.match(profileMarkup, /保存在已授权的云端账户中/);
+  assert.doesNotMatch(profileMarkup, /openAbout|收藏列表|今日剩余问答/);
   const about = h.page('about');
   assert(about.data.historical);
   assert.equal(about.data.title, '深蓝智研');
@@ -1503,7 +1536,7 @@ test('the public app needs no private artwork, with local image bindings inactiv
   const h = harness();
   const intel = h.page('intel'), marketing = h.page('marketing'), profile = h.page('profile');
   for (const [page, keys] of [[intel, ['brandLogo', 'emptyImage']], [marketing, ['brandLogo', 'emptyImage']],
-    [profile, ['brandLogo', 'starIcon', 'aboutIcon']], [h.page('favorites'), ['emptyImage']]]) {
+    [profile, ['brandLogo', 'headerPhoto']], [h.page('favorites'), ['emptyImage']]]) {
     for (const key of keys) assert.equal(page.data[key], '');
   }
   assert.equal(intel.data.briefVM.background, '');
@@ -2176,7 +2209,7 @@ test('marketing searches remain in the header and region entries guide users thr
   assert.equal(profile.data.locationPicker, '');
   assert.equal(lastCall(h, 'toast').title, '请先选择所在城市');
   const profileMarkup = read('pages/profile/profile.wxml');
-  const settings = profileMarkup.slice(profileMarkup.indexOf('>个性化设置</text>'), profileMarkup.indexOf('>运营管理</text>'));
+  const settings = profileMarkup.slice(profileMarkup.indexOf('>个性化设置</view>'), profileMarkup.indexOf('>浏览记录</view>'));
   const rows = Array.from(settings.matchAll(/<text class="sr-label">(.*?)<\/text>/g), match => match[1]);
   assert.deepEqual(rows, ['昵称', '我的角色', '所在城市', '所在区域', '关注行业', '关注园区']);
   assert.equal((profileMarkup.match(/class="industry-tags"/g) || []).length, 2);
@@ -2235,7 +2268,7 @@ test('profile restores current-account data without hard-coded quota or an unpai
   await profile.onShow();
   assert.equal(profile.data.weekRead, 1);
   assert.equal(profile.data.favoriteCount, 1);
-  assert.equal(profile.data.quota, null);
+  assert.equal(Object.hasOwn(profile.data, 'quota'), false);
   assert.equal(profile.data.monitorAvailable, false);
   h.api.setOperatorMode(true);
   assert.throws(() => h.api.navigate('monitor'), /当前运营监控不可用/);

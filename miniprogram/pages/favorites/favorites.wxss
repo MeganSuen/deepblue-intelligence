@@ -1,53 +1,23 @@
-@import "../intel/intel-detail.wxss";
+@import "../source/source.wxss";
 
-.search-bar { display: flex; align-items: center; gap: 16rpx; padding: 4rpx 24rpx 8rpx; }
-.search-input-wrap { flex: 1; min-width: 0; display: flex; align-items: center; background: rgba(255,255,255,0.08); border: 1rpx solid rgba(255,255,255,0.16); border-radius: 32rpx; padding: 0 24rpx; height: 64rpx; }
-
-.search-icon { font-size: 28rpx; color: #9db4d4; margin-right: 12rpx; flex-shrink: 0; }
-.search-input { flex: 1; min-width: 0; font-size: 26rpx; color: #eaf1fa; height: 64rpx; }
-
-.intel-list { padding-bottom: 16rpx; }
-.intel-card {
-  display: flex; margin: 12rpx 24rpx; background: #FFF;
-  border-radius: 12rpx; overflow: hidden; box-shadow: 0 4rpx 16rpx rgba(0,0,0,0.25);
+.records-page { display: flex; flex-direction: column; height: 100vh; }
+.records-header { flex: none; padding-bottom: 54rpx; }
+.records-header .src-head { padding-bottom: 14rpx; }
+.records-header .src-back { min-height: 54rpx; }
+.records-search {
+  position: relative; display: flex; align-items: center; gap: 12rpx; height: 64rpx;
+  margin: 0 var(--inset); padding: 0 24rpx; border: 1rpx solid var(--line);
+  border-radius: 34rpx; background: #f8f9fa;
 }
-.card-important { background: linear-gradient(160deg, #F7F5EF, #E9E4D8); }
-.bar { width: 6rpx; flex-shrink: 0; }
-.bar-red { background: #1E5090; }
-.bar-blue { background: #1E5090; }
-.card-body { flex: 1; padding: 20rpx; min-width: 0; }
+.records-search-icon { width: 31rpx; height: 31rpx; flex: none; }
+.records-search-input { flex: 1; min-width: 0; height: 64rpx; font-size: 26rpx; color: var(--ink); }
+.records-placeholder { color: var(--muted); }
 
-.card-top { display: flex; align-items: center; gap: 10rpx; margin-bottom: 10rpx; }
-.dot { width: 10rpx; height: 10rpx; border-radius: 50%; flex-shrink: 0; }
-.dot-red { background: #C04040; }
-.dot-blue { background: #1E5090; }
-.geo-tag { max-width: 70%; text-align: right; white-space: normal; word-break: break-all; font-size: 20rpx; color: #999; margin-left: auto; }
-
-.card-title {
-  font-size: 30rpx; font-weight: 600; color: #333; line-height: 1.4;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.records-scroll {
+  position: relative; flex: 1; height: 0; min-height: 0; margin-top: -34rpx;
+  border-radius: 34rpx 34rpx 0 0; background: var(--canvas); overflow: hidden;
 }
-.card-summary {
-  font-size: 26rpx; color: #666; line-height: 1.5; margin-top: 8rpx;
-  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-}
-
-.card-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 12rpx; }
-.meta { display: flex; gap: 12rpx; align-items: center; }
-.meta-source { font-size: 22rpx; color: #999; }
-.meta-time { font-size: 22rpx; color: #BBB; }
-.actions { display: flex; align-items: center; gap: 8rpx; }
-
-/* 已读 */
-.card-read .card-title { color: #BBB; }
-.card-read .card-summary { color: #CCC; }
-.card-read .meta-source, .card-read .meta-time { color: #DDD; }
-
-.fav-page { display: flex; flex-direction: column; height: 100vh; background: #0b2748; }
-.fav-header { flex-shrink: 0; background: #0b2748; }
-.fav-header-inner { display: flex; align-items: center; height: 80rpx; padding: 0 12rpx; }
-.fav-back { width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 44rpx; }
-.fav-title { color: #fff; font-size: 34rpx; font-weight: 600; margin-left: 4rpx; }
-.fav-scroll { flex: 1; height: 0; }
-.fav-page .empty-dolphin { width: 160rpx; height: 160rpx; }
-.empty-sub { color: rgba(255,255,255,0.68); font-size: 24rpx; margin-top: 10rpx; text-align: center; }
+.records-body { margin-top: 0; padding-top: 4rpx; min-height: 0; }
+.records-page .empty-dolphin { width: 160rpx; height: 160rpx; }
+.records-page .empty-text, .records-page .empty-sub { color: var(--muted); }
+.records-page .empty-sub { margin-top: 10rpx; text-align: center; font-size: 24rpx; }

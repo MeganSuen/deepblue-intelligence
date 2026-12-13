@@ -246,8 +246,7 @@ test('profile refresh keeps confirmed figures, clears the previous identity and 
   const source = fs.readFileSync(require.resolve('../../miniprogram/pages/profile/profile.js'), 'utf8');
   let page, scope = 1, fail = false, finishRead;
   const api = { mobileDataMessage: () => '', profileScope: () => scope,
-    getStats: () => fail ? Promise.reject(Error('network')) : new Promise(resolve => { finishRead = resolve; }),
-    getQuota: async () => fail ? null : { standard: 48, deep: 5 } };
+    browsingStats: () => fail ? Promise.reject(Error('network')) : new Promise(resolve => { finishRead = resolve; }) };
   vm.runInNewContext(source, { require: name => name.endsWith('/api') ? api : name.endsWith('/util')
     ? { legacyImage() {} } : { roles: [] }, Page: definition => { page = definition; } });
   page.setData = patch => Object.assign(page.data, patch);
@@ -260,12 +259,18 @@ test('profile refresh keeps confirmed figures, clears the previous identity and 
   const failure = page.loadStats();
   assert.equal(page.data.weekRead, 3);
   await failure;
-  assert.equal(page.data.quota.standard, 48);
+  assert.equal(page.data.weekRead, null);
+  assert.equal(page.data.statsPlaceholder, '暂不可用');
+  fail = false;
+  const stale = page.loadStats();
   scope = 2;
+  fail = true;
+  finishRead({ readCount: 99, favCount: 99 });
+  await stale;
+  assert.equal(page.data.weekRead, null);
   await page.loadStats();
   assert.equal(page.data.weekRead, null);
   assert.equal(page.data.favoriteCount, null);
-  assert.equal(page.data.quota, null);
 });
 
 test('lost mobile lead start response reads a receipt by request ID and does not send a second start', async () => {
