@@ -305,7 +305,7 @@ test('home and sticky controls share the same tabs, with an unread indicator tie
   assert.match(template, /产业热点/);
   assert.doesNotMatch(template, /onThemeTap|themeIndustries/);
   assert.deepEqual(home.data.categories.map(tab => tab.label), ['最新', '要闻', '政策', '同业', '行业']);
-  assert.match(template, /<text class="brief-title">每日科创金融讯息<\/text>/);
+  assert.match(template, /<text class="brief-title">每日科创金融简报<\/text>/);
   const brief = read('pages/brief/brief.wxml');
   assert.match(brief, /<text class="bf-h1">每日科创金融讯息<\/text>/);
   assert.doesNotMatch(brief, /DAILY BRIEF/);
@@ -324,6 +324,34 @@ test('home and sticky controls share the same tabs, with an unread indicator tie
   assert(!home.data.hasUnreadIntel);
   home.onMainScroll({ detail: { scrollTop: 0 } });
   assert(!home.data.filterFixed);
+});
+
+test('the hotspot backdrop keeps the visible Ask DeepBlue button actionable', () => {
+  const h = harness();
+  const home = h.page('intel');
+  const rects = {
+    '.main-scroll .ask-capsule': { left: 305, right: 375, top: 420, bottom: 460 },
+    '.freeze-fixed .ask-capsule': { left: 305, right: 375, top: 112, bottom: 152 }
+  };
+  h.wx.createSelectorQuery = () => {
+    let rect;
+    const query = { in: () => query, select(selector) {
+      rect = rects[selector];
+      return { boundingClientRect() {} };
+    }, exec(callback) { callback([rect]); } };
+    return query;
+  };
+  home.setData({ showThemeMenu: true });
+  home.onHotspotBackdropTap({ detail: { x: 180, y: 440 } });
+  assert(!home.data.showThemeMenu);
+  assert(!lastCall(h, 'browse'));
+  for (const [filterFixed, y] of [[false, 440], [true, 132]]) {
+    home.setData({ showThemeMenu: true, filterFixed });
+    home.onHotspotBackdropTap({ detail: { x: 340, y } });
+    assert(!home.data.showThemeMenu);
+    assert.equal(lastCall(h, 'browse').url, '/pages/agent/agent');
+    h.api.back();
+  }
 });
 
 test('restored agent page stays unavailable without local pairing and never simulates a response', async () => {
@@ -1158,7 +1186,7 @@ test('lightning reuses pending leads by visible historical intel ID and rejects 
     !unpaired.api.pendingLeadIntelIds().includes(item._id));
   assert(withoutLead);
   await unpaired.page('intel').onLinkedLeadTap(tap({ id: withoutLead._id }));
-  assert.equal(lastCall(unpaired, 'toast').title, '即时生成新线索暂未开放');
+  assert.equal(lastCall(unpaired, 'toast').title, '即时发现新商机暂未开放');
   assert.equal(unpaired.api.listLeads().length, 3);
   assert.deepEqual(unpaired.forbidden, []);
 });
@@ -2192,7 +2220,7 @@ test('manual historical todos remain available without any valid lead projection
 
 test('marketing searches remain in the header and region entries guide users through city and district', () => {
   const market = read('pages/marketing/marketing.wxml');
-  assert(market.indexOf('搜索线索') < market.indexOf('class="sub-tabs"'));
+  assert(market.indexOf('搜索商机') < market.indexOf('class="sub-tabs"'));
   assert(market.indexOf('搜索待办') < market.indexOf('class="sub-tabs"'));
   assert.doesNotMatch(market.slice(0, market.indexOf('class="lead-list"')), /历史已采纳|历史已忽略|onLeadView/);
   const h = harness();
@@ -2214,7 +2242,7 @@ test('marketing searches remain in the header and region entries guide users thr
 
 test('marketing cards render three business sections while retaining official evidence internally', () => {
   const market = read('pages/marketing/marketing.wxml');
-  assert.deepEqual(Array.from(market.matchAll(/class="lc-label">([^<]+)/g), match => match[1]), ['线索', '产品', '推进']);
+  assert.deepEqual(Array.from(market.matchAll(/class="lc-label">([^<]+)/g), match => match[1]), ['商机', '产品', '推进']);
   assert.doesNotMatch(market, /SimBank|旧版档案|历史字典命中|verify|ruleText|knowledgeVersion|statusText/);
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);

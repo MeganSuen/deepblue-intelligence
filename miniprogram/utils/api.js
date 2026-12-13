@@ -129,7 +129,7 @@ function request(operation, input) {
   const work = pending.then(async () => {
     if (active !== replica) throw new Error('体验会话已变更，请重新操作');
     if (operation === 'storeAgentLead') {
-      if (!transport.takeConfirmation(input)) throw new Error('此线索未通过确认');
+      if (!transport.takeConfirmation(input)) throw new Error('此商机未通过确认');
       return refreshEvents();
     }
     const intent = JSON.stringify([operation, input]);

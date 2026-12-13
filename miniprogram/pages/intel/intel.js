@@ -163,7 +163,21 @@ Page({
     this.setData({ showThemeMenu: !this.data.showThemeMenu,
       themeMenuTop: Number.isFinite(y) && y > 0 ? Math.min(y + 12, this.data.headerHeight + this.data.scrollHeight - 120) : this.data.headerHeight });
   },
-  closeHotspotMenu() { this.setData({ showThemeMenu: false }); },
+  onHotspotBackdropTap(event) {
+    const { x, y } = event.detail || {};
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return this.setData({ showThemeMenu: false });
+    const controls = this.data.filterFixed ? '.freeze-fixed' : '.main-scroll';
+    const query = wx.createSelectorQuery().in(this);
+    query.select(controls + ' .ask-capsule').boundingClientRect();
+    query.exec(([ask]) => {
+      if (!this.data.showThemeMenu) return;
+      // 问深蓝仍是有效入口，其余遮罩区域维持点按关闭。
+      if (ask && x >= ask.left && x < ask.right && y >= Math.max(ask.top, this.data.headerHeight) && y < ask.bottom) {
+        return this.onAgentEntry();
+      }
+      this.setData({ showThemeMenu: false });
+    });
+  },
   onHotspotTap(event) {
     const industry = event.currentTarget.dataset.industry;
     if (!this.data.hotspots.some(item => item.industry === industry)) return;
@@ -181,7 +195,10 @@ Page({
   },
 
   onBriefTap() { api.navigate('brief'); },
-  onAgentEntry() { api.navigate('agent'); },
+  onAgentEntry() {
+    if (this.data.showThemeMenu) this.setData({ showThemeMenu: false });
+    return util.action(() => api.navigate('agent'));
+  },
   onDetailAsk: util.askIntel,
   onLinkedLeadTap: util.openIntelLead,
   onReviewIntel() {

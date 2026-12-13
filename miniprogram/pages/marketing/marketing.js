@@ -159,8 +159,8 @@ Page({
     util.action(() => api.adoptLead(event.currentTarget.dataset.id), result => {
       this.loadLists();
       util.toast(this.data.historical
-        ? result.outcome === 'ADOPTED' ? '已添加核实待办' : '此线索已采纳'
-        : result.outcome === 'ADOPTED' ? '已添加跟进待办' : '此线索已采纳');
+        ? result.outcome === 'ADOPTED' ? '已添加核实待办' : '此商机已采纳'
+        : result.outcome === 'ADOPTED' ? '已添加跟进待办' : '此商机已采纳');
     });
   },
   onIgnoreLead(event) {

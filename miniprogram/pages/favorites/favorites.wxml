@@ -47,7 +47,7 @@
                   <image wx:if="{{item.isFavorited}}" class="card-action-icon" src="/images/intel/star-filled.svg" mode="aspectFit" />
                   <image wx:else class="card-action-icon" src="/images/intel/star.svg" mode="aspectFit" />
                 </view>
-                <view class="lightning" data-id="{{item._id}}" catchtap="onLinkedLeadTap" aria-role="button" aria-label="营销线索">
+                <view class="lightning" data-id="{{item._id}}" catchtap="onLinkedLeadTap" aria-role="button" aria-label="营销商机">
                   <image class="card-action-icon" src="/images/intel/lightning.svg" mode="aspectFit" />
                 </view>
               </view>

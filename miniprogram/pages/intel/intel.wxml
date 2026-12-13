@@ -40,7 +40,7 @@
       <template is="intel-controls" data="{{searchText, brandLogo, categories, activeCategory, hasUnreadIntel, activeHotspot, hotspots}}" />
     </view>
 
-    <view wx:if="{{showThemeMenu}}" class="theme-menu-mask" bindtap="closeHotspotMenu"></view>
+    <view wx:if="{{showThemeMenu}}" class="theme-menu-mask" bindtap="onHotspotBackdropTap"></view>
     <view wx:if="{{showThemeMenu}}" class="theme-menu" style="top:{{themeMenuTop}}px">
       <view class="theme-box">
         <view wx:for="{{hotspots}}" wx:key="industry" class="theme-subtab {{activeHotspot === item.industry ? 'theme-subtab-on' : ''}}"
@@ -70,7 +70,7 @@
             <view class="brief-content">
               <view class="brief-masthead">
                 <view class="brief-kicker">DAILY BRIEF</view>
-                <text class="brief-title">每日科创金融讯息</text>
+                <text class="brief-title">每日科创金融简报</text>
                 <text class="brief-date">{{briefVM.dateLabel}}</text>
               </view>
               <view class="brief-bullet" wx:for="{{briefVM.headlines}}" wx:key="cat">
@@ -122,7 +122,7 @@
                   <image wx:else class="card-action-icon" src="/images/intel/star.svg" mode="aspectFit"/>
                 </view>
                 <view class="lightning" catchtap="onLinkedLeadTap" data-id="{{item._id}}"
-                  aria-role="button" aria-label="{{item.hasLinkedLead ? '查看已有营销线索' : '发现营销线索'}}">
+                  aria-role="button" aria-label="{{item.hasLinkedLead ? '查看已有营销商机' : '发现营销商机'}}">
                   <image class="card-action-icon" src="/images/intel/lightning.svg" mode="aspectFit"/>
                 </view>
               </view>

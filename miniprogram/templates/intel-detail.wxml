@@ -11,7 +11,7 @@
           <image wx:else class="detail-icon" src="/images/intel/star.svg" mode="aspectFit" />
         </view>
         <view class="lightning" data-id="{{detailItem._id}}" catchtap="onLinkedLeadTap"
-          aria-role="button" aria-label="{{detailHasLead ? '查看已有营销线索' : '发现营销线索'}}">
+          aria-role="button" aria-label="{{detailHasLead ? '查看已有营销商机' : '发现营销商机'}}">
           <image class="detail-icon" src="/images/intel/lightning.svg" mode="aspectFit" />
         </view>
         <text wx:if="{{operator}}" class="review-detail-link" bindtap="onReviewIntel">人工复核 ›</text>

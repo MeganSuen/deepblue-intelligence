@@ -230,14 +230,14 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
   function availableLead(id) {
     const lead = row(state.leads, id);
     if (lead.sourceInvalidated || (historical && !state.intel.some(item => item._id === lead.sourceIntelId))) {
-      refuse('此线索来源已剔除');
+      refuse('此商机来源已剔除');
     }
     return lead;
   }
 
   function pendingLead(id) {
     const lead = availableLead(id);
-    if (lead.status !== 'pending') refuse(historical ? '此历史线索已处理' : '此商机样例已处理');
+    if (lead.status !== 'pending') refuse(historical ? '此历史商机已处理' : '此商机样例已处理');
     return lead;
   }
 
@@ -463,11 +463,11 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
       const id = state.pendingAgentLead;
       state.pendingAgentLead = null;
       const lead = state.leads.find(item => item._id === id && item.status === 'pending' && !item.sourceInvalidated);
-      return lead ? { leadId: id, _id: lead.sourceIntelId, title: lead.title, label: '营销线索' } : null;
+      return lead ? { leadId: id, _id: lead.sourceIntelId, title: lead.title, label: '营销商机' } : null;
     },
     storeAgentLead(lead) {
       if (!historical || !agent.takeConfirmation(lead) || !/^live-[a-f0-9]{64}$/.test(lead._id) ||
-          lead.knowledge?.package_id !== 'shanghai-tech-bank') refuse('此线索未通过本地确认');
+          lead.knowledge?.package_id !== 'shanghai-tech-bank') refuse('此商机未通过本地确认');
       row(state.intel, lead.sourceIntelId);
       const same = state.leads.some(item => item._id === lead._id || item.sourceIntelId === lead.sourceIntelId);
       if (same) return;
@@ -623,7 +623,7 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
     }
     if (page === 'intel') state.pendingIntel = selection === undefined ? null : row(state.intel, selection)._id;
     if (page === 'marketing') {
-      if (selection !== undefined && !pendingLeadIntelIds().includes(selection)) refuse('暂无可查看的关联营销线索');
+      if (selection !== undefined && !pendingLeadIntelIds().includes(selection)) refuse('暂无可查看的关联营销商机');
       state.pendingLeadIntel = selection ?? null;
     }
     return wx.switchTab({ url: tabs[page] });

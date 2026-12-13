@@ -10,7 +10,7 @@
         <view wx:if="{{activeTab === 'leads'}}" class="search-bar">
           <view class="search-input-wrap">
             <image class="search-icon" src="/images/intel/search.svg" mode="aspectFit" aria-hidden="true"/>
-            <input class="search-input" placeholder="搜索线索..." value="{{leadSearchText}}" bindinput="onLeadSearchInput" bindconfirm="onLeadSearchConfirm" confirm-type="search" placeholder-class="search-placeholder"/>
+            <input class="search-input" placeholder="搜索商机..." value="{{leadSearchText}}" bindinput="onLeadSearchInput" bindconfirm="onLeadSearchConfirm" confirm-type="search" placeholder-class="search-placeholder"/>
           </view>
         </view>
         <view wx:else class="search-bar">
@@ -21,7 +21,7 @@
         </view>
     </view>
     <view class="sub-tabs">
-      <view class="sub-tab {{activeTab === 'leads' ? 'stab-active' : ''}}" data-tab="leads" bindtap="onTabSwitch">营销线索</view>
+      <view class="sub-tab {{activeTab === 'leads' ? 'stab-active' : ''}}" data-tab="leads" bindtap="onTabSwitch">营销商机</view>
       <view class="sub-tab {{activeTab === 'todos' ? 'stab-active' : ''}}" data-tab="todos" bindtap="onTabSwitch">营销待办</view>
     </view>
 
@@ -32,19 +32,19 @@
       <block wx:if="{{activeTab === 'leads'}}">
         <view wx:if="{{displayLeads.length === 0}}" class="empty-state">
           <image wx:if="{{emptyImage}}" class="empty-dolphin" src="{{emptyImage}}" mode="aspectFit" />
-          <view class="empty-text">没有可查看的营销线索</view>
+          <view class="empty-text">没有可查看的营销商机</view>
         </view>
         <view wx:else class="lead-list">
           <view class="lead-card {{item.urgency === 'urgent' ? 'lead-card-jade' : ''}}" id="lead-{{item._id}}" wx:for="{{displayLeads}}" wx:key="_id">
             <view class="lc-title">{{item.heading}}</view>
             <view class="lc-section lc-section-signal">
-              <view class="lc-label">线索</view>
+              <view class="lc-label">商机</view>
               <view class="lc-value">
                 <view class="lc-preview {{expandedLeadText[item._id + ':description'] ? 'lc-preview-open' : ''}}">
                   <view class="lc-body lc-measure" data-key="{{item._id + ':description'}}">{{item.description}}</view>
                 </view>
                 <view wx:if="{{clippedLeadText[item._id + ':description']}}" class="lc-expand" aria-role="button"
-                  data-key="{{item._id + ':description'}}" catchtap="onToggleLeadText">{{expandedLeadText[item._id + ':description'] ? '收起线索' : '展开线索'}}</view>
+                  data-key="{{item._id + ':description'}}" catchtap="onToggleLeadText">{{expandedLeadText[item._id + ':description'] ? '收起商机' : '展开商机'}}</view>
               </view>
             </view>
             <view class="lc-section lc-section-product">
@@ -97,7 +97,7 @@
       <block wx:if="{{activeTab === 'todos'}}">
         <view wx:if="{{sortedTodos.length === 0}}" class="empty-state">
           <image wx:if="{{emptyImage}}" class="empty-dolphin" src="{{emptyImage}}" mode="aspectFit" />
-          <view class="empty-text"><text>还没有待办事项</text><text>\n</text><text>可采纳线索或点右上角 + 新建</text></view>
+          <view class="empty-text"><text>还没有待办事项</text><text>\n</text><text>可采纳商机，或点右上角 + 新建</text></view>
         </view>
         <block wx:else>
           <view class="todo-list">
@@ -160,10 +160,10 @@
 
     <view wx:if="{{showEditForm}}" class="mask" catchtap="onCancelEdit">
       <view class="todo-form" catchtap="stopPropagation">
-        <text class="sheet-title">{{historical ? '修改人工跟进' : '修改线索'}}</text>
+        <text class="sheet-title">{{historical ? '修改人工跟进' : '修改商机'}}</text>
         <view class="form-fields">
-          <view class="fi"><text class="fl">{{historical ? '跟进标题' : '标题 *'}}</text><input class="finput" placeholder="线索标题" maxlength="80" value="{{editForm.title}}" data-f="title" bindinput="onEditFormInput"/></view>
-          <view wx:if="{{!historical}}" class="fi"><text class="fl">描述</text><textarea class="finput edit-textarea" placeholder="线索描述" value="{{editForm.description}}" data-f="description" bindinput="onEditFormInput" maxlength="500"/></view>
+          <view class="fi"><text class="fl">{{historical ? '跟进标题' : '标题 *'}}</text><input class="finput" placeholder="商机标题" maxlength="80" value="{{editForm.title}}" data-f="title" bindinput="onEditFormInput"/></view>
+          <view wx:if="{{!historical}}" class="fi"><text class="fl">描述</text><textarea class="finput edit-textarea" placeholder="商机描述" value="{{editForm.description}}" data-f="description" bindinput="onEditFormInput" maxlength="500"/></view>
           <view wx:if="{{historical}}" class="fi"><text class="fl">跟进备注</text>
             <input class="finput" placeholder="填写自己的备注" value="{{editForm.remark}}" data-f="remark" bindinput="onEditFormInput" maxlength="300"/></view>
           <view wx:if="{{historical}}" class="fi"><text class="fl">行动安排</text>
