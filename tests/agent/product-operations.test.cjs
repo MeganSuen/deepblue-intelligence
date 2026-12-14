@@ -230,3 +230,22 @@ test('scope corrections hold only dependent versions, preserving equivalent and 
   row.city='上海、北京';
   assert.deepEqual(ids({city:'北京市/上海市'}),[]);
 });
+
+test('all three live card envelopes restore conditional narrow-screen tables without changing the fact contract', () => {
+  const formats = {
+    generatePolicyCard: /适用对象 \| 支持标准 \| 生效时间/,
+    generatePeerCard: /机构或产品 \| 覆盖对象 \| 规模或费率/,
+    generateIndustryCard: /交易或轮次 \| 投资方 \| 金额 \| 用途/
+  };
+  const payload = { article: { title: '隔离事实', content: '仅供请求组装测试' }, contract: { factDimensions: ['event'] } };
+  for (const [method, header] of Object.entries(formats)) {
+    const [instruction, input] = JSON.parse(modelEnvelope(method, payload).body).messages;
+    assert.deepEqual(JSON.parse(input.content), payload);
+    assert.match(instruction.content, header);
+    assert.match(instruction.content, /事实不足时用自然段或列表/);
+    assert.match(instruction.content, /2列每格最多50字，3列30字，4列20字，5列及以上15字/);
+    assert.match(instruction.content, /100至300字事实导语/);
+    assert.match(instruction.content, /AI 分析，仅供参考/);
+    assert.match(instruction.content, /evidence 各维度用原文短句/);
+  }
+});
