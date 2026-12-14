@@ -102,7 +102,7 @@
         <block wx:else>
           <view class="todo-list">
             <view class="todo-card {{item.isExpired ? 'todo-expired' : ''}}" wx:for="{{pagedTodos}}" wx:key="_id">
-              <view class="tc-title">{{item.title}}</view>
+              <view class="tc-title">{{item.displayTitle}}</view>
               <view wx:if="{{item.targetDisplay}}" class="tc-field"><text class="tc-field-label">对象：</text>{{item.targetDisplay}}</view>
               <view wx:if="{{item.sourceInvalidated}}" class="tc-field source-invalidated">来源已剔除，需重新核实</view>
               <view class="tc-field" wx:if="{{item.deadline}}">
@@ -143,7 +143,7 @@
         <text class="sheet-title">{{editTodoId ? '修改待办' : '新建待办'}}</text>
         <view class="form-fields">
           <view wx:if="{{todoSourceInvalidated}}" class="source-invalidated">来源已剔除，仅保留人工跟进事项。</view>
-          <view class="fi"><text class="fl">标题 *</text><input class="finput" placeholder="输入待办标题" maxlength="100" value="{{todoForm.title}}" data-f="title" bindinput="onFormInput"/></view>
+          <view class="fi"><text class="fl">标题 *</text><input class="finput" placeholder="输入待办标题" maxlength="100" value="{{todoTitleDisplay}}" data-f="title" bindinput="onFormInput"/></view>
           <view class="fi"><text class="fl">机构</text><input class="finput" placeholder="输入跟进机构" maxlength="80" value="{{todoForm.targetOrg}}" data-f="targetOrg" bindinput="onFormInput"/></view>
           <view class="fi"><text class="fl">联系人</text><input class="finput" placeholder="填写联系人" maxlength="80" value="{{todoForm.targetContact}}" data-f="targetContact" bindinput="onFormInput"/></view>
           <view class="fi"><text class="fl">截止日期（可不填）</text><picker mode="date" value="{{todoForm.deadline}}" bindchange="onDateChange"><view class="finput fpick">{{todoForm.deadline || '选择日期'}}</view></picker></view>

@@ -1156,6 +1156,31 @@ test('filtered and sorted todo actions address the displayed ID for edit, toggle
   assert.deepEqual(plain(h.api.getTodo('todo-peer')), original);
 });
 
+test('legacy marketing todo copy is shown and searchable without rewriting the original title', () => {
+  const h = harness();
+  const previousTitle = '跟进营销线索';
+  const { todoId: id } = h.api.adoptLead('lead-chip');
+  h.api.saveTodo(h.input({ id, title: previousTitle }));
+  const page = h.page('marketing');
+
+  page.onTodoSearchInput(input('跟进营销商机'));
+  assert.deepEqual(page.data.pagedTodos.map(item => item._id), [id]);
+  assert.equal(page.data.pagedTodos[0].displayTitle, '跟进营销商机');
+  page.onTodoSearchInput(input(previousTitle));
+  assert.deepEqual(page.data.pagedTodos.map(item => item._id), [id]);
+  page.onEditTodo(tap({ id }));
+  assert.equal(page.data.todoTitleDisplay, '跟进营销商机');
+  page.onFormInput(input('合成会议室', { f: 'location' }));
+  page.onSaveTodo();
+  assert.equal(h.api.getTodo(id).title, previousTitle);
+  assert.equal(h.api.getTodo(id).location, '合成会议室');
+
+  page.onEditTodo(tap({ id }));
+  page.onFormInput(input('自定义商机标题', { f: 'title' }));
+  page.onSaveTodo();
+  assert.equal(h.api.getTodo(id).title, '自定义商机标题');
+});
+
 test('marketing creates a validated local todo through the native form handlers', () => {
   const h = harness();
   const page = h.page('marketing');

@@ -43,9 +43,9 @@
     <view wx:if="{{showThemeMenu}}" class="theme-menu-mask" bindtap="onHotspotBackdropTap"></view>
     <view wx:if="{{showThemeMenu}}" class="theme-menu" style="top:{{themeMenuTop}}px">
       <view class="theme-box">
-        <view wx:for="{{hotspots}}" wx:key="industry" class="theme-subtab preference-option {{activeHotspot === item.industry ? 'preference-option-selected' : ''}}"
+        <view wx:for="{{hotspots}}" wx:key="industry" class="theme-subtab {{activeHotspot === item.industry ? 'theme-subtab-active' : ''}}"
           data-industry="{{item.industry}}" bindtap="onHotspotTap">
-          <view class="theme-bar"></view><text class="theme-txt">{{industryDisplayNames[item.industry] || item.label}}</text>
+          <view class="theme-bar"></view><text class="theme-txt">{{industryDisplayNames[item.industry] || (item.label === '养老' ? '养老金融' : item.label === '量子' ? '量子科技' : item.label)}}</text>
         </view>
       </view>
     </view>

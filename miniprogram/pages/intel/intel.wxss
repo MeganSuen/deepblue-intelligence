@@ -144,15 +144,20 @@
 .theme-menu-mask { position: fixed; inset: 0; z-index: 998; }
 .theme-menu { position: fixed; right: var(--inset); z-index: 999; }
 .theme-box {
-  width: 220rpx; box-sizing: border-box; background: #143653; padding: 6rpx;
-  border: 1rpx solid rgba(166,205,226,.32); border-radius: 14rpx;
-  box-shadow: inset 0 1rpx rgba(166,205,226,.34), 0 8rpx 24rpx rgba(2,11,24,.26);
+  box-sizing: border-box; width: 208rpx; padding: 6rpx;
+  background: #fff; border: 1rpx solid var(--line); border-radius: 12rpx;
+  box-shadow: 0 6rpx 20rpx rgba(16,43,70,.10);
 }
-.theme-subtab { display: flex; align-items: center; box-sizing: border-box; min-height: 68rpx; padding-right: 12rpx; overflow: hidden; }
-.theme-subtab + .theme-subtab { margin-top: 5rpx; }
-.theme-bar { width: 4rpx; align-self: stretch; margin-right: 14rpx; background: transparent; flex: none; }
-.theme-txt { padding: 10rpx 0; font-size: 25rpx; line-height: 1.35; }
-.theme-subtab.preference-option-selected .theme-bar { background: var(--gold); }
+.theme-subtab {
+  display: flex; align-items: center; box-sizing: border-box; min-height: 64rpx;
+  padding: 0 12rpx; border-radius: 8rpx; color: var(--navy);
+}
+.theme-subtab + .theme-subtab { margin-top: 4rpx; }
+.theme-bar { width: 4rpx; height: 18rpx; margin-right: 12rpx; border-radius: 2rpx; flex: none; }
+.theme-txt { min-width: 0; font-size: 26rpx; line-height: 1.2; overflow-wrap: anywhere; }
+.theme-subtab-active { background: #edf3f8; font-weight: 600; }
+.theme-subtab-active .theme-bar { background: var(--gold); }
+.theme-subtab:active { background: #e6eef5; }
 
 .intel-list { padding: 14rpx var(--inset); }
 .intel-card {
