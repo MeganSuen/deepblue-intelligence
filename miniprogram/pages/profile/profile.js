@@ -27,7 +27,7 @@ Page({
   onMobileRefresh() { this.sync(); return this.loadStats(); },
   onHide() {
     this.statsRequest = (this.statsRequest || 0) + 1;
-    if (this.data.locationPicker || this.data.showIndustryPicker) this.closePicker();
+    if (!this.savingDraft && (this.data.locationPicker || this.data.showIndustryPicker)) this.closePicker();
   },
   async loadStats() {
     const request = this.statsRequest = (this.statsRequest || 0) + 1;
@@ -109,7 +109,8 @@ Page({
     if (this.data.currentCity === '全国') return util.toast('请先选择所在城市');
     if (!this.data.district) return util.toast('请先选择所在区域');
     if (!this.data.parkOptions.length) return util.toast('所在区域暂无可选园区');
-    this.setParkDraft(this.data.selectedParks.slice());
+    this.draftBaseline = { selections: this.data.selectedParks, scope: api.profileScope() };
+    this.setParkDraft(this.draftBaseline.selections.slice());
     this.setData({ locationPicker: 'park' });
   },
   setParkDraft(draftParks) {
@@ -117,32 +118,48 @@ Page({
   },
   togglePark(event) {
     const name = event.currentTarget.dataset.v;
-    if (this.data.locationPicker !== 'park' || !this.data.parkOptions.includes(name)) return;
+    if (this.savingDraft || this.data.locationPicker !== 'park' || !this.data.parkOptions.includes(name)) return;
     const parks = this.data.draftParks;
     this.setParkDraft(parks.includes(name) ? parks.filter(park => park !== name) : [...parks, name]);
   },
-  clearParks() { this.setParkDraft([]); },
+  clearParks() { if (!this.savingDraft) this.setParkDraft([]); },
   savePark() {
-    if (this.data.locationPicker === 'park') this.saveChoice({ parks: this.data.draftParks });
+    if (this.data.locationPicker === 'park') return this.saveDraft('parks', this.data.draftParks);
   },
   openRole() { this.setData({ showRolePicker: true }); },
   selectRole(event) { this.saveChoice({ role: event.currentTarget.dataset.v }); },
   openIndustry() {
-    this.setIndustryDraft(api.settings().industries);
+    this.draftBaseline = { selections: api.settings().industries, scope: api.profileScope() };
+    this.setIndustryDraft(this.draftBaseline.selections.slice());
     this.setData({ showIndustryPicker: true });
   },
   toggleIndustry(event) {
     const value = event.currentTarget.dataset.v;
-    if (!config.industries.includes(value)) return;
+    if (this.savingDraft || !this.data.showIndustryPicker || !config.industries.includes(value)) return;
     const current = this.data.draftIndustries;
     if (current.includes(value)) this.setIndustryDraft(current.filter(name => name !== value));
     else if (current.length < config.industryPreferenceLimit) this.setIndustryDraft([...current, value]);
     else util.toast('最多选择' + config.industryPreferenceLimit + '个行业');
   },
-  clearIndustries() { this.setIndustryDraft([]); },
-  saveIndustry() { this.saveChoice({ industries: this.data.draftIndustries }); },
-  saveChoice(patch) { util.action(() => api.saveSettings(patch), () => this.closePicker()); },
+  clearIndustries() { if (!this.savingDraft) this.setIndustryDraft([]); },
+  saveIndustry() {
+    if (this.data.showIndustryPicker) return this.saveDraft('industries', this.data.draftIndustries);
+  },
+  saveDraft(field, draft) {
+    if (this.savingDraft) return;
+    const baseline = this.draftBaseline;
+    if (!baseline || baseline.scope !== api.profileScope()) return this.closePicker();
+    if (draft.length === baseline.selections.length && draft.every(value => baseline.selections.includes(value))) {
+      return this.closePicker();
+    }
+    this.savingDraft = true;
+    const result = this.saveChoice({ [field]: draft });
+    if (result?.then) return result.finally(() => { this.savingDraft = false; });
+    this.savingDraft = false;
+  },
+  saveChoice(patch) { return util.action(() => api.saveSettings(patch), () => this.closePicker()); },
   closePicker() {
+    this.draftBaseline = null;
     this.setData({ locationPicker: '', showRolePicker: false, showIndustryPicker: false, showNicknamePicker: false,
       draftParks: [], draftParkMap: {}, draftIndustries: [], draftIndustryMap: {} });
     this.sync();

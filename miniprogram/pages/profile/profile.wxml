@@ -140,9 +140,12 @@
       </view>
     </view>
 
-    <view wx:if="{{locationPicker === 'park'}}" class="mask preference-mask" bindtap="closePicker">
-      <view class="sheet" catchtap="stopPropagation">
-        <text class="sheet-title">关注园区 · {{district}}（{{parkOptions.length}} 个）</text>
+    <view wx:if="{{locationPicker === 'park'}}" class="mask preference-mask" bindtap="savePark">
+      <view class="sheet preference-compact" catchtap="stopPropagation">
+        <view class="preference-heading">
+          <text class="sheet-title">关注园区 · {{district}}（{{parkOptions.length}} 个）</text>
+          <text class="preference-clear" catchtap="clearParks">清空</text>
+        </view>
         <scroll-view scroll-y show-scrollbar="{{false}}" class="location-options {{parkOptions.length > 6 ? 'park-options-tall' : ''}}">
           <view class="grid-options location-grid park-grid">
             <view wx:for="{{parkOptions}}" wx:key="*this" class="grid-item {{draftParkMap[item] ? 'grid-active' : ''}}"
@@ -151,16 +154,11 @@
             </view>
           </view>
         </scroll-view>
-        <view class="ind-actions">
-          <view class="ind-secondary" bindtap="clearParks">清空</view>
-          <view class="ind-secondary" bindtap="closePicker">取消</view>
-          <view class="ind-confirm" bindtap="savePark">确定（{{draftParks.length}}）</view>
-        </view>
       </view>
     </view>
 
     <view wx:if="{{showRolePicker}}" class="mask preference-mask" bindtap="closePicker">
-      <view class="sheet" catchtap="stopPropagation">
+      <view class="sheet preference-compact" catchtap="stopPropagation">
         <text class="sheet-title">选择角色</text>
         <view class="list-options">
           <view class="list-opt {{currentRole === item ? 'list-opt-active' : ''}} {{item === '所有角色' ? 'list-opt-bold' : ''}}" wx:for="{{roles}}" wx:key="*this" data-v="{{item}}" bindtap="selectRole">{{item}}</view>
@@ -168,9 +166,12 @@
       </view>
     </view>
 
-    <view wx:if="{{showIndustryPicker}}" class="mask preference-mask" bindtap="closePicker">
-      <view class="sheet sheet-tall" catchtap="stopPropagation">
-        <text class="sheet-title">关注行业（已选 {{draftIndustries.length}} / {{industryLimit}}）</text>
+    <view wx:if="{{showIndustryPicker}}" class="mask preference-mask" bindtap="saveIndustry">
+      <view class="sheet sheet-tall preference-compact" catchtap="stopPropagation">
+        <view class="preference-heading">
+          <text class="sheet-title">关注行业（已选 {{draftIndustries.length}} / {{industryLimit}}）</text>
+          <text class="preference-clear" catchtap="clearIndustries">清空</text>
+        </view>
         <scroll-view scroll-y class="ind-scroll">
           <block wx:for="{{industryGroups}}" wx:for-item="group" wx:key="name">
             <view class="grp-title">{{group.name}}</view>
@@ -179,11 +180,6 @@
             </view>
           </block>
         </scroll-view>
-        <view class="ind-actions">
-          <view class="ind-secondary" bindtap="clearIndustries">清空</view>
-          <view class="ind-secondary" bindtap="closePicker">取消</view>
-          <view class="ind-confirm" bindtap="saveIndustry">确定</view>
-        </view>
       </view>
     </view>
 </view>
