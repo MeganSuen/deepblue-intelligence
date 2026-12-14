@@ -18,19 +18,34 @@ const guideText = `你好，我是深蓝 👋 一分钟带你上手——
 
 先设置你的关注范围，再从一条感兴趣的情报开始吧。`;
 
-function replyParts(markdown) {
-  const cells = values => values.map((text, column) => ({
-    column, inlines: util.inlineParts(text)
-  }));
-  const parts = util.parts(markdown);
-  const inline = part => part?.type === 'text' || part?.type === 'bold';
-  return parts.filter((part, idx) => {
-    if (part.type !== 'break') return true;
-    if (!inline(parts[idx - 1])) return false;
-    const next = parts.slice(idx + 1).find(item => item.type !== 'break');
-    return inline(next);
-  }).map(part => part.type === 'table' ? { ...part, headers: cells(part.headers),
-    rows: part.rows.map(row => ({ ...row, cells: cells(row.cells) })) } : part);
+function replyParts(markdown, guide = false) {
+  return util.detailMarkdown(markdown).map(part => {
+    if (part.type !== 'table') return part;
+    const cells = values => part.columnIndexes.map(column => ({
+      column, inlines: util.inlineParts(values[column] || '')
+    }));
+    return {
+      ...part,
+      columnTracks: guide ? 'minmax(0, 28fr) minmax(0, 72fr)' : part.columnTracks,
+      tableMinWidth: part.columnIndexes.length <= 2 ? 0 : part.tableMinWidth,
+      headers: cells(part.headers),
+      rows: part.rows.map(row => ({ ...row, cells: cells(row.cells) }))
+    };
+  });
+}
+
+function readableStream(markdown) {
+  const lines = markdown.split('\n');
+  const tail = lines.pop();
+  const isTableLine = line => /^\s*\|/.test(line);
+  // Commit a table as a block so incoming rows cannot shift its column widths.
+  if (!tail.trim() || isTableLine(tail)) {
+    while (lines.length && isTableLine(lines.at(-1))) lines.pop();
+  }
+  if (!isTableLine(tail) && !/^\s*(?:#{1,3}(?:\s|$)|[-•]+\s*$|\d+[.、]\s*$)/.test(tail)) {
+    lines.push(tail.replace(/(\*\*[^*]+\*\*)|\*\*.*$|\*$/g, '$1'));
+  }
+  return lines.join('\n');
 }
 
 let history = [];
@@ -167,7 +182,7 @@ Page({
     this.guideTimer = setInterval(() => {
       offset += 5;
       if (offset >= letters.length) return this.finishGuide();
-      this.setData({ guide: { parts: util.parts(letters.slice(0, offset).join('')), typing: true } });
+      this.setData({ guide: { parts: replyParts(readableStream(letters.slice(0, offset).join('')), true), typing: true } });
     }, 35);
   },
   stopGuide() {
@@ -177,7 +192,7 @@ Page({
   finishGuide() {
     if (this.guideTimer === undefined) return;
     this.stopGuide();
-    this.setData({ guide: { parts: util.parts(guideText), typing: false } });
+    this.setData({ guide: { parts: replyParts(guideText, true), typing: false } });
     this.scrollToBottom();
   },
   cancel() {
@@ -221,11 +236,14 @@ Page({
     this.setData({ busy: true, error: '', canRetry: false, previewParts: [] });
     const turn = { question: input.question, sourceId: input.sourceId, priorId: input.priorId, quote,
       mode: input.mode || 'standard', anchor: 'ask-' + ++turnSequence };
-    let preview = '';
+    let preview = '', renderedPreview = '';
     const work = transport.run('chat', { ...input, settings: api.settings() }, chunk => {
       if (this.work !== work || work.cancelled || !this.data.pendingTurn) return;
       preview += chunk;
-      this.setData({ previewParts: replyParts(preview) });
+      const readable = readableStream(preview);
+      if (readable === renderedPreview) return;
+      renderedPreview = readable;
+      this.setData({ previewParts: replyParts(readable) });
     }, ({ historicalReplay }) => {
       if (this.work !== work || work.cancelled) return;
       turn.historicalReplay = historicalReplay;

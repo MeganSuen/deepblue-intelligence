@@ -7,8 +7,9 @@
 <template name="reply-markdown">
   <view class="ai-md" user-select="{{selectable}}">
     <block wx:for="{{parts}}" wx:for-item="part" wx:key="idx">
-      <text wx:if="{{part.type === 'text'}}" class="md-text">{{part.text}}</text>
-      <text wx:elif="{{part.type === 'bold'}}" class="md-bold">{{part.text}}</text>
+      <view wx:if="{{part.type === 'paragraph'}}" class="md-paragraph">
+        <text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
+      </view>
       <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
       <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item">
         <text class="md-bullet">{{part.prefix}}</text>
@@ -17,22 +18,26 @@
         </view>
       </view>
       <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
-      <text wx:elif="{{part.type === 'break'}}" class="md-break">{{'\n'}}</text>
-      <scroll-view wx:elif="{{part.type === 'table'}}" scroll-x class="md-table-scroll">
-        <view class="md-table" style="min-width: {{part.headers.length * 112}}rpx">
-          <view class="md-tr md-thead">
-            <view class="md-th" wx:for="{{part.headers}}" wx:for-item="cell" wx:key="column">
-              <text wx:for="{{cell.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
+      <view wx:elif="{{part.type === 'table'}}" class="md-table-block">
+        <scroll-view scroll-x class="md-table-scroll">
+          <view class="md-table" style="min-width: {{part.tableMinWidth}}px; --md-columns: {{part.columnTracks}};">
+            <view class="md-tr md-thead">
+              <view class="md-th" wx:for="{{part.headers}}" wx:for-item="cell" wx:key="column">
+                <text wx:for="{{cell.inlines}}" wx:for-item="seg" wx:key="segIdx">{{seg.text}}</text>
+              </view>
+            </view>
+            <view class="md-tbody">
+              <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
+                <view class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="column">
+                  <text wx:for="{{cell.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
+                </view>
+              </view>
             </view>
           </view>
-          <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
-            <view class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="column">
-              <text wx:for="{{cell.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
-            </view>
-          </view>
-        </view>
-      </scroll-view>
+        </scroll-view>
+      </view>
     </block>
+    <text wx:if="{{typing}}" class="guide-cursor">▍</text>
   </view>
 </template>
 <view class="agent-page">
@@ -66,22 +71,8 @@
     <view wx:if="{{guide}}" class="offline-guide">
       <view class="msg-row msg-user"><view class="user-bubble">{{guideQuestion}}</view></view>
       <view class="msg-row msg-ai"><view class="ai-body guide-body">
-        <text class="guide-label">离线使用指南</text>
-        <view class="ai-text" user-select>
-          <block wx:for="{{guide.parts}}" wx:for-item="part" wx:key="idx">
-            <view wx:if="{{part.type === 'table'}}" class="guide-table">
-              <view class="guide-row guide-heading">
-                <text wx:for="{{part.headers}}" wx:for-item="header" wx:key="*this">{{header}}</text>
-              </view>
-              <view wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx" class="guide-row">
-                <text wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
-              </view>
-            </view>
-            <view wx:elif="{{part.type === 'break'}}" class="guide-break"></view>
-            <text wx:else>{{part.text}}</text>
-          </block>
-          <text wx:if="{{guide.typing}}" class="guide-cursor">▍</text>
-        </view>
+        <text class="offline-guide-label">离线使用指南</text>
+        <template is="reply-markdown" data="{{parts: guide.parts, selectable: true, typing: guide.typing}}"/>
       </view></view>
     </view>
     <block wx:for="{{messages}}" wx:key="id">

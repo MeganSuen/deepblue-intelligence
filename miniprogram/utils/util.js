@@ -301,5 +301,5 @@ function _parseTable(tableLines) {
   return { type: 'table', headers: headers, rows: rows };
 }
 
-module.exports = { metrics, toast, action, card, detail, parts, inlineParts, briefView, legacyImage, syncDetailFavorite, copyIntel,
+module.exports = { metrics, toast, action, card, detail, parts, inlineParts, detailMarkdown, briefView, legacyImage, syncDetailFavorite, copyIntel,
   syncAgent, askIntel, openIntelLead };

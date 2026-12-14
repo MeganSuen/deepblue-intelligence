@@ -380,14 +380,16 @@ test('preset guide types locally and stays out of authorized chat, follow-up and
   assert(agent.data.guide.typing);
   assert.equal(agent.data.guide.parts.length, 0);
   for (const tick of h.intervals) tick();
-  assert(agent.data.guide.parts[0].text.startsWith('你好'));
+  assert(agent.data.guide.parts[0].inlines[0].text.startsWith('你好'));
   assert(agent.data.guide.typing);
   for (let count = 0; count < 150 && h.intervals.size; count++) for (const tick of h.intervals) tick();
   assert.equal(h.intervals.size, 0);
   assert.equal(agent.data.guide.typing, false);
   const table = agent.data.guide.parts.find(part => part.type === 'table');
-  assert.deepEqual(table.headers, ['板块', '能帮你做什么']);
-  assert.deepEqual(table.rows.map(row => row.cells[0]), ['📋 情报', '⚡ 营销', '💬 智能体']);
+  assert.deepEqual(table.headers.map(cell => cell.inlines[0].text), ['板块', '能帮你做什么']);
+  assert.deepEqual(table.rows.map(row => row.cells[0].inlines[0].text), ['📋 情报', '⚡ 营销', '💬 智能体']);
+  assert.equal(table.columnTracks, 'minmax(0, 28fr) minmax(0, 72fr)');
+  assert.equal(table.tableMinWidth, 0);
   assert.deepEqual(agent.data.messages, []);
   assert.equal(agent.priorId, undefined);
   assert.deepEqual(h.forbidden, []);
@@ -495,6 +497,49 @@ test('accepted turns consume the composer, while a pre-acceptance rejection reta
   assert.match(template, /disabled="{{!\(deepSelected \? deepReady : standardReady\) \|\| !draft}}"[^>]*bindtap="sendMessage"/);
 });
 
+test('streamed Agent tables stay hidden until complete, then keep their final columns and rows', async () => {
+  const { dataset } = historyMarketingFixture();
+  const h = harness(dataset);
+  const agent = h.page('agent');
+  const chunks = [
+    '先核对**', '适用条件**。\n\n## 项目', '核对\n',
+    '| 项目 | 金额 | 日期 | 适用范围 |\n| --- | --- | --- | --- |\n',
+    '| 研发 | 300万元 | 2026-07-20 | 部分', '公开条件 |\n',
+    '| 设备 | 80万元 | 2026-07-21 | 以有效证明材料为准 |\n',
+    '\n核对后再讨论下一步。'
+  ];
+  let push, accept, finish;
+  h.transport.run = (_kind, _request, onChunk, onAccepted) => {
+    push = onChunk;
+    accept = onAccepted;
+    return { promise: new Promise(resolve => { finish = resolve; }) };
+  };
+  await new Promise(resolve => setImmediate(resolve));
+  agent.setData({ available: true });
+  agent.onInput(input('有哪些公开条件？'));
+  agent.sendMessage();
+  accept({ historicalReplay: false });
+  const { scrollTop, scrollTarget } = agent.data;
+
+  for (const [idx, chunk] of chunks.entries()) {
+    push(chunk);
+    if (idx === chunks.length - 1) break;
+    assert(!agent.data.previewParts.some(part => part.type === 'table'));
+    assert.doesNotMatch(JSON.stringify(agent.data.previewParts), /\*\*|\|/);
+  }
+  const table = agent.data.previewParts.find(part => part.type === 'table');
+  assert.equal(table.rows.length, 2);
+  assert.equal(table.headers.length, 4);
+  assert(table.tableMinWidth > 340);
+  assert.equal(agent.data.scrollTop, scrollTop);
+  assert.equal(agent.data.scrollTarget, scrollTarget);
+  const answer = chunks.join('');
+  finish({ id: 'table-preview', answer, sources: [], sections: [{ markdown: answer, sources: [] }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(agent.data.messages[0].parts.find(part => part.type === 'table'), table);
+  assert.deepEqual(agent.data.previewParts, []);
+});
+
 test('a failed turn can only offer manual retry when an updated session still has budget', async () => {
   const { dataset } = historyMarketingFixture();
   const h = harness(dataset);
@@ -545,7 +590,8 @@ test('completed Agent replies reuse native Markdown and sources; mismatched bodi
   const { parts, citations } = agent.data.messages[0];
   assert.equal(citations.length, sources.length);
   assert(parts.some(part => part.type === 'heading'));
-  assert(parts.some(part => part.type === 'bold'));
+  assert.deepEqual(parts[0].inlines.map(({ text, bold }) => [text, bold]),
+    [['按适用范围筛选。', true], [' "窗口"以公开细则为准。', false]]);
   const table = parts.find(part => part.type === 'table');
   assert.deepEqual(table.headers.map(cell => cell.inlines[0].text), ['项目', '公告窗口', '首个动作']);
   assert.deepEqual(table.rows[0].cells[0].inlines, [{ text: '研发', bold: true, segIdx: 0 }]);
@@ -1244,7 +1290,8 @@ test('list, source and favorite views show stable-ID lightning in the card and s
   assert.match(detail, /<\/scroll-view>\s*<view class="detail-tools">[\s\S]+复制全文[\s\S]+data-id="{{detailItem\._id}}" bindtap="onDetailAsk"[\s\S]+向深蓝提问[\s\S]+复制原文链接/);
   const guideMarkup = read('pages/agent/agent.wxml').split('class="offline-guide"')[1].split('wx:for="{{messages}}"')[0];
   assert.match(guideMarkup, /离线使用指南/);
-  assert.match(guideMarkup, /class="guide-table"/);
+  assert.match(guideMarkup, /is="reply-markdown" data="{{parts: guide\.parts/);
+  assert.match(read('pages/agent/agent.wxml'), /scroll-x class="md-table-scroll"/);
   assert.doesNotMatch(guideMarkup, /onFollowUp|onLeadFromReply|retry/);
 });
 
