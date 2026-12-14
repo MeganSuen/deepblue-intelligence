@@ -127,7 +127,7 @@
       </view>
     </view>
 
-    <view wx:if="{{locationPicker === 'district'}}" class="mask" bindtap="closePicker">
+    <view wx:if="{{locationPicker === 'district'}}" class="mask preference-mask" bindtap="closePicker">
       <view class="sheet" catchtap="stopPropagation">
         <text class="sheet-title">选择所在区域 · {{currentCity}}（{{districts.length}} 个）</text>
         <scroll-view scroll-y show-scrollbar="{{false}}" class="location-options">
@@ -140,7 +140,7 @@
       </view>
     </view>
 
-    <view wx:if="{{locationPicker === 'park'}}" class="mask" bindtap="closePicker">
+    <view wx:if="{{locationPicker === 'park'}}" class="mask preference-mask" bindtap="closePicker">
       <view class="sheet" catchtap="stopPropagation">
         <text class="sheet-title">关注园区 · {{district}}（{{parkOptions.length}} 个）</text>
         <scroll-view scroll-y show-scrollbar="{{false}}" class="location-options {{parkOptions.length > 6 ? 'park-options-tall' : ''}}">
@@ -166,12 +166,12 @@
       </view>
     </view>
 
-    <view wx:if="{{showIndustryPicker}}" class="mask" bindtap="closePicker">
+    <view wx:if="{{showIndustryPicker}}" class="mask preference-mask" bindtap="closePicker">
       <view class="sheet sheet-tall" catchtap="stopPropagation">
         <text class="sheet-title">关注行业（已选 {{draftIndustries.length}} / {{industryLimit}}）</text>
         <scroll-view scroll-y class="ind-scroll">
           <block wx:for="{{industryGroups}}" wx:for-item="group" wx:key="name">
-            <text class="grp-title">{{group.name}}</text>
+            <view class="grp-title">{{group.name}}</view>
             <view class="grid-options">
               <view class="grid-item {{draftIndustryMap[item] ? 'grid-active' : ''}}" wx:for="{{group.values}}" wx:key="*this" data-v="{{item}}" bindtap="toggleIndustry">{{item}}</view>
             </view>

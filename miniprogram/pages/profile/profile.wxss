@@ -67,7 +67,6 @@
 
 /* 行业弹窗 */
 .ind-scroll { height: 50vh; min-height: 0; }
-.grp-title { font-size: 36rpx; color: #E8C77A; font-weight: 700; padding: 24rpx 0 16rpx; display: block; }
 .ind-actions { display: flex; flex-shrink: 0; margin-top: 16rpx; }
 .ind-secondary, .ind-confirm { flex: 1; padding: 20rpx; text-align: center; border-radius: 12rpx; font-size: 30rpx; }
 .ind-secondary { color: #cfe0f5; border: 1rpx solid rgba(255,255,255,0.14); margin-right: 12rpx; }
@@ -95,7 +94,6 @@
   font-size: 23rpx; line-height: 1.4; color: #173d5e; background: linear-gradient(155deg, #e9f3fc, #d2e5f5);
   white-space: normal; overflow-wrap: anywhere;
 }
-.ind-scroll .grid-item.grid-active { background: linear-gradient(135deg,#FBFAF6,#D9D4C7) !important; color: #0C2A4D !important; }
 
 .location-options { max-height: 42vh; }
 .park-options-tall { height: 42vh; }
@@ -116,12 +114,60 @@
 .list-opt-bold { font-weight: bold; }
 
 /* ===== 我的页弹窗深海皮肤（局部覆盖全局 app.wxss，只在本页生效）===== */
-.sheet { background: #0C2A4D !important; }
+.mask:not(.preference-mask) .sheet { background: #0C2A4D !important; }
 .sheet-title { color: #FFF !important; }
-.grid-item { background: rgba(255,255,255,0.06) !important; color: #cfe0f5 !important; border: 1rpx solid rgba(255,255,255,0.14) !important; }
-.grid-active { background: linear-gradient(135deg,#FBFAF6,#D9D4C7) !important; color: #0C2A4D !important; }
+.mask:not(.preference-mask) .grid-item { background: rgba(255,255,255,0.06) !important; color: #cfe0f5 !important; border: 1rpx solid rgba(255,255,255,0.14) !important; }
+.mask:not(.preference-mask) .grid-active { background: linear-gradient(135deg,#FBFAF6,#D9D4C7) !important; color: #0C2A4D !important; }
 .list-opt { color: #cfe0f5 !important; border-bottom: 1rpx solid rgba(255,255,255,0.08) !important; }
 .list-opt-active { background: linear-gradient(135deg,#FBFAF6,#D9D4C7) !important; color: #0C2A4D !important; border-radius: 10rpx !important; }
+
+
+/* 区域、行业及园区共用的抽屉材质 */
+.preference-mask { background: rgba(3, 13, 25, .55); }
+.preference-mask .sheet {
+  background: #143653;
+  border-radius: 24rpx 24rpx 0 0;
+  box-shadow: inset 0 2rpx rgba(166, 205, 226, .4), 0 -14rpx 38rpx rgba(2, 11, 24, .32);
+}
+.preference-mask .grid-item,
+.preference-mask .ind-secondary {
+  color: #dceaf5;
+  background: linear-gradient(180deg, #28516e, #1b3b56);
+  border: 1rpx solid rgba(153, 201, 230, .32);
+  border-radius: 12rpx;
+  box-shadow: inset 0 1rpx rgba(199, 230, 248, .28);
+}
+/* 与欢迎页角色选中态及开始使用按钮采用同一套白玉材质。 */
+.preference-mask .grid-active,
+.preference-mask .ind-confirm {
+  color: #0a3559;
+  background: linear-gradient(173deg, #fffffc, #f5f2ea 54%, #e7e0d5 100%);
+  border: 1rpx solid;
+  border-color: #fffdf5 #f5efe2 #e1ceaa;
+  box-shadow: inset 0 1rpx rgba(255, 255, 255, .78), inset 0 -1rpx rgba(216, 182, 125, .26), 0 2rpx 6rpx rgba(0, 29, 53, .27);
+  font-weight: 700;
+}
+.preference-mask .grid-active:active,
+.preference-mask .ind-confirm:active {
+  background: linear-gradient(180deg, #f6f4ed, #e7e3d8);
+  box-shadow: inset 0 1rpx rgba(255, 255, 255, .55);
+}
+.grp-title {
+  display: flex; align-items: center; gap: 12rpx;
+  padding: 24rpx 0 16rpx;
+  color: #e8c77a; font-size: 30rpx; font-weight: 600;
+}
+.grp-title::before {
+  content: ''; flex: none; width: 5rpx; height: 24rpx;
+  border-radius: 3rpx; background: #e8c77a;
+}
+.preference-mask .ind-actions { position: relative; background: #143653; }
+.preference-mask .ind-actions::before {
+  content: ''; position: absolute; top: -8rpx; left: 0; right: 0;
+  border-top: 1rpx solid rgba(166, 205, 226, .25);
+}
+.preference-mask .ind-secondary,
+.preference-mask .ind-confirm { box-sizing: border-box; flex: 1 1 0; min-width: 0; white-space: nowrap; }
 
 .priority-note { margin-top: 8rpx; color: #687788; font-size: 24rpx; }
 .priority-tags { display: flex; flex-wrap: wrap; margin: 12rpx 0 0 -8rpx; }
