@@ -1480,10 +1480,11 @@ test('workspace code allows only the bounded local and phone transports and excl
     if (isTransport) {
       assert.match(value, /platform !== 'devtools'/);
       assert.match(value, /wx.getStorageSync\('deepblue:cvm-preview'\)/);
+      assert.match(value, /const contextStorage = mode => 'deepblue:agent-context:' \+ mode/);
     }
     assert(uses.every(method => nativeMethods.includes(method) || (rel === 'app.js' && method === 'reLaunch') ||
       (rel === 'pages/welcome/welcome.js' && method === 'setStorageSync' && /setStorageSync\('deepblue_welcomed', true\)/.test(value)) ||
-      isTransport && ['request', 'getDeviceInfo', 'getStorageSync'].includes(method) ||
+      isTransport && ['request', 'getDeviceInfo', 'getStorageSync', 'setStorageSync'].includes(method) ||
       isMobile && ['request', 'login'].includes(method) ||
       isGeography && ['getDeviceInfo', 'getStorageSync'].includes(method)), 'Nonlocal native call in ' + rel);
     const imports = [...value.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g)];

@@ -430,3 +430,45 @@ test('mobile startup bypasses the conversation pool, reuse is scoped and release
   assert.ok(await open('recovered'));
   assert.equal(runs, 2);
 });
+
+test('fresh mobile instances reuse their own standard and deep slots and clearing rotates their stored keys', async () => {
+  const code = fs.readFileSync(require.resolve('../../miniprogram/utils/agent-transport.js'), 'utf8');
+  const opened = [];
+  function instance(storage) {
+    const module = { exports: {} };
+    const mobile = { enabled: true, async call(route, input) {
+      if (route === '/session') {
+        opened.push(input);
+        return { statusCode: 200, data: { session: input.clientKey } };
+      }
+      if (route === '/start') return { statusCode: 200, data: { id: 'local-test' } };
+      if (route === '/poll') return { statusCode: 200, data: { state: 'done', chunks: [], answer: '合成回复' } };
+      if (route === '/sync') {
+        assert.equal(input.release, true);
+        return { statusCode: 200, data: {} };
+      }
+      assert.fail(route);
+    } };
+    vm.runInNewContext(code, { module,
+      require(name) { if (name === './mobile-transport') return mobile; throw Error('No fixture pairing'); },
+      wx: { getStorageSync: key => storage.get(key), setStorageSync: (key, value) => storage.set(key, value) } });
+    return module.exports;
+  }
+  const firstStore = new Map();
+  const chat = (transport, mode = 'standard') => transport.run('chat', { question: '隔离测试', mode }).promise;
+  const first = instance(firstStore);
+  await chat(first);
+  await chat(first, 'deep');
+  assert.notEqual(opened[0].clientKey, opened[1].clientKey);
+  const rebooted = instance(firstStore);
+  await chat(rebooted);
+  assert.equal(opened[2].clientKey, opened[0].clientKey);
+  await chat(rebooted, 'deep');
+  assert.equal(opened[3].clientKey, opened[1].clientKey);
+  await chat(instance(new Map()));
+  assert.notEqual(opened[4].clientKey, opened[0].clientKey);
+  rebooted.clearContext();
+  await chat(instance(firstStore));
+  assert.notEqual(opened[5].clientKey, opened[0].clientKey);
+  assert.deepEqual([...firstStore.keys()].sort(), ['deepblue:agent-context:deep', 'deepblue:agent-context:standard']);
+});

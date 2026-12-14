@@ -51,6 +51,8 @@ const labels = Object.freeze({
 const slots = { standard: {}, deep: {}, operator: {} };
 let review = { revision: 0, rejected: [] }, generation = 0;
 let slotSequence = 0;
+const contextKeyPattern = /^[a-z0-9-]{16,80}$/;
+const contextStorage = mode => 'deepblue:agent-context:' + mode;
 let contextVersion = 0;
 let requestSequence = 0;
 const listeners = new Set();
@@ -116,6 +118,12 @@ function setReview(rejected) {
 function release(mode) {
   const slot = slots[mode];
   slots[mode] = {};
+  if (mobile.enabled && slot.key) {
+    try {
+      const storage = contextStorage(mode);
+      if (wx.getStorageSync(storage) === slot.key) wx.setStorageSync(storage, '');
+    } catch {}
+  }
   // Release a response that races with clear/reset as well as already cached sessions.
   if (slot.id) call('/sync', { session: slot.id, release: true }).catch(() => {});
   else slot.opening?.then(id => call('/sync', { session: id, release: true })).catch(() => {});
@@ -138,11 +146,26 @@ function onReview(listener) {
   return () => listeners.delete(listener);
 }
 
+function clientContext(mode) {
+  const create = () => [Date.now(), ++slotSequence, Math.random().toString(36).slice(2)].join('-');
+  if (!mobile.enabled) return create();
+  try {
+    const storage = contextStorage(mode);
+    const existing = wx.getStorageSync(storage);
+    if (typeof existing === 'string' && contextKeyPattern.test(existing)) return existing;
+    const next = create();
+    wx.setStorageSync(storage, next);
+    return next;
+  } catch {
+    return create();
+  }
+}
+
 async function getSession(mode = 'standard') {
   const slot = slots[mode];
   if (slot.id) return slot.id;
   if (!slot.opening) {
-    slot.key ??= [Date.now(), ++slotSequence, Math.random().toString(36).slice(2)].join('-');
+    slot.key ??= clientContext(mode);
     slot.opening = call('/session', { clientKey: slot.key, context: mode }).then(result => {
       slot.id = result.session;
       return slot.id;
