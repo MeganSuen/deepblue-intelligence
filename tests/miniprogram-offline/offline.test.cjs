@@ -575,7 +575,14 @@ test('completed Agent replies reuse native Markdown and sources; mismatched bodi
   await Promise.resolve();
   const { renderAnswer } = require('../../scripts/agent/answer.cjs');
   const answer = '**按适用范围筛选。** "窗口"以公开细则为准。\n\n## 两类申报窗口\n| 项目 | 公告窗口 | 首个动作 |\n| --- | --- | --- |\n| **研发** | 30日 | 核对对象 |';
-  const { sections } = renderAnswer(answer, { intel: [], knowledge: [{ id: 'guide', title: '公开细则', text: '核对适用对象。' }] });
+  const { sections } = renderAnswer(answer, { intel: [], knowledge: [
+    { id: 'guide', title: '公开细则，2026-06-18', text: '核对适用对象。' },
+    { id: 'FK-K-MOD-02', title: '02 科技产业研究 AI 人工智能 芯片', text: '核对行业范围。' },
+    { id: 'separate-guide', title: '02 行业指南', text: '核对适用场景。' },
+    { id: 'file-guide', title: 'archives/docs/企业研究指南.pdf', text: '核对文件。' },
+    { id: 'partner-guide', title: 'archives/partner.pdf', text: '核对合作事项。',
+      product: { name: '合作方正式资料', status: 'partner_reference' } }
+  ] });
   const sources = sections[0].sources;
   let next = { id: 'policy-turn', answer, sections, sources };
   h.transport.run = () => ({ promise: Promise.resolve(next) });
@@ -598,6 +605,12 @@ test('completed Agent replies reuse native Markdown and sources; mismatched bodi
   assert.equal(agent.data.messages[0].referencesOpen, undefined);
   agent.toggleReferences(tap({ id: 'policy-turn' }));
   assert.equal(agent.data.messages[0].referencesOpen, true);
+  const { bankSources, partnerSources } = agent.data.messages[0];
+  assert.deepEqual(bankSources.map(row => [row.displayTitle, row.displayDate]), [
+    ['公开细则', '2026-06-18'], ['科技产业研究 AI 人工智能 芯片', ''], ['02 行业指南', ''], ['企业研究指南', '']
+  ]);
+  assert.deepEqual(partnerSources.map(row => [row.displayTitle, row.displayDate]), [['合作方正式资料', '']]);
+  assert.equal(agent.data.messages[0].citations[0].title, '公开细则，2026-06-18');
   agent.toggleReferences(tap({ id: 'policy-turn' }));
   assert.equal(agent.data.messages[0].referencesOpen, false);
   agent.openKnowledge(tap({ message: 'policy-turn', id: sections[0].sources[0].id }));

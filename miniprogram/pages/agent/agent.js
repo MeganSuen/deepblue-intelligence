@@ -48,6 +48,20 @@ function readableStream(markdown) {
   return lines.join('\n');
 }
 
+function knowledgeReference(source) {
+  const formalTitle = source.product?.name;
+  let title = formalTitle || source.title;
+  if (!formalTitle) {
+    const filename = title.match(/(?:^|[\\/])([^\\/]+)\.(?:pdf|docx?|xlsx?|pptx?|md|txt)$/i);
+    if (filename) title = filename[1].trim();
+    const moduleNumber = /^FK-K-MOD-(\d{2})$/.exec(source.id)?.[1];
+    if (moduleNumber && title.startsWith(moduleNumber + ' ')) title = title.slice(moduleNumber.length).trimStart();
+  }
+  const datedTitle = !formalTitle && /[,，]\s*(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/.exec(title);
+  if (datedTitle && (!source.date || source.date === datedTitle[1])) title = title.slice(0, datedTitle.index).trimEnd();
+  return { ...source, displayTitle: title, displayDate: source.date || datedTitle?.[1] || '' };
+}
+
 let history = [];
 let turnSequence = 0;
 
@@ -291,8 +305,12 @@ Page({
   },
   toggleReferences(event) {
     const id = event.currentTarget.dataset.id;
-    this.setData({ messages: this.data.messages.map(message => message.id === id && visible(message)
-      ? { ...message, referencesOpen: !message.referencesOpen } : message) });
+    this.setData({ messages: this.data.messages.map(message => {
+      if (message.id !== id || !visible(message)) return message;
+      if (message.referencesOpen) return { ...message, referencesOpen: false };
+      return { ...message, referencesOpen: true,
+        bankSources: message.bankSources.map(knowledgeReference), partnerSources: message.partnerSources.map(knowledgeReference) };
+    }) });
   },
   openSource(event) { util.action(() => api.navigate('intel', event.currentTarget.dataset.id)); },
   openKnowledge(event) {

@@ -40,6 +40,16 @@
     <text wx:if="{{typing}}" class="guide-cursor">▍</text>
   </view>
 </template>
+<template name="knowledge-references">
+  <view class="reference-group">
+    <view class="reference-heading">{{heading}}</view>
+    <view wx:for="{{list}}" wx:key="id" wx:for-item="citation" class="reference-row">
+      <text class="reference-number">{{index + 1}}、</text>
+      <text class="reference-name" bindtap="openKnowledge" data-message="{{messageId}}" data-id="{{citation.id}}">{{citation.displayTitle || citation.title}}</text>
+      <text wx:if="{{citation.displayDate || citation.date}}" class="reference-date">{{citation.displayDate || citation.date}}</text>
+    </view>
+  </view>
+</template>
 <view class="agent-page">
   <view class="page-header" style="padding-top:{{capsuleBottom}}px">
     <view class="agent-header">
@@ -88,28 +98,23 @@
           <template is="reply-markdown" data="{{parts: item.parts, selectable: true}}"/>
           <view wx:if="{{item.citations.length}}" class="reply-references">
             <view class="reference-toggle" bindtap="toggleReferences" data-id="{{item.id}}" aria-role="button" aria-expanded="{{item.referencesOpen}}">
-              <image class="reference-icon" src="/images/tab-intel-active.png" mode="aspectFit" aria-hidden="true"/>
+              <image class="reference-icon" src="./reference-document.svg" mode="aspectFit" aria-hidden="true"/>
               <text>参考资料（{{item.citations.length}}）</text>
               <view class="reference-chevron {{item.referencesOpen ? 'reference-expanded' : ''}}" aria-hidden="true"></view>
             </view>
             <view wx:if="{{item.referencesOpen}}" class="reference-content">
-              <view wx:for="{{item.intelSources}}" wx:key="id" wx:for-item="citation" class="intel-citation">
-                <text class="intel-citation-label">情报来源：</text>
-                <text class="intel-source-name" bindtap="openSource" data-id="{{citation.id}}">{{citation.name || citation.title}}</text>
-                <text wx:if="{{citation.date}}" class="intel-citation-date">{{citation.date}}</text>
+              <view wx:if="{{item.intelSources.length}}" class="reference-group">
+                <view class="reference-heading">情报来源</view>
+                <view wx:for="{{item.intelSources}}" wx:key="id" wx:for-item="citation" class="reference-row">
+                  <text class="reference-number">{{index + 1}}、</text>
+                  <text class="reference-name" bindtap="openSource" data-id="{{citation.id}}">{{citation.name || citation.title}}</text>
+                  <text wx:if="{{citation.date}}" class="reference-date">{{citation.date}}</text>
+                </view>
               </view>
-              <block wx:if="{{item.bankSources.length}}">
-                <view class="reference-heading">银行业务资料</view>
-                <view class="source-tags">
-                  <text wx:for="{{item.bankSources}}" wx:key="id" wx:for-item="citation" class="src-tag" bindtap="openKnowledge" data-message="{{item.id}}" data-id="{{citation.id}}">{{citation.title}}</text>
-                </view>
-              </block>
-              <block wx:if="{{item.partnerSources.length}}">
-                <view class="reference-heading">合作方资料</view>
-                <view class="source-tags">
-                  <text wx:for="{{item.partnerSources}}" wx:key="id" wx:for-item="citation" class="src-tag" bindtap="openKnowledge" data-message="{{item.id}}" data-id="{{citation.id}}">{{citation.title}}</text>
-                </view>
-              </block>
+              <template wx:if="{{item.bankSources.length}}" is="knowledge-references"
+                data="{{heading: '专业知识库', list: item.bankSources, messageId: item.id}}"/>
+              <template wx:if="{{item.partnerSources.length}}" is="knowledge-references"
+                data="{{heading: '合作方资料', list: item.partnerSources, messageId: item.id}}"/>
               <view wx:if="{{item.hasFormalProduct}}" class="reference-footnote">具体产品适用条件需结合企业实际情况核实。</view>
             </view>
           </view>

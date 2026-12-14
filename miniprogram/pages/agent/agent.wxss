@@ -70,38 +70,33 @@
 .guide-cursor { position: absolute; color: #0C2A4D; animation: guide-blink .8s steps(2) infinite; }
 @keyframes guide-blink { 50% { opacity: 0; } }
 .reply-references {
-  margin-top: 24rpx; background: #FDFDFC; border: 1rpx solid var(--agent-line); border-radius: 12rpx;
+  margin-top: 24rpx; background: #F6F7F7; border: 1rpx solid #D8E3ED; border-radius: 16rpx;
 }
 .reference-toggle {
-  display: flex; align-items: center; gap: 10rpx; padding: 12rpx 16rpx;
-  font-size: 26rpx; line-height: 1.45; font-weight: 600; color: #173D5E;
+  display: flex; align-items: center; gap: 12rpx; padding: 13rpx 18rpx;
+  font-size: 28rpx; line-height: 1.45; font-weight: 600; color: #173D5E;
 }
-.reference-icon { display: block; width: 24rpx; height: 24rpx; flex: none; }
+.reference-icon { display: block; width: 28rpx; height: 28rpx; flex: none; }
 .reference-chevron, .mode-chevron {
   width: 10rpx; height: 10rpx; box-sizing: border-box; flex: none;
   border: solid currentColor; border-width: 0 2rpx 2rpx 0; transform: rotate(45deg);
 }
 .reference-chevron { margin: -4rpx 4rpx 0 auto; }
 .reference-expanded { margin-top: 4rpx; transform: rotate(225deg); }
-.reference-content {
-  margin: 0 16rpx; padding: 0 0 14rpx; border-top: 1rpx solid var(--agent-line);
-  font-size: 26rpx; line-height: 1.5; color: #263442;
+.reference-content { margin: 0 18rpx; padding: 14rpx 0 18rpx; border-top: 1rpx solid #D8E3ED; }
+.reference-group + .reference-group { margin-top: 22rpx; }
+.reference-heading {
+  display: inline-block; margin-bottom: 6rpx; padding: 2rpx 18rpx; border-radius: 999rpx;
+  background: #DCEEF9; color: #173D5E; font-size: 28rpx; font-weight: 600; line-height: 1.35;
 }
-.intel-citation {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline; gap: 10rpx; padding: 12rpx 0;
+.reference-row {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr) auto;
+  align-items: baseline; gap: 0 8rpx; padding: 4rpx 0;
+  color: #173D5E; font-size: 26rpx; font-weight: 400; line-height: 1.45;
 }
-.intel-citation + .intel-citation { border-top: 1rpx solid var(--agent-line); }
-.intel-source-name { color: #173D5E; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-.intel-citation-label, .intel-citation-date { color: #687581; font-size: 22rpx; white-space: nowrap; }
-.reference-heading { margin: 12rpx 0 0; font-size: 24rpx; font-weight: 600; }
-.intel-citation + .reference-heading { margin-top: 4rpx; }
-.source-tags { display: flex; flex-wrap: wrap; gap: 6rpx 8rpx; margin-top: 8rpx; min-width: 0; }
-.source-tags .src-tag {
-  margin: 0; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 4rpx 12rpx; border-radius: 20rpx;
-  font-size: 23rpx; line-height: 1.4; color: #173D5E; background: var(--agent-ice);
-  white-space: normal; overflow-wrap: anywhere;
-}
+.reference-number { white-space: nowrap; }
+.reference-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.reference-date { justify-self: end; white-space: nowrap; color: #687D90; font-size: 23rpx; }
 .reference-footnote { margin-top: 12rpx; color: #687581; font-size: 22rpx; }
 .preview-note { margin-top: 8rpx; }
 .agent-page {
