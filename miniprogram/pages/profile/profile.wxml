@@ -107,15 +107,15 @@
         </view>
       </view>
     </view>
-    <view wx:if="{{showNicknamePicker}}" class="mask" bindtap="closePicker">
+    <view wx:if="{{showNicknamePicker}}" class="mask preference-mask" bindtap="closePicker">
       <view class="sheet" catchtap="stopPropagation">
         <text class="sheet-title">设置昵称</text>
-        <input class="nickname-input" value="{{nicknameInput}}" maxlength="20" placeholder="输入昵称（最多20字）" bindinput="onNicknameInput" bindconfirm="saveNickname" />
+        <input class="nickname-input" value="{{nicknameInput}}" maxlength="20" placeholder="输入昵称（最多20字）" placeholder-class="nickname-placeholder" bindinput="onNicknameInput" bindconfirm="saveNickname" />
         <view class="nickname-save-btn" bindtap="saveNickname">保存</view>
       </view>
     </view>
 
-    <view wx:if="{{locationPicker === 'city'}}" class="mask" bindtap="closePicker">
+    <view wx:if="{{locationPicker === 'city'}}" class="mask preference-mask" bindtap="closePicker">
       <view class="sheet" catchtap="stopPropagation">
         <text class="sheet-title">选择所在城市</text>
         <scroll-view scroll-y show-scrollbar="{{false}}" class="location-options">
@@ -146,7 +146,9 @@
         <scroll-view scroll-y show-scrollbar="{{false}}" class="location-options {{parkOptions.length > 6 ? 'park-options-tall' : ''}}">
           <view class="grid-options location-grid park-grid">
             <view wx:for="{{parkOptions}}" wx:key="*this" class="grid-item {{draftParkMap[item] ? 'grid-active' : ''}}"
-              data-v="{{item}}" bindtap="togglePark">{{item}}</view>
+              data-v="{{item}}" bindtap="togglePark">
+              <text class="park-label {{item.length > 11 ? 'park-label-long' : ''}}">{{item}}</text>
+            </view>
           </view>
         </scroll-view>
         <view class="ind-actions">
@@ -157,7 +159,7 @@
       </view>
     </view>
 
-    <view wx:if="{{showRolePicker}}" class="mask" bindtap="closePicker">
+    <view wx:if="{{showRolePicker}}" class="mask preference-mask" bindtap="closePicker">
       <view class="sheet" catchtap="stopPropagation">
         <text class="sheet-title">选择角色</text>
         <view class="list-options">
@@ -173,7 +175,7 @@
           <block wx:for="{{industryGroups}}" wx:for-item="group" wx:key="name">
             <view class="grp-title">{{group.name}}</view>
             <view class="grid-options">
-              <view class="grid-item {{draftIndustryMap[item] ? 'grid-active' : ''}}" wx:for="{{group.values}}" wx:key="*this" data-v="{{item}}" bindtap="toggleIndustry">{{item}}</view>
+              <view class="grid-item {{draftIndustryMap[item] ? 'grid-active' : ''}}" wx:for="{{group.values}}" wx:key="*this" data-v="{{item}}" bindtap="toggleIndustry">{{item === '绿色氢能与核聚变能' ? '可控核聚变' : item}}</view>
             </view>
           </block>
         </scroll-view>

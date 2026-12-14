@@ -74,14 +74,22 @@
 
 .park-count { font-size: 22rpx; color: #999; margin-left: auto; }
 
-.nickname-input { width: 100%; height: 88rpx; border: 1rpx solid rgba(255,255,255,0.16); border-radius: 12rpx; padding: 0 24rpx; font-size: 28rpx; color: #eaf1fa; background: rgba(255,255,255,0.06); box-sizing: border-box; margin-bottom: 24rpx; }
-.nickname-save-btn { width: 100%; height: 88rpx; background: linear-gradient(135deg,#FBFAF6,#D9D4C7); color: #0C2A4D; border-radius: 12rpx; display: flex; align-items: center; justify-content: center; font-size: 30rpx; font-weight: 600; }
-.nickname-save-btn:active { opacity: 0.8; }
+.nickname-input {
+  width: 100%; height: 88rpx; box-sizing: border-box; margin-bottom: 24rpx;
+  padding: 0 24rpx; border: 1rpx solid rgba(153, 201, 230, .32); border-radius: 12rpx;
+  color: #eaf1fa; font-size: 28rpx; background: linear-gradient(180deg, #0e273e, #132f49);
+  box-shadow: inset 0 2rpx 6rpx rgba(2, 11, 24, .28);
+}
+.nickname-placeholder { color: #a3bbcd; }
+.nickname-save-btn {
+  width: 100%; height: 88rpx; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; font-size: 30rpx;
+}
 
 .ind-scroll .grid-options { display: flex; flex-wrap: wrap; }
 .ind-scroll .grid-item {
-  width: 48%; margin: 0 1% 16rpx;
-  min-height: 72rpx; padding: 8rpx 12rpx;
+  width: 31.333%; margin: 0 1% 16rpx;
+  height: 72rpx; padding: 8rpx 12rpx;
   display: flex; align-items: center; justify-content: center;
   font-size: 26rpx; box-sizing: border-box;
   white-space: normal; overflow-wrap: anywhere;
@@ -102,7 +110,9 @@
   display: flex; align-items: center; justify-content: center;
   white-space: normal; overflow-wrap: anywhere;
 }
-.park-grid .grid-item { width: 48%; padding: 12rpx 10rpx; }
+.park-grid .grid-item { width: 48%; height: 68rpx; padding: 4rpx 10rpx; line-height: 1.16; }
+.park-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.park-label-long { font-size: 25rpx; }
 
 .admin-badge {
   background: #C04040; color: #FFF;
@@ -113,23 +123,21 @@
 }
 .list-opt-bold { font-weight: bold; }
 
-/* ===== 我的页弹窗深海皮肤（局部覆盖全局 app.wxss，只在本页生效）===== */
-.mask:not(.preference-mask) .sheet { background: #0C2A4D !important; }
-.sheet-title { color: #FFF !important; }
-.mask:not(.preference-mask) .grid-item { background: rgba(255,255,255,0.06) !important; color: #cfe0f5 !important; border: 1rpx solid rgba(255,255,255,0.14) !important; }
-.mask:not(.preference-mask) .grid-active { background: linear-gradient(135deg,#FBFAF6,#D9D4C7) !important; color: #0C2A4D !important; }
-.list-opt { color: #cfe0f5 !important; border-bottom: 1rpx solid rgba(255,255,255,0.08) !important; }
-.list-opt-active { background: linear-gradient(135deg,#FBFAF6,#D9D4C7) !important; color: #0C2A4D !important; border-radius: 10rpx !important; }
+/* 运营面板沿用原有材质。 */
+.mask:not(.preference-mask) .sheet { background: #0c2a4d; }
+.sheet-title { color: #fff; }
 
-
-/* 区域、行业及园区共用的抽屉材质 */
+/* 个性化设置的六个抽屉共用同一套材质。 */
 .preference-mask { background: rgba(3, 13, 25, .55); }
 .preference-mask .sheet {
   background: #143653;
   border-radius: 24rpx 24rpx 0 0;
   box-shadow: inset 0 2rpx rgba(166, 205, 226, .4), 0 -14rpx 38rpx rgba(2, 11, 24, .32);
 }
+.preference-mask .list-options { display: flex; flex-direction: column; gap: 8rpx; }
+.preference-mask .list-opt { justify-content: center; }
 .preference-mask .grid-item,
+.preference-mask .list-opt,
 .preference-mask .ind-secondary {
   color: #dceaf5;
   background: linear-gradient(180deg, #28516e, #1b3b56);
@@ -139,16 +147,21 @@
 }
 /* 与欢迎页角色选中态及开始使用按钮采用同一套白玉材质。 */
 .preference-mask .grid-active,
-.preference-mask .ind-confirm {
+.preference-mask .list-opt-active,
+.preference-mask .ind-confirm,
+.preference-mask .nickname-save-btn {
   color: #0a3559;
   background: linear-gradient(173deg, #fffffc, #f5f2ea 54%, #e7e0d5 100%);
   border: 1rpx solid;
   border-color: #fffdf5 #f5efe2 #e1ceaa;
+  border-radius: 12rpx;
   box-shadow: inset 0 1rpx rgba(255, 255, 255, .78), inset 0 -1rpx rgba(216, 182, 125, .26), 0 2rpx 6rpx rgba(0, 29, 53, .27);
   font-weight: 700;
 }
 .preference-mask .grid-active:active,
-.preference-mask .ind-confirm:active {
+.preference-mask .list-opt-active:active,
+.preference-mask .ind-confirm:active,
+.preference-mask .nickname-save-btn:active {
   background: linear-gradient(180deg, #f6f4ed, #e7e3d8);
   box-shadow: inset 0 1rpx rgba(255, 255, 255, .55);
 }
