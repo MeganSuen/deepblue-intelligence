@@ -43,11 +43,16 @@
 <view class="agent-page">
   <view class="page-header" style="padding-top:{{capsuleBottom}}px">
     <view class="agent-header">
-      <view class="agent-back" bindtap="onBack">←</view>
+      <view class="agent-back" bindtap="onBack" aria-role="button" aria-label="返回">
+        <image class="agent-back-icon" src="/images/intel/detail-back.svg" mode="aspectFit" aria-hidden="true"/>
+      </view>
       <image wx:if="{{brandLogo}}" class="agent-avatar" src="{{brandLogo}}" mode="aspectFit"/>
       <view class="agent-info" bindtap="toggleModePicker" aria-role="button">
         <text class="agent-name">问深蓝</text>
-        <text class="agent-mode">{{deepSelected ? '深度分析' : '标准快答'}} ▾</text>
+        <view class="agent-mode">
+          <text>{{deepSelected ? '深度分析' : '标准快答'}}</text>
+          <view class="mode-chevron {{showModePicker ? 'mode-chevron-open' : ''}}" aria-hidden="true"></view>
+        </view>
       </view>
       <view wx:if="{{messages.length || guide || quote}}" class="clear-btn" bindtap="clearChat"><text class="clear-text">清空</text></view>
     </view>
@@ -82,8 +87,8 @@
           <text wx:if="{{item.historicalReplay}}" class="guide-label">真实历史回答回放</text>
           <template is="reply-markdown" data="{{parts: item.parts, selectable: true}}"/>
           <view wx:if="{{item.citations.length}}" class="reply-references">
-            <view class="reference-toggle" bindtap="toggleReferences" data-id="{{item.id}}" aria-role="button">
-              <text class="reference-icon" aria-hidden="true">▤</text>
+            <view class="reference-toggle" bindtap="toggleReferences" data-id="{{item.id}}" aria-role="button" aria-expanded="{{item.referencesOpen}}">
+              <image class="reference-icon" src="/images/tab-intel-active.png" mode="aspectFit" aria-hidden="true"/>
               <text>参考资料（{{item.citations.length}}）</text>
               <view class="reference-chevron {{item.referencesOpen ? 'reference-expanded' : ''}}" aria-hidden="true"></view>
             </view>
@@ -110,15 +115,15 @@
           </view>
           <view class="agent-actions" wx:if="{{item.id}}">
             <button class="agent-action" bindtap="copyReply" data-id="{{item.id}}">
-              <view class="action-icon copy-icon" aria-hidden="true"></view><text>复制</text>
+              <image class="action-icon copy-icon" src="/images/intel/detail-copy.svg" mode="aspectFit" aria-hidden="true"/><text>复制</text>
             </button>
-            <button class="agent-action" bindtap="onFollowUp" data-id="{{item.id}}"
+            <button class="agent-action follow-action" bindtap="onFollowUp" data-id="{{item.id}}"
               disabled="{{!available || busy || (deepSelected && !deepReady) || replayMode || item.historicalReplay || item.contextVersion !== contextVersion}}">
-              <view class="action-icon dialogue-icon" aria-hidden="true"></view><text>追问</text>
+              <image class="action-icon" src="/images/intel/detail-message.svg" mode="aspectFit" aria-hidden="true"/><text>追问</text>
             </button>
             <button wx:if="{{item.sourceId}}" class="agent-action lead-action" bindtap="onLeadFromReply" data-id="{{item.id}}"
               disabled="{{!(dailyQuota ? leadReady : available && (!deepSelected || deepReady)) || busy || replayMode || item.historicalReplay || item.contextVersion !== contextVersion}}">
-              <view class="action-icon lightning-icon" aria-hidden="true"></view><text>发现商机</text>
+              <image class="action-icon" src="/images/intel/lightning.svg" mode="aspectFit" aria-hidden="true"/><text>发现商机</text>
             </button>
           </view>
           </view></view>
@@ -141,14 +146,17 @@
     </view>
     <view wx:if="{{error}}" class="agent-error">{{error}} <text wx:if="{{available && canRetry && (!deepSelected || deepReady)}}" class="src-tag" bindtap="retry">重试</text></view>
   </scroll-view>
-  <view wx:if="{{quote}}" class="quote-bar"><text class="quote-text">引用{{quote.label}}：{{quote.title}}</text><text class="quote-close" bindtap="clearQuote">×</text></view>
+  <view wx:if="{{quote}}" class="quote-bar">
+    <text class="quote-text">引用{{quote.label}}：{{quote.title}}</text>
+    <view class="quote-close" bindtap="clearQuote" aria-role="button" aria-label="关闭引用"></view>
+  </view>
   <view class="agent-compose">
     <view wx:if="{{dailyQuota}}" class="agent-notice">今日剩余 · 标准 {{dailyQuota.standard}} 次 · 深度 {{dailyQuota.deep}} 次</view>
     <view wx:elif="{{(deepSelected && !deepReady) || notice}}" class="agent-notice">{{(deepSelected && !deepReady) ? '深度分析尚未开放，可切换到标准快答。' : notice}}</view>
     <view wx:if="{{dailyQuota && !available && notice}}" class="agent-notice">{{notice}}</view>
     <view class="agent-compose-row">
       <textarea class="agent-input" maxlength="550" auto-height confirm-type="send" disabled="{{busy || !(deepSelected ? deepReady : standardReady)}}" value="{{draft}}"
-        placeholder="{{(deepSelected ? deepReady : standardReady) ? '输入科创金融问题' : dailyQuota && (deepSelected ? dailyQuota.deep === 0 : dailyQuota.standard === 0) ? '今日所选档位次数已用完' : '业务问答暂不可用'}}" bindinput="onInput" bindconfirm="sendMessage"/>
+        placeholder-style="color:#687581" placeholder="{{(deepSelected ? deepReady : standardReady) ? '输入科创金融问题' : dailyQuota && (deepSelected ? dailyQuota.deep === 0 : dailyQuota.standard === 0) ? '今日所选档位次数已用完' : '业务问答暂不可用'}}" bindinput="onInput" bindconfirm="sendMessage"/>
       <button wx:if="{{busy}}" class="agent-send" bindtap="cancel">取消</button>
       <button wx:else class="agent-send" disabled="{{!(deepSelected ? deepReady : standardReady) || !draft}}" bindtap="sendMessage">发送</button>
     </view>
