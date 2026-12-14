@@ -125,7 +125,7 @@ function validateSearch(output) {
   }
 }
 
-function retrieve(pack, query) {
+function retrieve(pack, query, { chat = false } = {}) {
   check(typeof query === 'string' && query.trim() && query.length <= 180 &&
     !/[\u0000-\u001f]/.test(query), 'INVALID_RETRIEVAL_QUERY');
   const search = pack.asset(paths.search);
@@ -134,11 +134,12 @@ function retrieve(pack, query) {
     [chunks.file], repo, 'RETRIEVAL');
   validateSearch(value);
   const byId = new Map(parse(chunks.bytes).map(chunk => [chunk.id, chunk]));
-  const hits = Object.values(value).flat().sort((a, b) => b.score - a.score).slice(0, searchLimit);
-  const references = hits.map(hit => {
+  const hits = Object.values(value).flat().sort((a, b) => b.score - a.score);
+  const references = (chat ? hits : hits.slice(0, searchLimit)).map(hit => {
     const chunk = byId.get(hit.chunk_id);
     check(chunk?.entity_id === hit.id && chunk.title === hit.title && typeof chunk.text === 'string', 'INVALID_RETRIEVAL_REFERENCE');
-    return { ...hit, text: chunk.text.slice(0, 480) };
+    if (!chat) return { ...hit, text: chunk.text.slice(0, 480) };
+    return { ...hit, text: chunk.text, entityType: chunk.entity_type, documentPath: chunk.path };
   });
   pack.verify();
   return references;

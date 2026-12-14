@@ -16,6 +16,12 @@ const { configuredProvider } = require('./provider.cjs');
 const { loadAcceptance } = require('./acceptance.cjs');
 
 const PORT = 17841;
+const sessionLimit = 8;
+const conversationIdleMs = 60 * 60 * 1000;
+const emptyIdleMs = 2 * 60 * 1000;
+const receiptRetentionMs = 2 * 60 * 1000;
+const sessionKeyPattern = /^[a-z0-9-]{16,80}$/;
+const sessionContexts = new Set(['standard', 'deep', 'operator']);
 const root = path.resolve(__dirname, '../..');
 const token = () => randomBytes(32).toString('hex');
 const tokenFormat = /^[a-f0-9]{64}$/;
@@ -58,10 +64,22 @@ function sameEvent(scope) {
 
 function createAgentServer({ access, workflow, existing = [], ready, authorize, recordUsage, budget = 5, timeoutMs = 40000,
   historicalReplay = false, checkKnowledge, business, testAccess, previewAccess, previewActor = 'test',
-  allowDeep = false, deepTimeoutMs = 70000, live, mobile }) {
+  allowDeep = false, deepTimeoutMs = 70000, live, mobile, now = Date.now }) {
   if (!tokenFormat.test(access)) fail('INVALID_LOCAL_ACCESS');
   if (business && (!tokenFormat.test(testAccess) || access === testAccess)) fail('INVALID_LOCAL_ACCESS');
   const sessions = new Map();
+  const needsReceipt = (job, time) => job.finishedAt !== undefined &&
+    time < job.finishedAt + receiptRetentionMs && (job.kind === 'lead' || !job.polled || job.retainOnRelease);
+  function reclaim(time) {
+    for (const [id, session] of sessions) {
+      const jobs = [...session.jobs.values()];
+      if (jobs.some(job => job.state === 'running' || needsReceipt(job, time))) continue;
+      const idle = jobs.length || session.reviewOpen ? conversationIdleMs : emptyIdleMs;
+      if (session.released || time >= session.lastActive + idle) sessions.delete(id);
+    }
+  }
+  const cleanup = setInterval(() => reclaim(now()), 30000);
+  cleanup.unref();
   let remaining = budget;
   let knowledgeProbe;
   const modelReady = (actor, preview, kind, mode) => Boolean(ready && remaining > 0 && (!live || live.available(actor, preview, kind, mode)));
@@ -72,6 +90,7 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
       live?.terminal(job.grant, { error: reason });
     }
     job.state = 'error';
+    job.finishedAt = now();
     job.error = reason;
     job.chunks = [];
     delete job.result;
@@ -96,12 +115,14 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
   }
 
   function start(session, input, preview, isolatedLead) {
-    const { kind, sourceId = '', question = '', priorId, settings, mode = 'standard', leadId, requestId } = input;
+    const { kind, sourceId = '', question = '', priorId, settings, mode = 'standard', leadId, requestId, replyToPrior } = input;
     if (!ready || (live?.normal ? !preview : live && !live.available(session.actor, preview, kind, mode))) fail('MODEL_NOT_AUTHORIZED');
     if (isolatedLead && (kind !== 'lead' || sourceId !== isolatedLead.sourceId || question || priorId || leadId)) {
       fail('MODEL_SCOPE_DENIED');
     }
-    if (!['standard', 'deep'].includes(mode) || (mode === 'deep' && (!allowDeep || kind !== 'chat')) ||
+    if (!['standard', 'deep'].includes(mode) || session.context === 'operator' ||
+        (kind === 'chat' && session.context && session.context !== mode) ||
+        (mode === 'deep' && (!allowDeep || kind !== 'chat')) ||
         (historicalReplay && (kind !== 'chat' || priorId || leadId || mode !== 'standard'))) fail('MODEL_SCOPE_DENIED');
     if (!['chat', 'lead'].includes(kind) || typeof sourceId !== 'string' || typeof question !== 'string' ||
         (kind === 'chat' && (!question.trim() || question.length > 550)) || (kind === 'lead' && !sourceId)) fail('INVALID_REQUEST');
@@ -119,6 +140,9 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
     }
     if (kind === 'lead' && duplicate(session, sourceId)) fail('DUPLICATE_OPPORTUNITY');
     if ((!live?.normal && session.jobs.size >= budget) || remaining <= 0) fail('REQUEST_BUDGET_EXHAUSTED');
+    const oldest = live?.normal && session.jobs.size >= budget &&
+      [...session.jobs.values()].find(job => job.id !== priorId && !needsReceipt(job, now()));
+    if (live?.normal && session.jobs.size >= budget && !oldest) fail('REQUEST_BUDGET_EXHAUSTED');
     const id = token();
     const details = { kind, sourceId, question, prior, mode, leadId, jobId: id, sessionId: session.id, attempt: budget - remaining,
       preview, requestId: isolatedLead?.requestId ?? requestId, isolatedLead,
@@ -128,10 +152,7 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
     authorize?.(details);
     const grant = live?.authorize(details);
     if (!live?.managesBudget) remaining--;
-    if (session.jobs.size >= budget && live?.normal) {
-      const oldest = [...session.jobs.keys()].find(id => id !== priorId);
-      session.jobs.delete(oldest);
-    }
+    if (oldest) session.jobs.delete(oldest.id);
     const job = { id, kind, sourceId, requestId, question, grant, controller: new AbortController(), revision: session.revision, state: 'running', chunks: [] };
     session.jobs.set(id, job);
     const timer = setTimeout(() => { if (job.state === 'running') controllerError(job, 'DEADLINE_EXCEEDED'); },
@@ -141,7 +162,9 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
       try {
         if (grant?.leadPipeline && (!workflow.autoSaveLead || !business?.[session.actor])) fail('BUSINESS_STORAGE_FAILED');
         const result = await workflow.run({ kind, sourceId, question, settings, mode, quotedLead, grant,
-          prior: prior && { question: prior.question, answer: prior.result.answer },
+          replyToPrior: replyToPrior === true,
+          prior: prior && { question: prior.question, answer: prior.result.answer,
+            ...(kind === 'chat' && prior.result.chatContext ? { chatContext: prior.result.chatContext } : {}) },
           rejected: new Set(session.rejected), signal: job.controller.signal,
           reportUsage: usage => { live?.usage(grant, usage); recordUsage?.({ kind, ...usage }); },
           emit: text => {
@@ -162,7 +185,9 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
           job.leadSaved = true;
         }
         job.result = result;
+        if (result.chatContext?.sourceId) job.sourceId = result.chatContext.sourceId;
         job.state = 'done';
+        job.finishedAt = now();
       } catch (error) {
         if (error.message === 'USAGE_NOT_VERIFIED' && !live?.managesBudget) remaining = 0;
         if (job.state === 'running') controllerError(job, knownErrors.has(error.message) ? error.message : 'WORKFLOW_FAILED');
@@ -207,23 +232,43 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
         try { checkKnowledge?.(); } catch { knowledgeReady = false; }
         return json(res, knowledgeReady ? 200 : 503, { modelReady: modelReady(actor, preview), knowledgeReady });
       }
+      const time = now();
+      reclaim(time);
+      const reviewSession = ['reviewDetail', 'submitReview'].includes(input.operation);
+      const statelessMobile = isMobile && (route === '/probe' || route === '/business' && !reviewSession);
+      const owns = session => session.actor === actor && session.preview === proof && session.mobile === isMobile;
       if (route === '/session') {
-        for (const [id, session] of sessions) {
-          if (Date.now() >= session.expiry) {
-            for (const job of session.jobs.values()) if (job.state === 'running') controllerError(job, 'CANCELLED');
-            sessions.delete(id);
-          }
+        const { clientKey, context } = input;
+        if (clientKey !== undefined && (typeof clientKey !== 'string' || !sessionKeyPattern.test(clientKey)) ||
+            context !== undefined && !sessionContexts.has(context)) fail('INVALID_REQUEST');
+        const session = clientKey && [...sessions.values()].find(item =>
+          !item.released && owns(item) && item.clientKey === clientKey && item.context === context);
+        if (session) {
+          session.lastActive = time;
+          return json(res, 200, { session: session.id });
         }
-        if (sessions.size >= 8) fail('SESSION_BUDGET_EXHAUSTED');
+        if (sessions.size >= sessionLimit) return json(res, 503, { error: 'SESSION_BUDGET_EXHAUSTED' });
         const id = token();
-        sessions.set(id, { id, actor, preview: proof, mobile: isMobile, revision: 0,
-          rejected: new Set(), jobs: new Map(), saved: new Map(), expiry: Date.now() + 3600000 });
+        sessions.set(id, { id, actor, preview: proof, mobile: isMobile, clientKey, context, revision: 0,
+          rejected: new Set(), jobs: new Map(), saved: new Map(), lastActive: time });
         return json(res, 200, { session: id });
       }
-      const session = sessions.get(input.session);
-      if (!session || session.actor !== actor || session.preview !== proof || session.mobile !== isMobile || Date.now() >= session.expiry) {
+      // A supplied session must still belong to this identity, even on routes that can omit it.
+      const session = input.session && sessions.get(input.session);
+      if ((!statelessMobile || input.session !== undefined) && (!session || !owns(session))) {
         return json(res, 401, { error: 'SESSION_EXPIRED' });
       }
+      if (session?.released && !['/poll', '/cancel', '/confirm'].includes(route) &&
+          !(route === '/sync' && input.release === true)) return json(res, 401, { error: 'SESSION_EXPIRED' });
+      if (route === '/sync' && input.release === true) {
+        session.released = true;
+        for (const job of session.jobs.values()) {
+          if (!job.polled) job.retainOnRelease = true;
+        }
+        reclaim(time);
+        return json(res, 200, {});
+      }
+      if (session) session.lastActive = time;
       if (business) {
         const store = business[actor];
         if (store.isolatedBrief && (isMobile || route !== '/business')) {
@@ -260,6 +305,7 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
           }
           const result = store.isolatedBrief || store.asynchronousOperations
             ? await store.dispatch(input, input.session) : store.dispatch(input, input.session);
+          if (reviewSession && input.operation === 'reviewDetail' && result?.session) session.reviewOpen = true;
           if (['previewBootstrap', 'mobileBootstrap'].includes(input.operation)) {
             return json(res, 200, { result: { ...result, canOperate } });
           }
@@ -271,8 +317,10 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
           }
           return json(res, result?.rejected && !store.isolatedBrief ? 400 : 200, { result });
         }
-        const rejected = store.rejected().filter(id => workflow.byId.has(id));
-        applyReview(session, { revision: rejected.length, rejected });
+        if (session) {
+          const rejected = store.rejected().filter(id => workflow.byId.has(id));
+          applyReview(session, { revision: rejected.length, rejected });
+        }
       }
       if (route === '/cancel') {
         const job = session.jobs.get(input.id);
@@ -305,9 +353,13 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
       const job = session.jobs.get(input.id);
       if (!job || job.revision !== session.revision) fail('REVIEW_OUT_OF_SYNC');
       if (route === '/poll') {
-        if (job.state === 'error') return json(res, 200, { state: 'error', error: job.error });
+        if (job.state === 'error') {
+          job.polled = true;
+          return json(res, 200, { state: 'error', error: job.error });
+        }
         const cursor = input.cursor;
         if (!Number.isInteger(cursor) || cursor < 0 || cursor > job.chunks.length) fail('INVALID_STREAM_CURSOR');
+        if (job.state === 'done') job.polled = true;
         return json(res, 200, { state: job.state, chunks: job.chunks.slice(cursor),
           ...(job.state === 'done' ? { sources: job.result.sources, answer: job.result.answer, sections: job.result.sections,
             lead: job.result.lead, leadReview: job.result.leadReview, leadSaved: job.leadSaved } : {}) });
@@ -329,6 +381,7 @@ function createAgentServer({ access, workflow, existing = [], ready, authorize, 
       return json(res, 400, { error: /^[A-Z_]{3,48}$/.test(code) ? code : 'INVALID_REQUEST' });
     }
   });
+  server.once('close', () => clearInterval(cleanup));
   server.maxConnections = 12;
   return server;
 }

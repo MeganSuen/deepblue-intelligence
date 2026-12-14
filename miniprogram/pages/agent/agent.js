@@ -182,6 +182,7 @@ Page({
     wx.showModal({ title: '清空对话', content: '确定清空当前对话吗？', success: ({ confirm }) => {
       if (!confirm || this.work || !this.visible) return;
       this.stopGuide();
+      transport.clearContext();
       history = [];
       this.skipContext = false;
       this.setData({ messages: [], guide: null, quote: null, draft: '', error: '', canRetry: false, failedTurn: null,
@@ -213,6 +214,7 @@ Page({
     const work = this.work;
     if (!work || work.cancelled) return;
     work.cancelled = true;
+    this.skipContext = true;
     work.cancel();
     this.setData({ busy: false, available: false, canRetry: false, pendingTurn: null, previewParts: [],
       failedTurn: this.data.pendingTurn, error: this.data.pendingTurn ? '已取消回答。' : '' });
@@ -225,7 +227,8 @@ Page({
     const mode = this.data.deepSelected ? 'deep' : 'standard';
     const previous = !quote && !this.skipContext && !this.data.replayMode && reusable(last) &&
       (last.mode || 'standard') === mode ? last : null;
-    this.ask({ question, sourceId: quote?._id || previous?.requestSourceId || '', priorId: quote?.priorId || previous?.id,
+    this.ask({ question, sourceId: quote?.priorId ? '' : quote?._id || '', priorId: quote?.priorId || previous?.id,
+      ...(quote?.priorId ? { replyToPrior: true } : {}),
       ...(quote?.leadId ? { leadId: quote.leadId } : {}), ...(this.data.deepSelected ? { mode: 'deep' } : {}) }, quote);
   },
   retry() {
@@ -281,7 +284,7 @@ Page({
       const bankSources = citations.filter(source => source.type === 'knowledge' && source.product?.status !== 'partner_reference');
       const partnerSources = citations.filter(source => source.type === 'knowledge' && source.product?.status === 'partner_reference');
       const sourceId = input.sourceId || citations.find(source => source.type === 'intel')?.id || '';
-      const message = { ...turn, id: result.id, profile: transport.profile(), contextVersion: result.contextVersion, requestSourceId: input.sourceId,
+      const message = { ...turn, id: result.id, profile: transport.profile(), contextVersion: result.contextVersion,
         answer: result.answer, sources: result.sources, citations, intelSources, bankSources, partnerSources,
         hasFormalProduct: bankSources.some(source => source.product) || partnerSources.length > 0,
         sourceId, parts: replyParts(result.answer) };

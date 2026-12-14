@@ -93,17 +93,42 @@ function chatPreview(raw, context) {
   }
 }
 
+function knowledgeIdentity(ref, info, sourceIds = [...new Set(info?.source_ids || [])].sort()) {
+  if (info?.documentPath) return ['document', info.documentPath, ref.product?.id || ''];
+  if (ref.product && sourceIds.length) return ['product', ref.product.id, sourceIds];
+  if (info?.entityType && info.id) return ['entity', info.entityType, info.id, sourceIds];
+  return ['chunk', ref.id];
+}
+
+function knowledgeSources(knowledge, knowledgeInfo) {
+  const groups = new Map();
+  for (const ref of knowledge) {
+    const info = knowledgeInfo.get(ref.id);
+    const sourceIds = [...new Set(info?.source_ids || [])].sort();
+    const key = JSON.stringify(knowledgeIdentity(ref, info, sourceIds));
+    const previous = groups.get(key);
+    const trace = (info?.entityType || sourceIds.length) && { id: ref.id, sourceIds };
+    if (previous) {
+      if (trace) previous.fragments.push(trace);
+      previous.excerpts.add(ref.text);
+      continue;
+    }
+    groups.set(key, { id: ref.id, type: 'knowledge', title: ref.product?.name || ref.title,
+      ...(ref.product ? { product: ref.product } : {}), excerpts: new Set([ref.text]), fragments: trace ? [trace] : [] });
+  }
+  return [...groups.values()].map(({ excerpts, fragments, ...item }) => ({ ...item,
+    excerpt: [...excerpts].join('\n\n'), ...(fragments.length ? { fragments } : {}) }));
+}
+
 function renderAnswer(raw, context) {
-  const { intel, knowledge, sourceInfo = new Map() } = context;
+  const { intel, knowledge, sourceInfo = new Map(), knowledgeInfo = new Map() } = context;
   const markdown = checkedMarkdown(raw, context);
   const sources = [
     ...intel.map(item => ({ id: item.id, type: 'intel', date: item.date,
       title: sourceInfo.get(item.id)?.title || item.fields.title || '引用情报', name: sourceInfo.get(item.id)?.name })),
-    ...knowledge.map(ref => ({ id: ref.id, type: 'knowledge',
-      title: ref.product?.name || ref.title, excerpt: ref.text,
-      ...(ref.product ? { product: ref.product } : {}) }))
+    ...knowledgeSources(knowledge, knowledgeInfo)
   ];
   return presentation(markdown, sources);
 }
 
-module.exports = { productContext, chatRules, deepRules, deepMode, fallbackAnswer, chatPreview, renderAnswer, checkProductNames };
+module.exports = { productContext, knowledgeIdentity, chatRules, deepRules, deepMode, fallbackAnswer, chatPreview, renderAnswer, checkProductNames };

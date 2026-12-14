@@ -358,3 +358,75 @@ test('cloud operations mode starts off and only an authorized identity can activ
   await api.connectMobile();
   assert.equal(api.operatorMode(), false);
 });
+
+test('mobile startup bypasses the conversation pool, reuse is scoped and release protects in-flight and terminal results', async t => {
+  let time = 1796600000000;
+  let finish;
+  const barrier = new Promise(resolve => { finish = resolve; });
+  let runs = 0;
+  const store = { rejected: () => [], dispatch: input => ({ operation: input.operation }), hasOpportunity: () => false };
+  const mobile = { authenticate: value => ({ 'Bearer owner': 'owner-proof', 'Bearer other': 'other-proof' })[value] };
+  const server = createAgentServer({ access: owner, testAccess: tester, business: { owner: store }, mobile, ready: true,
+    allowDeep: true, now: () => time, workflow: { byId: new Map([['news', {}]]), searchKnowledge: () => [{}],
+      async run({ kind, signal }) {
+        if (++runs === 2) await barrier;
+        signal.throwIfAborted();
+        return kind === 'lead' ? { lead: null, leadReview: { status: 'no_value' }, sources: [] } : { answer: '隔离答复', sources: [] };
+      }
+    } });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { finish(); server.close(); server.closeAllConnections(); });
+  async function call(route, data = {}, identity = 'owner') {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/mobile' + route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + identity },
+      body: JSON.stringify(data)
+    });
+    return { status: response.status, ...await response.json() };
+  }
+  const startUp = async () => {
+    assert.equal((await call('/business', { operation: 'bootstrapPaged' })).result.operation, 'mobileBootstrap');
+    assert.equal((await call('/probe')).knowledgeMatches, 1);
+  };
+  for (let i = 0; i < 12; i++) await startUp();
+  const key = client => ({ clientKey: 'isolated-client-' + client, context: client === 'deep' ? 'deep' : 'standard' });
+  const open = async (client, identity) => (await call('/session', key(client), identity)).session;
+  const { session: standard } = await call('/session', key('standard'));
+  assert.equal(await open('standard'), standard);
+  const deep = await open('deep');
+  assert.notEqual(deep, standard);
+  assert.equal((await call('/start', { session: standard, mode: 'deep', kind: 'chat', question: '模式隔离' })).error,
+    'MODEL_SCOPE_DENIED');
+  const other = await open('standard', 'other');
+  assert.notEqual(other, standard);
+  assert.equal((await call('/sync', { session: standard, release: true }, 'other')).error, 'SESSION_EXPIRED');
+  const { id: first } = await call('/start', { session: standard, kind: 'chat', sourceId: 'news', question: '隔离样本' });
+  const poll = (session, id) => call('/poll', { session, id, cursor: 0 });
+  const firstResult = await poll(standard, first);
+  assert.equal(firstResult.state, 'done');
+  assert.equal((await call('/start', { session: deep, mode: 'deep', kind: 'chat', question: '跨上下文', priorId: first })).error,
+    'CONTEXT_EXPIRED');
+  const follow = await call('/start', { session: standard, kind: 'chat', question: '续问', priorId: first });
+  assert.equal(follow.status, 200);
+  time += 3600001;
+  assert.equal((await poll(standard, follow.id)).state, 'running');
+  assert.equal((await call('/sync', { session: standard, release: true })).status, 200);
+  finish();
+  assert.equal((await poll(standard, follow.id)).state, 'done');
+  assert.equal((await poll(standard, follow.id)).state, 'done');
+  time += 120001;
+  assert.equal((await poll(standard, follow.id)).error, 'SESSION_EXPIRED');
+  for (let i = 0; i < 12; i++) {
+    const session = await open('closed-' + i);
+    assert.ok(session);
+    await call('/sync', { session, release: true });
+  }
+  const active = [];
+  for (let i = 0; i < 8; i++) active.push(await open('abandoned-' + i));
+  assert.equal(new Set(active).size, 8);
+  assert.deepEqual(await call('/session', key('full')), { status: 503, error: 'SESSION_BUDGET_EXHAUSTED' });
+  await startUp();
+  assert.equal((await call('/start', { session: active[0] })).error, 'INVALID_REQUEST');
+  time += 120001;
+  assert.ok(await open('recovered'));
+  assert.equal(runs, 2);
+});

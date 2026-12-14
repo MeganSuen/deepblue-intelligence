@@ -292,13 +292,13 @@ test('only approved depth and same-source completed consultation are forwarded t
 test('deep mode uses the restored professional prompt without changing the standard prompt', async () => {
   const { chatRules } = require('../../scripts/agent/answer.cjs');
   const pack = { asset: () => ({ bytes: Buffer.from('{"products":[],"rules":[]}') }) };
-  const hit = { id: 'rule', chunk_id: 'demo', title: '合成规则', text: '合成参考' };
+  const hit = { id: 'rule', chunk_id: 'demo', title: '试验线建设规则', text: '试验线建设需要核实安排。' };
   const prompts = [];
   const article = { _id: 'news-1', admission: 'APPROVED_PRIVATE', title: '合成情报', summary: '公布合成计划',
     detail: '合成公开正文。', publishDate: '2026-07-17' };
   const workflow = createWorkflow({ pack, dataset: { intel: [article] }, search: () => [hit],
     generate: async function* ({ messages }) { prompts.push(messages); yield '先核实计划。'; } });
-  const input = { kind: 'chat', question: '怎样跟进？', rejected: new Set(), signal: new AbortController().signal };
+  const input = { kind: 'chat', question: '试验线建设怎样跟进？', rejected: new Set(), signal: new AbortController().signal };
   await workflow.run(input);
   await workflow.run({ ...input, mode: 'deep', sourceId: 'news-1', quotedLead: {
     sourceIntelId: 'news-1', title: '合成业务提示', description: '仅为待核建议' } });
@@ -671,9 +671,9 @@ test('formal candidate pairs come only from included knowledge and ignore servic
   ], services: [{ id: 'service', name: '综合服务', status: 'simulation_discussion' }] };
   const pack = { asset: () => ({ bytes: Buffer.from(JSON.stringify(catalog)) }) };
   const search = () => [
-    { id: 'linked-rule', chunk_id: 'linked', title: '知识', text: '已审知识，handoff 指向 handoff。' },
-    { id: 'service-rule', chunk_id: 'service-guide', title: '知识', text: '已审综合服务', product: catalog.products[1] },
-    { id: 'later', chunk_id: 'trimmed', title: '知识', text: '摘录太长'.repeat(1200) }
+    { id: 'linked-rule', chunk_id: 'linked', title: '股权协同机制', text: '已审知识，handoff 指向 handoff。' },
+    { id: 'service-rule', chunk_id: 'service-guide', title: '股权协同服务', text: '已审综合服务', product: catalog.products[1] },
+    { id: 'later', chunk_id: 'trimmed', title: '股权协同资料', text: '摘录太长'.repeat(1200) }
   ];
   const response = createWorkflow({ pack, dataset: { intel: [] }, search, generate: async function* ({ messages }) {
     assert.ok(Buffer.byteLength(JSON.stringify(messages)) <= 7000);
@@ -683,8 +683,8 @@ test('formal candidate pairs come only from included knowledge and ignore servic
     assert.equal(payload.knowledge[1].product, undefined);
     yield '先确认事实，再结合条件判断。';
   } });
-  const rendered = await response.run({ kind: 'chat', question: '经营问题', rejected: new Set(), signal: new AbortController().signal });
-  assert.deepEqual(rendered.sections[0].sources.map(s => s.title), ['正式示例产品', '知识']);
+  const rendered = await response.run({ kind: 'chat', question: '股权协同怎么判断？', rejected: new Set(), signal: new AbortController().signal });
+  assert.deepEqual(rendered.sections[0].sources.map(s => s.title), ['正式示例产品', '股权协同服务']);
 });
 
 test('missing provider usage ends acceptance without retry or a second request', async t => {
@@ -769,8 +769,8 @@ test('natural chat preserves the reply and lists independently retrieved public 
     detail: '另有研发计划。', category: '行业', publishDate: '2026-06-01', admission: 'APPROVED_PRIVATE',
     sources: [{ name: '合成公开来源' }] };
   const hits = [
-    { id: 'rule-a', chunk_id: 'ref-a', title: '机制简称', text: '独立偿债能力和资金到账记录需要核实' },
-    { id: 'research', chunk_id: 'ref-b', title: '研究材料', text: '远期机制有待论证' }
+    { id: 'rule-a', chunk_id: 'ref-a', title: '企业融资进展机制', text: '独立偿债能力和资金到账记录需要核实' },
+    { id: 'research', chunk_id: 'ref-b', title: '研究材料', text: '企业融资进展的远期机制有待论证' }
   ];
   const catalog = { rules: [{ id: 'rule-a', candidate: 'product-a' }], products: [
     { id: 'product-a', name: '创新企业协同贷款', status: 'simulation_discussion' },
@@ -1033,4 +1033,64 @@ test('staged advice preserves an explicitly named alias outside the dictionaries
   assert.equal(supportsActor(target,'投资公司','投资公司拟收购标的公司旗下子公司。',{}),false);
   assert.equal(sourceIdentity(article,'其他有限公司','星海科技',{}),false);
   assert.equal(verifiedPrincipal({...article,subjectCompany:'星海'}),'');
+});
+
+test('chat binds retrieval and displayed references to the approved topic and the final serialized request', async () => {
+  const article = (_id, category, title, summary) => ({
+    _id, category, title, summary, detail: summary, publishDate: '2026-06-01', admission: 'APPROVED_PRIVATE'
+  });
+  const dataset = { intel: [
+    article('policy', '政策', '离岸金融跨境结算试点规则', '试点限经确认的结算主体，资金须用于已核实的跨境交易。'),
+    article('peer', '同业', '银行试点跨境结算核验', '跨境结算的交易真实性需要证明。'),
+    article('game', '行业', '赛事举办方公布设备更新安排', '解读一下赛事设备的更新安排。'),
+    article('industry', '行业', '机器人中试放大验证', '机器人中试放大仍在验证。')
+  ] };
+  const refs = [
+    { id: 'equipment', chunk_id: 'equipment-1', title: '设备更新政策', text: '设备补贴仅覆盖更新企业。', score: 1000 },
+    { id: 'cross', chunk_id: 'cross-1', title: '跨境结算核验', text: '须有真实跨境结算交易凭证。', entityType: 'policies', source_ids: ['src-a'], score: 12 },
+    { id: 'cross', chunk_id: 'cross-2', title: '跨境结算核验', text: '试点跨境结算仅限核定主体。', entityType: 'policies', source_ids: ['src-a'], score: 10 },
+    { id: 'cross', chunk_id: 'cross-duplicate', title: '跨境结算核验', text: '须有真实跨境结算交易凭证。', entityType: 'policies', source_ids: ['src-a'], score: 8 },
+    { id: 'other-cross', chunk_id: 'cross-other', title: '跨境结算核验', text: '离岸金融跨境结算另有核验要求。', entityType: 'policies', source_ids: ['src-b'], score: 5 }
+  ];
+  const queries = [], sent = [];
+  const mock = standardAcceptanceProvider({ key: 'sk-local-fixture-not-a-key',
+    host: 'llm-fixture.cn-beijing.maas.aliyuncs.com', allowDeep: true, async request(_url, { body }) {
+      assert.ok(Buffer.byteLength(body) <= 7000);
+      assert.doesNotMatch(body, /source_ids|sourceIds|entityType|documentPath|src-a|src-b|cross-duplicate|equipment-1/);
+      sent.push(JSON.parse(body).messages);
+      return new Response([
+        'data: {"choices":[{"delta":{"content":"先核适用范围和证据。"},"finish_reason":"stop"}]}',
+        'data: {"choices":[],"usage":{"prompt_tokens":350,"completion_tokens":10}}',
+        'data: [DONE]', ''
+      ].join('\n\n'));
+    } });
+  const workflow = createWorkflow({ dataset, generate: mock, sharePreferences: false,
+    search(_pack, query, options) { assert.deepEqual(options, { chat: true }); queries.push(query); return refs; } });
+  const run = input => workflow.run({ kind: 'chat', rejected: new Set(), signal: new AbortController().signal, ...input });
+  const payload = () => JSON.parse(sent.at(-1).at(-1).content);
+  const first = await run({ sourceId: 'policy', question: '帮我解读一下', settings: { industries: ['赛事'] } });
+  assert.match(queries.at(-1), /^离岸金融跨境结算试点规则/);
+  assert.deepEqual(payload().intel.map(row => row.id), ['policy', 'peer']);
+  assert.deepEqual(new Set(payload().knowledge.map(row => row.id)), new Set(['cross-1', 'cross-2', 'cross-other']));
+  assert.equal(first.sources.length, 5);
+  const presented = first.sections[0].sources.filter(row => row.type === 'knowledge');
+  assert.equal(presented.length, 2);
+  assert.equal(presented[0].title, presented[1].title);
+  const group = presented.find(row => row.fragments.length === 2);
+  assert.match(group.excerpt, /真实跨境结算交易凭证/);
+  assert.match(group.excerpt, /仅限核定主体/);
+  assert.deepEqual(group.fragments.flatMap(row => row.sourceIds), ['src-a', 'src-a']);
+  const prior = { question: '帮我解读一下', answer: first.answer, chatContext: first.chatContext };
+  const second = await run({ question: '那么核验什么？', prior, mode: 'deep' });
+  assert.equal(second.chatContext.sourceId, 'policy');
+  assert.ok(sent.at(-1).some(message => message.role === 'assistant'));
+  assert.deepEqual(payload().intel.map(row => row.id), ['policy', 'peer']);
+  await run({ question: '那么机器人中试放大完成了吗？', prior });
+  assert.match(queries.at(-1), /^那么机器人中试放大/);
+  assert.deepEqual(payload().intel.map(row => row.id), ['industry']);
+  assert.deepEqual(payload().knowledge, []);
+  assert.equal(sent.at(-1).some(message => message.role === 'assistant'), false);
+  await run({ sourceId: 'policy', question: '跨境结算有哪些限定？' });
+  assert.match(queries.at(-1), /跨境结算有哪些限定/);
+  await assert.rejects(run({ question: '那么核验什么？', prior, rejected: new Set(['policy']) }), /SOURCE_UNAVAILABLE/);
 });
