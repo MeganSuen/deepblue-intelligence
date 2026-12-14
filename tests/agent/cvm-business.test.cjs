@@ -208,9 +208,14 @@ test('first-read timestamps and current favorites are account-specific across re
   for (const query of ['合成情报 SECOND', '正文片段 second', '样本通讯 second']) {
     assert.deepEqual(reading(query).map(row => row._id), ['second']);
   }
-  assert.deepEqual(call('browsingStats', {}), { readCount: reading().length, favCount: 1 });
+  const favorites = search => call('listFavorites', { search });
+  assert.deepEqual(call('browsingStats', {}), { readCount: reading().length, favCount: favorites().length });
+  for (const query of ['合成情报 FIRST', '正文片段 first', '样本通讯 first']) {
+    assert.deepEqual(favorites(query).map(row => row._id), ['first']);
+  }
   now++;
   assert.deepEqual(counts(), { readCount: 1, favCount: 1 });
+  assert.deepEqual(favorites().map(row => row._id), ['first']);
   store.close();
   store = openBusiness(file, history, undefined, new Map(), clock);
   assert.deepEqual(counts(), { readCount: 1, favCount: 1 });
@@ -221,10 +226,12 @@ test('first-read timestamps and current favorites are account-specific across re
   assert.deepEqual(other.dispatch({ operation: 'browsingStats' }), { readCount: 0, favCount: 0 });
   assert.deepEqual(other.dispatch({ operation: 'listReading' }), []);
   assert.deepEqual(reading().map(row => row._id), ['second']);
+  call('toggleFavorite', { id: 'second' }, 'rollup-add-second');
   const review = call('reviewDetail', { id: 'second', status: 'pending' });
   call('submitReview', { id: 'second', expectedState: 'pending', transition: 'rejected',
     rejectReasons: ['LOW_QUALITY'], session: review.session }, 'rollup-reject-second');
   assert.deepEqual(reading(), []);
+  assert.deepEqual(favorites(), []);
   assert.deepEqual(call('browsingStats', {}), { readCount: 0, favCount: 0 });
   assert.equal(counts().readCount, 1);
 });

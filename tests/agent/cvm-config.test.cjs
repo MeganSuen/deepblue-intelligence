@@ -11,7 +11,9 @@ const test = require('node:test');
 const { deploymentConfig } = require('../../scripts/agent/cvm-config.cjs');
 const { acceptanceConfig, modelConnection, openLive, readPlan } = require('../../scripts/agent/cvm-live.cjs');
 const { hash } = require('../../scripts/simbank/release.cjs');
-const { enabled, call, isMobileOrigin } = require('../../miniprogram/utils/mobile-transport.js');
+const { execFileSync } = require('node:child_process');
+const vm = require('node:vm');
+const { isMobileOrigin } = require('../../miniprogram/utils/mobile-transport.js');
 
 test('deployment examples align with the generic loopback runtime and retain its security settings', () => {
   const defaults = deploymentConfig({});
@@ -104,6 +106,13 @@ test('the mobile build guard accepts a bare HTTPS origin and an unstamped checko
     'https://mobile.example.org?other=1', 'https://mobile.example.org\n', 'https://user@example.org', 'https://127.0.0.1']) {
     assert.equal(isMobileOrigin(value), false, value);
   }
-  assert.equal(enabled, false);
-  await assert.rejects(call('/session', {}), { code: 'MOBILE_LOGIN_UNAVAILABLE' });
+  const module = { exports: {} };
+  const endpointSource = execFileSync('git', ['show', 'HEAD:miniprogram/utils/mobile-endpoint.js'],
+    { cwd: path.join(__dirname, '../..'), encoding: 'utf8' });
+  vm.runInNewContext(endpointSource, { module });
+  const transportModule = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../../miniprogram/utils/mobile-transport.js'), 'utf8'),
+    { module: transportModule, require: () => module.exports });
+  assert.equal(transportModule.exports.enabled, false);
+  await assert.rejects(transportModule.exports.call('/session', {}), { code: 'MOBILE_LOGIN_UNAVAILABLE' });
 });

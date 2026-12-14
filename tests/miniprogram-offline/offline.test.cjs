@@ -5,6 +5,7 @@ const { test } = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { execFileSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '../..');
 const mini = path.join(root, 'miniprogram');
@@ -16,7 +17,10 @@ const productDetails = path.join(mini, 'demo-data/active-product-details.js');
 const agentAccess = path.join(mini, 'demo-data/active-agent.js');
 const names = ['intel', 'brief', 'agent', 'source', 'marketing', 'profile', 'review', 'favorites', 'welcome', 'monitor'];
 const routes = names.map(name => 'pages/' + name + '/' + name);
-const read = rel => fs.readFileSync(path.join(mini, rel), 'utf8');
+const endpoint = path.join(mini, 'utils/mobile-endpoint.js');
+const tracked = rel => execFileSync('git', ['show', 'HEAD:' + rel], { cwd: root, encoding: 'utf8' });
+const publicEndpoint = tracked('miniprogram/utils/mobile-endpoint.js');
+const read = rel => rel === 'utils/mobile-endpoint.js' ? publicEndpoint : fs.readFileSync(path.join(mini, rel), 'utf8');
 const config = JSON.parse(read('app.json'));
 const nativeMethods = [
   'getWindowInfo', 'getMenuButtonBoundingClientRect', 'createSelectorQuery',
@@ -107,7 +111,7 @@ function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOve
     if (file === legacyMarketing && legacyOverride === undefined) throw new Error('Missing legacy marketing fixture');
     if (file === activeEnrichment && enrichmentOverride === undefined) throw new Error('Missing local enrichment fixture');
     if (file === activeMarketing && marketingOverride === undefined) throw new Error('Missing local marketing fixture');
-    const source = file === activeDataset
+    const source = file === endpoint ? publicEndpoint : file === activeDataset
       ? datasetOverride ? 'module.exports = ' + JSON.stringify(datasetOverride)
         : "module.exports = { ...require('./fixtures'), mode: 'SYNTHETIC' };"
       : file === activeMarketing ? 'module.exports = ' + JSON.stringify(marketingOverride) : file === activeEnrichment ? 'module.exports = ' + JSON.stringify(enrichmentOverride) : file === legacyMarketing ? 'module.exports = ' + JSON.stringify(legacyOverride) : fs.readFileSync(file, 'utf8');
@@ -207,7 +211,7 @@ test('app registers the restored welcome page and retains three tabs', () => {
     assert.deepEqual([...fs.readFileSync(path.join(mini, item[key])).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   }
   assert.deepEqual(JSON.parse(read(config.sitemapLocation)).rules, [{ action: 'disallow', page: '*' }]);
-  const project = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8'));
+  const project = JSON.parse(tracked('project.config.json'));
   assert.equal(project.appid, 'touristappid');
   assert.equal(project.miniprogramRoot, 'miniprogram/');
   assert.equal(project.compileType, 'miniprogram');
@@ -742,11 +746,15 @@ test('ordinary sends resume the last turn, explicit quotes take priority, and cl
   assert.equal(agent.data.quote, null);
   await send(agent, '不点击追问的第二轮');
   assert.equal(requests[1].priorId, 'round-1');
-  assert.equal(requests[1].sourceId, sourceId);
+  assert.equal(requests[1].sourceId, '');
+  assert.equal(requests[1].replyToPrior, undefined);
   assert.equal(agent.data.messages[1].quote, null);
   agent.onFollowUp(tap({ id: 'round-1' }));
   assert.equal(agent.data.quote.title, '已有依据的回答。');
-  assert.equal((await send(agent, '显式追问第一轮')).priorId, 'round-1');
+  const explicit = await send(agent, '显式追问第一轮');
+  assert.equal(explicit.priorId, 'round-1');
+  assert.equal(explicit.replyToPrior, true);
+  assert.equal(explicit.sourceId, '');
   assert.equal(agent.data.messages[2].quote.priorId, 'round-1');
   agent.onFollowUp(tap({ id: 'round-1' }));
   agent.clearQuote();
@@ -778,7 +786,9 @@ test('ordinary sends resume the last turn, explicit quotes take priority, and cl
   reopened.onFollowUp(tap({ id: 'round-7' }));
   assert.equal(reopened.data.quote, null);
   assert.equal((await send(reopened, '复核改变后提问')).priorId, undefined);
+  const oldContext = h.transport.contextVersion();
   reopened.clearChat();
+  assert.ok(h.transport.contextVersion() > oldContext);
   assert.deepEqual(reopened.data.messages, []);
   assert.equal((await send(reopened, '清空后的新对话')).priorId, undefined);
 });
@@ -1470,10 +1480,11 @@ test('workspace code allows only the bounded local and phone transports and excl
     if (isTransport) {
       assert.match(value, /platform !== 'devtools'/);
       assert.match(value, /wx.getStorageSync\('deepblue:cvm-preview'\)/);
+      assert.match(value, /const contextStorage = mode => 'deepblue:agent-context:' \+ mode/);
     }
     assert(uses.every(method => nativeMethods.includes(method) || (rel === 'app.js' && method === 'reLaunch') ||
       (rel === 'pages/welcome/welcome.js' && method === 'setStorageSync' && /setStorageSync\('deepblue_welcomed', true\)/.test(value)) ||
-      isTransport && ['request', 'getDeviceInfo', 'getStorageSync'].includes(method) ||
+      isTransport && ['request', 'getDeviceInfo', 'getStorageSync', 'setStorageSync'].includes(method) ||
       isMobile && ['request', 'login'].includes(method) ||
       isGeography && ['getDeviceInfo', 'getStorageSync'].includes(method)), 'Nonlocal native call in ' + rel);
     const imports = [...value.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g)];

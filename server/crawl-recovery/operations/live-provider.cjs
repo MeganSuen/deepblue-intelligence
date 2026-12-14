@@ -90,6 +90,22 @@ const dictionaryClassification = new Set(['evaluateStage1', 'evaluatePolicyStage
   'evaluateIndustryStage2', 'secondaryCheck', 'generatePolicyCard', 'generatePeerCard', 'generateIndustryCard',
   'backfillAnalysis', 'generateTags']);
 const dictionarySynthesis = new Set(['synthesizePolicy', 'synthesizePeer', 'synthesizeIndustry']);
+const cardTables = {
+  generatePolicyCard: ['分组条款、适用对象、生效时间、补贴比例及上限', [
+    '| 适用对象 | 支持标准 | 生效时间 |', '| --- | --- | --- |',
+    '| 对象甲 | 最高金额（据原文） | 日期（据原文） |', '| 对象乙 | 支持比例（据原文） | 日期（据原文） |'
+  ]],
+  generatePeerCard: ['多家机构或产品的覆盖对象、规模、利率等可比指标', [
+    '| 机构或产品 | 覆盖对象 | 规模或费率 |', '| --- | --- | --- |',
+    '| 机构甲 | 对象甲（据原文） | 指标（据原文） |', '| 机构乙 | 对象乙（据原文） | 指标（据原文） |'
+  ]],
+  generateIndustryCard: ['不同技术指标、企业、地区或投融资轮次的可比信息', [
+    '| 交易或轮次 | 投资方 | 金额 | 用途 |', '| --- | --- | --- | --- |',
+    '| 交易甲 | 投资方（据原文） | 金额（据原文） | 用途（据原文） |',
+    '| 交易乙 | 投资方（据原文） | 金额（据原文） | 用途（据原文） |'
+  ]]
+};
+
 function modelEnvelope(method, payload, { maxInputTokens = Infinity, maxRequestBytes = Infinity } = {}) {
   const { dispatch, dictionaryContext, ...data } = payload;
   let [model,maxOutput,instruction] = models[method] || [];
@@ -113,8 +129,17 @@ function modelEnvelope(method, payload, { maxInputTokens = Infinity, maxRequestB
       categoryL2: method.includes('Industry') ? { industries: INDUSTRIES, events: INDUSTRY_EVENTS, separator: '·', other:'其他·其他' } : categories };
     instruction += '\n输出 {relevant,subject,categoryL2,industries,city,assessment}。assessment 使用 requiredAssessment 的布尔项；最多三个行业。city 取政策适用地或报道有据的事件发生及覆盖地，多城用顿号完整列出。明确全国才填全国，未知填空并允许通过地域核验。企业和来源地址不能代替事件地点。';
   }
-  if (method.startsWith('generate') && method.endsWith('Card')) {
-    instruction += '\n标题不超过25字。摘要70至100字。正文先写100至300字事实导语，再用小标题或列表展开；普通300至600字，重要最多800字。最后独立标【AI 分析，仅供参考】。输出 {title,summary,detail,importance,evidence,assessment}。evidence 各维度用原文短句，且写入事实正文；assessment 是合同中布尔核验。importance 为 important 或 normal。';
+  if (Object.hasOwn(cardTables, method)) {
+    instruction += '\n标题不超过25字。摘要70至100字。正文先写100至300字事实导语，再按内容用小标题、自然段、列表或表格展开；普通300至600字，重要最多800字。最后独立标【AI 分析，仅供参考】。输出 {title,summary,detail,importance,evidence,assessment}。evidence 各维度用原文短句，且写入事实正文；assessment 是合同中布尔核验。importance 为 important 或 normal。';
+    const [suitable, example] = cardTables[method];
+    instruction += [
+      '',
+      '用自然过渡引出要点。并列要点可用标准 Markdown 列表，每条至少有具体的数字、机构、技术、时间或核心事项。',
+      '有可比较的多行多列数据时用标准 Markdown 表格，两三行也可。时间线和字段与值同样适用。纯叙事、单个结论或事实不足时用自然段或列表，禁止为表格编造字段或数据。',
+      '先定列数：2列每格最多50字，3列30字，4列20字，5列及以上15字。保留主体、数值、单位、时点和决定含义的限定，放不下的条件写在表后。表头、分隔行和各数据行列数一致，不缩进，单元格内不用复杂 Markdown。',
+      '本类适用情形：' + suitable + '。下例只示范列结构，具体内容据原文，勿照抄占位词。',
+      ...example
+    ].join('\n');
   }
   const outgoing = publicFields(data);
   const scope = dictionaryClassification.has(method) ? 'operations' : dictionarySynthesis.has(method) ? 'reference' : '';
