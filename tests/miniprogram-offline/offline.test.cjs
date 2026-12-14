@@ -14,7 +14,7 @@ const activeEnrichment = path.join(mini, 'demo-data/active-enrichment.js');
 const legacyMarketing = path.join(mini, 'demo-data/active-legacy-marketing.js');
 const productDetails = path.join(mini, 'demo-data/active-product-details.js');
 const agentAccess = path.join(mini, 'demo-data/active-agent.js');
-const names = ['intel', 'brief', 'agent', 'source', 'marketing', 'profile', 'review', 'favorites', 'about', 'welcome', 'monitor'];
+const names = ['intel', 'brief', 'agent', 'source', 'marketing', 'profile', 'review', 'favorites', 'welcome', 'monitor'];
 const routes = names.map(name => 'pages/' + name + '/' + name);
 const read = rel => fs.readFileSync(path.join(mini, rel), 'utf8');
 const config = JSON.parse(read('app.json'));
@@ -153,16 +153,21 @@ function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOve
 function plain(value) { return JSON.parse(JSON.stringify(value)); }
 function tap(data = {}) { return { currentTarget: { dataset: data } }; }
 function input(value, data) { return { ...tap(data), detail: { value } }; }
-function partText(parts) { return parts.map(part => part.text).filter(Boolean).join(' '); }
+function partText(parts) { return parts.map(part => part.text ?? part.inlines?.map(segment => segment.text).join('')).filter(Boolean).join(' '); }
 function lastCall(h, kind) { return h.calls.filter(call => call.kind === kind).at(-1); }
+
+function expandTemplate(filename) {
+  return read(filename).replace(/<include\s+src="([^"]+)"\s*\/>/g, (tag, include) => {
+    const target = path.normalize(path.join(path.dirname(filename), include));
+    assert(['templates/intel-detail.wxml', 'templates/detail-markdown-part.wxml'].includes(target));
+    checkAsset(path.join(mini, filename), include);
+    return expandTemplate(target);
+  });
+}
 
 function inspectTemplate(name, definition) {
   const filename = 'pages/' + name + '/' + name + '.wxml';
-  const value = read(filename).replace(/<include\s+src="([^"]+)"\s*\/>/g, (tag, include) => {
-    assert.equal(include, '../../templates/intel-detail.wxml');
-    checkAsset(path.join(mini, filename), include);
-    return read('templates/intel-detail.wxml');
-  }).replace(/<!--[\s\S]*?-->/g, '');
+  const value = expandTemplate(filename).replace(/<!--[\s\S]*?-->/g, '');
   const stack = [];
   let count = 0;
   for (const [, closing, element, attrs] of value.matchAll(/<(\/?)([a-z][\w-]*)\b((?:[^<>'"]|"[^"]*"|'[^']*')*)>/g)) {
@@ -215,7 +220,7 @@ test('all native WXML events match page methods and resource dependencies resolv
     const xml = inspectTemplate(name, h.definition(name));
     const xmlPath = path.join(mini, 'pages', name, name + '.wxml');
     for (const [, specifier] of xml.matchAll(/\bsrc="([^"]+)"/g)) {
-      if (specifier.startsWith('{{')) assert(['{{brandLogo}}', '{{welcomeImage}}', '{{thinkingImage}}', '{{emptyImage}}', '{{homeBriefBackground || briefVM.background}}', '{{starIcon}}', '{{aboutIcon}}'].includes(specifier));
+      if (specifier.startsWith('{{')) assert(['{{brandLogo}}', '{{welcomeImage}}', '{{thinkingImage}}', '{{emptyImage}}', '{{homeBriefBackground || briefVM.background}}', '{{headerPhoto}}'].includes(specifier));
       else checkAsset(xmlPath, specifier);
     }
     assert(read('pages/' + name + '/' + name + '.wxss').trim());
@@ -270,6 +275,32 @@ test('intel filters categories, importance, search and industries and opens a de
   assert.equal(lastCall(h, 'browse').url, '/pages/brief/brief');
 });
 
+test('shared detail keeps every table cell and sizes text, amount and date columns separately', () => {
+  const fixtures = require('../../miniprogram/demo-data/fixtures');
+  const id = 'intel-industry-1';
+  const detail = [
+    '| 属性 | 说明 |',
+    '| --- | --- |',
+    '| 范围 | 适用于科技企业和科研服务机构 |'
+  ].join('\n');
+  const analysis = [
+    '| 机构 | 金额 | 日期 | 投向 |',
+    '| --- | --- | --- | --- |',
+    '| 示例研发机构 | 12亿元 | 2026-08-14 | 科技企业成长阶段的设备及研发项目 | 补充范围 |'
+  ].join('\n');
+  const intel = fixtures.intel.map(row => row._id === id ? { ...row, detail, analysis } : row);
+  const home = harness({ ...fixtures, intel, mode: 'SYNTHETIC' }).page('intel');
+  home.openIntel(id);
+  const [small] = home.data.detailParts;
+  const [wide] = home.data.detailAiParts;
+  assert.deepEqual(small.columnIndexes, [0, 1]);
+  assert(small.tableMinWidth < 300);
+  assert.deepEqual(wide.columnIndexes, [0, 1, 2, 3, 4]);
+  assert.equal(wide.rows[0].cells[4], '补充范围');
+  const [name, amount, date, description] = [...wide.columnTracks.matchAll(/(\d+)fr/g)].map(match => Number(match[1]));
+  assert(amount < date && date < name && name < description);
+});
+
 test('home and sticky controls share the same tabs, with an unread indicator tied to visible items', () => {
   const h = harness();
   const home = h.page('intel');
@@ -279,9 +310,9 @@ test('home and sticky controls share the same tabs, with an unread indicator tie
   assert.match(template, /产业热点/);
   assert.doesNotMatch(template, /onThemeTap|themeIndustries/);
   assert.deepEqual(home.data.categories.map(tab => tab.label), ['最新', '要闻', '政策', '同业', '行业']);
-  assert.match(template, /<text class="brief-title">每日科创金融讯息<\/text>/);
+  assert.match(template, /<text class="brief-title">每日科创金融简报<\/text>/);
   const brief = read('pages/brief/brief.wxml');
-  assert.match(brief, /<text class="bf-h1">每日科创金融讯息<\/text>/);
+  assert.match(brief, /<text class="bf-h1">每日科创金融简报<\/text>/);
   assert.doesNotMatch(brief, /DAILY BRIEF/);
   assert.equal(home.data.hasUnreadIntel, true);
   home.onMainScroll({ detail: { scrollTop: 240 } });
@@ -298,6 +329,34 @@ test('home and sticky controls share the same tabs, with an unread indicator tie
   assert(!home.data.hasUnreadIntel);
   home.onMainScroll({ detail: { scrollTop: 0 } });
   assert(!home.data.filterFixed);
+});
+
+test('the hotspot backdrop keeps the visible Ask DeepBlue button actionable', () => {
+  const h = harness();
+  const home = h.page('intel');
+  const rects = {
+    '.main-scroll .ask-capsule': { left: 305, right: 375, top: 420, bottom: 460 },
+    '.freeze-fixed .ask-capsule': { left: 305, right: 375, top: 112, bottom: 152 }
+  };
+  h.wx.createSelectorQuery = () => {
+    let rect;
+    const query = { in: () => query, select(selector) {
+      rect = rects[selector];
+      return { boundingClientRect() {} };
+    }, exec(callback) { callback([rect]); } };
+    return query;
+  };
+  home.setData({ showThemeMenu: true });
+  home.onHotspotBackdropTap({ detail: { x: 180, y: 440 } });
+  assert(!home.data.showThemeMenu);
+  assert(!lastCall(h, 'browse'));
+  for (const [filterFixed, y] of [[false, 440], [true, 132]]) {
+    home.setData({ showThemeMenu: true, filterFixed });
+    home.onHotspotBackdropTap({ detail: { x: 340, y } });
+    assert(!home.data.showThemeMenu);
+    assert.equal(lastCall(h, 'browse').url, '/pages/agent/agent');
+    h.api.back();
+  }
 });
 
 test('restored agent page stays unavailable without local pairing and never simulates a response', async () => {
@@ -326,14 +385,16 @@ test('preset guide types locally and stays out of authorized chat, follow-up and
   assert(agent.data.guide.typing);
   assert.equal(agent.data.guide.parts.length, 0);
   for (const tick of h.intervals) tick();
-  assert(agent.data.guide.parts[0].text.startsWith('你好'));
+  assert(agent.data.guide.parts[0].inlines[0].text.startsWith('你好'));
   assert(agent.data.guide.typing);
   for (let count = 0; count < 150 && h.intervals.size; count++) for (const tick of h.intervals) tick();
   assert.equal(h.intervals.size, 0);
   assert.equal(agent.data.guide.typing, false);
   const table = agent.data.guide.parts.find(part => part.type === 'table');
-  assert.deepEqual(table.headers, ['板块', '能帮你做什么']);
-  assert.deepEqual(table.rows.map(row => row.cells[0]), ['📋 情报', '⚡ 营销', '💬 智能体']);
+  assert.deepEqual(table.headers.map(cell => cell.inlines[0].text), ['板块', '能帮你做什么']);
+  assert.deepEqual(table.rows.map(row => row.cells[0].inlines[0].text), ['📋 情报', '⚡ 营销', '💬 智能体']);
+  assert.equal(table.columnTracks, 'minmax(0, 28fr) minmax(0, 72fr)');
+  assert.equal(table.tableMinWidth, 0);
   assert.deepEqual(agent.data.messages, []);
   assert.equal(agent.priorId, undefined);
   assert.deepEqual(h.forbidden, []);
@@ -441,6 +502,49 @@ test('accepted turns consume the composer, while a pre-acceptance rejection reta
   assert.match(template, /disabled="{{!\(deepSelected \? deepReady : standardReady\) \|\| !draft}}"[^>]*bindtap="sendMessage"/);
 });
 
+test('streamed Agent tables stay hidden until complete, then keep their final columns and rows', async () => {
+  const { dataset } = historyMarketingFixture();
+  const h = harness(dataset);
+  const agent = h.page('agent');
+  const chunks = [
+    '先核对**', '适用条件**。\n\n## 项目', '核对\n',
+    '| 项目 | 金额 | 日期 | 适用范围 |\n| --- | --- | --- | --- |\n',
+    '| 研发 | 300万元 | 2026-07-20 | 部分', '公开条件 |\n',
+    '| 设备 | 80万元 | 2026-07-21 | 以有效证明材料为准 |\n',
+    '\n核对后再讨论下一步。'
+  ];
+  let push, accept, finish;
+  h.transport.run = (_kind, _request, onChunk, onAccepted) => {
+    push = onChunk;
+    accept = onAccepted;
+    return { promise: new Promise(resolve => { finish = resolve; }) };
+  };
+  await new Promise(resolve => setImmediate(resolve));
+  agent.setData({ available: true });
+  agent.onInput(input('有哪些公开条件？'));
+  agent.sendMessage();
+  accept({ historicalReplay: false });
+  const { scrollTop, scrollTarget } = agent.data;
+
+  for (const [idx, chunk] of chunks.entries()) {
+    push(chunk);
+    if (idx === chunks.length - 1) break;
+    assert(!agent.data.previewParts.some(part => part.type === 'table'));
+    assert.doesNotMatch(JSON.stringify(agent.data.previewParts), /\*\*|\|/);
+  }
+  const table = agent.data.previewParts.find(part => part.type === 'table');
+  assert.equal(table.rows.length, 2);
+  assert.equal(table.headers.length, 4);
+  assert(table.tableMinWidth > 340);
+  assert.equal(agent.data.scrollTop, scrollTop);
+  assert.equal(agent.data.scrollTarget, scrollTarget);
+  const answer = chunks.join('');
+  finish({ id: 'table-preview', answer, sources: [], sections: [{ markdown: answer, sources: [] }] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(agent.data.messages[0].parts.find(part => part.type === 'table'), table);
+  assert.deepEqual(agent.data.previewParts, []);
+});
+
 test('a failed turn can only offer manual retry when an updated session still has budget', async () => {
   const { dataset } = historyMarketingFixture();
   const h = harness(dataset);
@@ -476,7 +580,14 @@ test('completed Agent replies reuse native Markdown and sources; mismatched bodi
   await Promise.resolve();
   const { renderAnswer } = require('../../scripts/agent/answer.cjs');
   const answer = '**按适用范围筛选。** "窗口"以公开细则为准。\n\n## 两类申报窗口\n| 项目 | 公告窗口 | 首个动作 |\n| --- | --- | --- |\n| **研发** | 30日 | 核对对象 |';
-  const { sections } = renderAnswer(answer, { intel: [], knowledge: [{ id: 'guide', title: '公开细则', text: '核对适用对象。' }] });
+  const { sections } = renderAnswer(answer, { intel: [], knowledge: [
+    { id: 'guide', title: '公开细则，2026-06-18', text: '核对适用对象。' },
+    { id: 'FK-K-MOD-02', title: '02 科技产业研究 AI 人工智能 芯片', text: '核对行业范围。' },
+    { id: 'separate-guide', title: '02 行业指南', text: '核对适用场景。' },
+    { id: 'file-guide', title: 'archives/docs/企业研究指南.pdf', text: '核对文件。' },
+    { id: 'partner-guide', title: 'archives/partner.pdf', text: '核对合作事项。',
+      product: { name: '合作方正式资料', status: 'partner_reference' } }
+  ] });
   const sources = sections[0].sources;
   let next = { id: 'policy-turn', answer, sections, sources };
   h.transport.run = () => ({ promise: Promise.resolve(next) });
@@ -491,13 +602,20 @@ test('completed Agent replies reuse native Markdown and sources; mismatched bodi
   const { parts, citations } = agent.data.messages[0];
   assert.equal(citations.length, sources.length);
   assert(parts.some(part => part.type === 'heading'));
-  assert(parts.some(part => part.type === 'bold'));
+  assert.deepEqual(parts[0].inlines.map(({ text, bold }) => [text, bold]),
+    [['按适用范围筛选。', true], [' "窗口"以公开细则为准。', false]]);
   const table = parts.find(part => part.type === 'table');
   assert.deepEqual(table.headers.map(cell => cell.inlines[0].text), ['项目', '公告窗口', '首个动作']);
   assert.deepEqual(table.rows[0].cells[0].inlines, [{ text: '研发', bold: true, segIdx: 0 }]);
   assert.equal(agent.data.messages[0].referencesOpen, undefined);
   agent.toggleReferences(tap({ id: 'policy-turn' }));
   assert.equal(agent.data.messages[0].referencesOpen, true);
+  const { bankSources, partnerSources } = agent.data.messages[0];
+  assert.deepEqual(bankSources.map(row => [row.displayTitle, row.displayDate]), [
+    ['公开细则', '2026-06-18'], ['科技产业研究 AI 人工智能 芯片', ''], ['02 行业指南', ''], ['企业研究指南', '']
+  ]);
+  assert.deepEqual(partnerSources.map(row => [row.displayTitle, row.displayDate]), [['合作方正式资料', '']]);
+  assert.equal(agent.data.messages[0].citations[0].title, '公开细则，2026-06-18');
   agent.toggleReferences(tap({ id: 'policy-turn' }));
   assert.equal(agent.data.messages[0].referencesOpen, false);
   agent.openKnowledge(tap({ message: 'policy-turn', id: sections[0].sources[0].id }));
@@ -690,7 +808,10 @@ test('clear, hide, back and unload settle the guide timer without carrying draft
 });
 
 test('brief shows three synthetic categories and switches the role analysis in the same card', () => {
-  const h = harness();
+  const fixtures = require('../../miniprogram/demo-data/fixtures');
+  const brief = plain(fixtures.brief);
+  brief.synthCards.政策.detail += '\n\n| 项目 | 金额 |\n| --- | --- |\n| 合成计划 | 120万元 |';
+  const h = harness({ ...fixtures, brief, mode: 'SYNTHETIC' });
   h.page('intel').onBriefTap();
   const page = h.page('brief');
   assert.deepEqual(page.data.vm.cards.map(card => card.cat), ['政策', '同业', '行业']);
@@ -698,6 +819,11 @@ test('brief shows three synthetic categories and switches the role analysis in t
   const first = partText(page.data.dpAiParts);
   assert.equal(page.data.showDetail, true);
   assert.match(page.data.dpRoleNote, /总行管理层/);
+  assert.equal(page.data.detailCategory, '政策');
+  const table = page.data.dpParts.find(part => part.type === 'table');
+  assert.deepEqual(plain(table.columnIndexes), [0, 1]);
+  assert.deepEqual(plain(table.rows[0].cells), ['合成计划', '120万元']);
+  assert(table.tableMinWidth > 0);
   page.onRoleChange(input('1'));
   assert.equal(page.data.role, '研究员');
   assert.notEqual(partText(page.data.dpAiParts), first);
@@ -707,6 +833,27 @@ test('brief shows three synthetic categories and switches the role analysis in t
   assert.match(page.data.dpRoleNote, /营销团队/);
   assert.equal(h.api.settings().role, '营销团队');
   assert.equal(page.data.dpTitle, page.data.vm.cards[0].title);
+});
+
+test('brief topics use only supported tags from that card’s featured sources and leave other brief fields intact', () => {
+  const fixtures = require('../../miniprogram/demo-data/fixtures');
+  const brief = plain(fixtures.brief);
+  const policy = brief.synthCards.政策;
+  policy.summary = '人工智能试点涉及关键领域。';
+  const labels = {
+    'intel-policy-1': ['集成电路', '人工智能', '高端装备制造', '高端装备制造', '生物医药', '其他', '政策'],
+    'intel-policy-2': ['集成电路', '生物医药', '其他', '政策']
+  };
+  const intel = fixtures.intel.map(item => labels[item._id] ? { ...item, industries: labels[item._id] } : item);
+  const h = harness({ ...fixtures, brief, intel, mode: 'SYNTHETIC' });
+  h.page('intel').onBriefTap();
+  const page = h.page('brief');
+  const card = page.data.vm.cards.find(item => item.cat === '政策');
+  assert.deepEqual(card.topics, ['人工智能', '集成电路', '生物医药']);
+  assert.equal(card.summary, policy.summary);
+  assert.equal(card.count, brief.featured.政策.length);
+  assert.equal(page.data.vm.cards.find(item => item.cat === '同业').topics.length, 0);
+  assert(!Object.hasOwn(h.page('intel').data.briefVM.cards[0], 'topics'));
 });
 
 test('brief source links open only the selected category and source detail', () => {
@@ -1009,6 +1156,31 @@ test('filtered and sorted todo actions address the displayed ID for edit, toggle
   assert.deepEqual(plain(h.api.getTodo('todo-peer')), original);
 });
 
+test('legacy marketing todo copy is shown and searchable without rewriting the original title', () => {
+  const h = harness();
+  const previousTitle = '跟进营销线索';
+  const { todoId: id } = h.api.adoptLead('lead-chip');
+  h.api.saveTodo(h.input({ id, title: previousTitle }));
+  const page = h.page('marketing');
+
+  page.onTodoSearchInput(input('跟进营销商机'));
+  assert.deepEqual(page.data.pagedTodos.map(item => item._id), [id]);
+  assert.equal(page.data.pagedTodos[0].displayTitle, '跟进营销商机');
+  page.onTodoSearchInput(input(previousTitle));
+  assert.deepEqual(page.data.pagedTodos.map(item => item._id), [id]);
+  page.onEditTodo(tap({ id }));
+  assert.equal(page.data.todoTitleDisplay, '跟进营销商机');
+  page.onFormInput(input('合成会议室', { f: 'location' }));
+  page.onSaveTodo();
+  assert.equal(h.api.getTodo(id).title, previousTitle);
+  assert.equal(h.api.getTodo(id).location, '合成会议室');
+
+  page.onEditTodo(tap({ id }));
+  page.onFormInput(input('自定义商机标题', { f: 'title' }));
+  page.onSaveTodo();
+  assert.equal(h.api.getTodo(id).title, '自定义商机标题');
+});
+
 test('marketing creates a validated local todo through the native form handlers', () => {
   const h = harness();
   const page = h.page('marketing');
@@ -1111,7 +1283,7 @@ test('lightning reuses pending leads by visible historical intel ID and rejects 
     !unpaired.api.pendingLeadIntelIds().includes(item._id));
   assert(withoutLead);
   await unpaired.page('intel').onLinkedLeadTap(tap({ id: withoutLead._id }));
-  assert.equal(lastCall(unpaired, 'toast').title, '即时生成新线索暂未开放');
+  assert.equal(lastCall(unpaired, 'toast').title, '即时发现新商机暂未开放');
   assert.equal(unpaired.api.listLeads().length, 3);
   assert.deepEqual(unpaired.forbidden, []);
 });
@@ -1148,17 +1320,29 @@ test('a saved lightning lead opens marketing without asking for candidate confir
 test('list, source and favorite views show stable-ID lightning in the card and shared detail without a visibility condition', () => {
   for (const page of ['intel', 'source', 'favorites']) {
     const list = read('pages/' + page + '/' + page + '.wxml');
-    assert.match(list, /catchtap="onFavoriteTap"[^>]*>[^<]+<\/text>\s*<text class="lightning"(?=[^>]*data-id="\{\{item\._id\}\}")(?=[^>]*catchtap="onLinkedLeadTap")(?![^>]*wx:if)/);
+    const buttons = list.match(/<(?:view|text)\b[^>]*\bcatchtap="on(?:FavoriteTap|LinkedLeadTap)"[^>]*>/g) || [];
+    assert.equal(buttons.length, 2);
+    const [favorite, lightning] = buttons;
+    assert.match(favorite, /class="favorite-control(?:[ "\t])[^>]*data-id="\{\{item\._id\}\}"/);
+    assert.match(favorite, /catchtap="onFavoriteTap"/);
+    assert.match(lightning, /class="lightning"[^>]*data-id="\{\{item\._id\}\}"/);
+    assert.match(lightning, /catchtap="onLinkedLeadTap"/);
+    assert.doesNotMatch(lightning, /wx:if/);
     assert.match(list, /<include src="\.\.\/\.\.\/templates\/intel-detail\.wxml"/);
   }
   const detail = read('templates/intel-detail.wxml');
   const header = detail.split('class="detail-scroll')[0];
-  assert.match(header, /catchtap="onFavoriteTap"[^>]*>[^<]+<\/text>\s*<text class="lightning"[^>]*data-id="\{\{detailItem\._id\}\}"[^>]*catchtap="onLinkedLeadTap"/);
+  const detailButtons = header.match(/<view\b[^>]*\bcatchtap="on(?:FavoriteTap|LinkedLeadTap)"[^>]*>/g) || [];
+  assert.equal(detailButtons.length, 2);
+  assert.match(detailButtons[0], /class="favorite-control"[^>]*data-id="\{\{detailItem\._id\}\}"[^>]*catchtap="onFavoriteTap"/);
+  assert.match(detailButtons[1], /class="lightning"[^>]*data-id="\{\{detailItem\._id\}\}"[^>]*catchtap="onLinkedLeadTap"/);
+  assert(detailButtons.every(button => !button.includes('wx:if')));
   assert.doesNotMatch(header, /onDetailAsk|onCopyIntel/);
   assert.match(detail, /<\/scroll-view>\s*<view class="detail-tools">[\s\S]+复制全文[\s\S]+data-id="{{detailItem\._id}}" bindtap="onDetailAsk"[\s\S]+向深蓝提问[\s\S]+复制原文链接/);
   const guideMarkup = read('pages/agent/agent.wxml').split('class="offline-guide"')[1].split('wx:for="{{messages}}"')[0];
   assert.match(guideMarkup, /离线使用指南/);
-  assert.match(guideMarkup, /class="guide-table"/);
+  assert.match(guideMarkup, /is="reply-markdown" data="{{parts: guide\.parts/);
+  assert.match(read('pages/agent/agent.wxml'), /scroll-x class="md-table-scroll"/);
   assert.doesNotMatch(guideMarkup, /onFollowUp|onLeadFromReply|retry/);
 });
 
@@ -1235,7 +1419,7 @@ test('adapter rejects unconnected workflow operations and any unregistered or ma
   for (const operation of ['generateLead', 'recomputeBrief', 'rejectIntel', 'demoteBrief', 'login', 'request', 'constructor', '__proto__']) {
     assert.throws(() => h.adapter.request(operation), /尚未接入/);
   }
-  for (const page of ['webview', 'feedback', 'approval', 'https://example.invalid', '__proto__']) {
+  for (const page of ['about', 'webview', 'feedback', 'approval', 'https://example.invalid', '__proto__']) {
     assert.throws(() => h.api.navigate(page), /不在本地演示范围/);
   }
   assert.throws(() => h.api.navigate('source', '同业?external=1'), /不在本地演示范围/);
@@ -1248,10 +1432,11 @@ test('adapter rejects unconnected workflow operations and any unregistered or ma
 
 test('workspace code allows only the bounded local and phone transports and excludes private runtime configuration', () => {
   const forbidden = /\b(?:https?|wss?):\/\/|\bwx[a-f\d]{16}\b|REAL_INTEL_READONLY|INTEL_CLOUD_ENV|recovery-(?:transport|session)|\b(?:wsToken|wsUrl|envId|apiKey|secretId|cloudfunctionRoot)\b|上海银行|上银|Bank of Shanghai|bosc\.(?:cn|com)|本行|我行|行内|深蓝|内部体验|申请体验|科创投联贷|选择权贷款|远期共赢利息贷款|安企贷|孵化贷|@import\s+['"]https?/i;
-  const unconnected = /\/pages\/(?:approval|webview|feedback)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
+  const unconnected = /\/pages\/(?:approval|webview|feedback|about)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
     ![activeDataset, activeMarketing, activeEnrichment, legacyMarketing, productDetails, agentAccess].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 66);
+  assert.equal(code.length, 65);
+  assert(code.includes('pages/intel/intel-detail.wxss'));
   assert(code.includes('demo-data/dataset.js'));
   assert(code.includes('utils/intel-ranking.js'));
   assert(code.includes('utils/business-state.js'));
@@ -1272,7 +1457,7 @@ test('workspace code allows only the bounded local and phone transports and excl
     assert.doesNotMatch(approvedSource.replace(knownBrand, ''), forbidden, rel);
     if (rel !== 'utils/business-state.js') assert.doesNotMatch(value, /\/pages\/agent\//, rel);
     assert.doesNotMatch(value, unconnected, rel);
-    if (rel !== 'utils/business-state.js') assert.doesNotMatch(value, /\/pages\/(?:review|favorites|about)\//, rel);
+    if (rel !== 'utils/business-state.js') assert.doesNotMatch(value, /\/pages\/(?:review|favorites)\//, rel);
     if (!rel.endsWith('.js')) continue;
     assert.doesNotMatch(value, /\beval\s*\(|\bnew\s+Function\b|\bimport\s*\(|\bglobalThis\b|\bprocess\b|\bXMLHttpRequest\b|\bWebSocket\b|\bfetch\s*\(/, rel);
     const uses = [...value.matchAll(/\bwx\b/g)].map(match => value.slice(match.index).match(/^wx\s*\.\s*([a-zA-Z]\w*)/)?.[1]);
@@ -1363,6 +1548,33 @@ test('favorites toggle the same ID across the feed, sources, shared detail and s
   assert.equal(lastCall(h, 'back').url, '/pages/intel/intel');
 });
 
+test('reading uses the collection page and can open and save an unfavorited record', async () => {
+  const h = harness();
+  const [item] = h.api.listIntel();
+  h.api.intelDetail(item._id);
+  const profile = h.page('profile');
+  await profile.loadStats();
+  assert.equal(profile.data.weekRead, 1);
+  assert.equal(profile.data.favoriteCount, 0);
+  profile.openReading();
+  assert.equal(lastCall(h, 'browse').url, '/pages/favorites/favorites?mode=reading');
+  const records = h.page('favorites', { mode: 'reading' });
+  assert(records.data.reading);
+  records.onSearchInput(input('未匹配'));
+  assert.equal(records.data.favList.length, 0);
+  records.onSearchInput(input(item.source));
+  assert.deepEqual(records.data.favList.map(row => row._id), [item._id]);
+  records.onIntelTap(tap({ id: item._id }));
+  assert.equal(records.data.detailItem._id, item._id);
+  assert.equal(records.data.detailItem.isFavorited, false);
+  records.onFavoriteTap(tap({ id: item._id }));
+  assert.equal(records.data.detailItem.isFavorited, true);
+  records.onFavoriteTap(tap({ id: item._id }));
+  assert(records.data.showDetail);
+  assert.equal(records.data.detailItem.isFavorited, false);
+  assert.equal(records.data.favList.length, 1);
+});
+
 test('the collection and a cached favorite detail cannot disclose a rejected record or accept the ID again', () => {
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);
@@ -1383,19 +1595,20 @@ test('the collection and a cached favorite detail cannot disclose a rejected rec
   assert.equal(favorites.data.detailItem, null);
 });
 
-test('public about explains the archive and the separate operator panel preserves review guards', () => {
+test('profile explains the archive and the separate operator panel preserves review guards', () => {
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);
   const profile = h.page('profile'), home = h.page('intel');
-  profile.openAbout();
-  assert.equal(lastCall(h, 'browse').url, '/pages/about/about');
-  const about = h.page('about');
-  assert(about.data.historical);
-  assert.equal(about.data.title, '深蓝智研');
-  assert.match(read('pages/about/about.wxml'), /上海科技银行（模拟）为虚构银行/);
-  assert.match(read('pages/about/about.wxml'), /仅在本次本地体验期间保留/);
-  assert.match(read('pages/about/about.wxml'), /保存在已授权的云端账户中/);
-  assert.doesNotMatch(read('pages/about/about.wxml'), /运营演示/);
+  assert(profile.data.historical);
+  assert.equal(profile.data.aboutCloud, false);
+  const profileMarkup = read('pages/profile/profile.wxml');
+  assert.match(profileMarkup, /个性化设置[\s\S]*浏览记录[\s\S]*关于说明/);
+  assert.match(profileMarkup, /历史存档.*合成示例/);
+  assert.match(profileMarkup, /仅在本次本地体验期间保留/);
+  assert.match(profileMarkup, /保存在已授权的云端账户中/);
+  assert.doesNotMatch(profileMarkup, /openAbout|收藏列表|今日剩余问答/);
+  assert.match(profileMarkup, /上海科技银行（模拟）为虚构银行/);
+  assert.doesNotMatch(profileMarkup, /运营演示/);
   const reviewPage = h.page('review', { id: 'policy-one' });
   assert.equal(reviewPage.data.operator, false);
   assert.deepEqual(reviewPage.data.items, []);
@@ -1444,7 +1657,7 @@ test('the public app needs no private artwork, with local image bindings inactiv
   const h = harness();
   const intel = h.page('intel'), marketing = h.page('marketing'), profile = h.page('profile');
   for (const [page, keys] of [[intel, ['brandLogo', 'emptyImage']], [marketing, ['brandLogo', 'emptyImage']],
-    [profile, ['brandLogo', 'starIcon', 'aboutIcon']], [h.page('favorites'), ['emptyImage']]]) {
+    [profile, ['brandLogo', 'headerPhoto']], [h.page('favorites'), ['emptyImage']]]) {
     for (const key of keys) assert.equal(page.data[key], '');
   }
   assert.equal(intel.data.briefVM.background, '');
@@ -2105,7 +2318,7 @@ test('manual historical todos remain available without any valid lead projection
 
 test('marketing searches remain in the header and region entries guide users through city and district', () => {
   const market = read('pages/marketing/marketing.wxml');
-  assert(market.indexOf('搜索线索') < market.indexOf('class="sub-tabs"'));
+  assert(market.indexOf('搜索商机') < market.indexOf('class="sub-tabs"'));
   assert(market.indexOf('搜索待办') < market.indexOf('class="sub-tabs"'));
   assert.doesNotMatch(market.slice(0, market.indexOf('class="lead-list"')), /历史已采纳|历史已忽略|onLeadView/);
   const h = harness();
@@ -2117,7 +2330,7 @@ test('marketing searches remain in the header and region entries guide users thr
   assert.equal(profile.data.locationPicker, '');
   assert.equal(lastCall(h, 'toast').title, '请先选择所在城市');
   const profileMarkup = read('pages/profile/profile.wxml');
-  const settings = profileMarkup.slice(profileMarkup.indexOf('>个性化设置</text>'), profileMarkup.indexOf('>运营管理</text>'));
+  const settings = profileMarkup.slice(profileMarkup.indexOf('>个性化设置</view>'), profileMarkup.indexOf('>浏览记录</view>'));
   const rows = Array.from(settings.matchAll(/<text class="sr-label">(.*?)<\/text>/g), match => match[1]);
   assert.deepEqual(rows, ['昵称', '我的角色', '所在城市', '所在区域', '关注行业', '关注园区']);
   assert.equal((profileMarkup.match(/class="industry-tags"/g) || []).length, 2);
@@ -2127,7 +2340,7 @@ test('marketing searches remain in the header and region entries guide users thr
 
 test('marketing cards render three business sections while retaining official evidence internally', () => {
   const market = read('pages/marketing/marketing.wxml');
-  assert.deepEqual(Array.from(market.matchAll(/class="lc-label">([^<]+)/g), match => match[1]), ['线索', '产品', '推进']);
+  assert.deepEqual(Array.from(market.matchAll(/class="lc-label">([^<]+)/g), match => match[1]), ['商机', '产品', '推进']);
   assert.doesNotMatch(market, /SimBank|旧版档案|历史字典命中|verify|ruleText|knowledgeVersion|statusText/);
   const { dataset, marketing } = historyMarketingFixture();
   const h = harness(dataset, marketing);
@@ -2176,7 +2389,7 @@ test('profile restores current-account data without hard-coded quota or an unpai
   await profile.onShow();
   assert.equal(profile.data.weekRead, 1);
   assert.equal(profile.data.favoriteCount, 1);
-  assert.equal(profile.data.quota, null);
+  assert.equal(Object.hasOwn(profile.data, 'quota'), false);
   assert.equal(profile.data.monitorAvailable, false);
   h.api.setOperatorMode(true);
   assert.throws(() => h.api.navigate('monitor'), /当前运营监控不可用/);

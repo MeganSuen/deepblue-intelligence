@@ -1,131 +1,107 @@
 <view class="bf-page">
-  <view class="bf-topbar" style="padding-top:{{statusBarHeight}}px">
-    <view class="bf-nav" style="height:{{barHeight}}px">
-      <view class="bf-back" bindtap="onBack">‹ 返回</view>
+  <view class="bf-masthead {{vm && !cloudMessage ? 'bf-masthead-reading' : ''}}">
+    <view wx:if="{{vm && !cloudMessage && headerPhoto}}" class="bf-scenery" aria-hidden="true">
+      <image class="bf-scenery-image" src="{{headerPhoto}}" mode="aspectFill" />
     </view>
+    <view class="bf-topbar" style="padding-top:{{statusBarHeight}}px">
+      <view class="bf-nav" style="height:{{barHeight}}px">
+        <view class="bf-back" bindtap="onBack" aria-role="button" aria-label="返回">
+          <view class="bf-chevron bf-chevron-back" aria-hidden="true"></view>
+          <text>返回</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{cloudMessage}}" class="cloud-data-status">{{cloudMessage}}</view>
+    <block wx:elif="{{vm}}">
+      <view class="bf-head">
+        <view class="bf-head-r2">
+          <text class="bf-h1">每日科创金融简报</text>
+          <picker wx:if="{{historical || isolatedBrief}}" class="bf-date-control" mode="selector" range="{{dates}}" value="{{dateIndex}}" bindchange="onDateChange">
+            <text class="bf-date">{{vm.dateLabel}} ▾</text>
+          </picker>
+          <text wx:else class="bf-date">{{vm.dateLabel}}</text>
+        </view>
+        <picker class="bf-role-control" mode="selector" range="{{roles}}" value="{{roleIndex}}" bindchange="onRoleChange">
+          <view class="bf-readonly">分析视角 · {{role}} ▾</view>
+        </picker>
+      </view>
+      <view class="bf-stats">
+        <view class="bf-statbox">
+          <view class="bf-srow">
+            <view class="bf-srow-l"><text class="bf-snum">{{vm.total}}</text><text class="bf-slabel">本期收录情报</text></view>
+            <view class="bf-legend">
+              <view class="bf-lg" wx:for="{{vm.legend}}" wx:key="cat"><text class="bf-dot bf-seg-{{item.cls}}"></text>{{item.cat}} {{item.n}}</view>
+            </view>
+          </view>
+          <view class="bf-bar">
+            <view class="bf-seg bf-seg-{{item.cls}}" style="width:{{item.width}}%" wx:for="{{vm.segs}}" wx:key="cls"></view>
+          </view>
+          <view class="bf-hot" wx:if="{{vm.hot}}"><text class="bf-hot-label">热门赛道:</text><text>{{vm.hot}}</text></view>
+        </view>
+      </view>
+    </block>
   </view>
 
-  <view wx:if="{{cloudMessage}}" class="cloud-data-status">{{cloudMessage}}</view>
-  <block wx:elif="{{vm}}">
-    <view class="bf-head">
-      <view class="bf-head-r2">
-        <text class="bf-h1">每日科创金融讯息</text>
-        <picker wx:if="{{historical || isolatedBrief}}" mode="selector" range="{{dates}}" value="{{dateIndex}}" bindchange="onDateChange">
-          <text class="bf-date">{{vm.dateLabel}} ▾</text>
-        </picker>
-        <text wx:else class="bf-date">{{vm.dateLabel}}</text>
-      </view>
-      <picker mode="selector" range="{{roles}}" value="{{roleIndex}}" bindchange="onRoleChange">
-        <view class="bf-readonly">分析视角 · {{role}} ▾</view>
-      </picker>
-    </view>
-
-    <view class="bf-stats">
-      <view class="bf-statbox">
-        <view class="bf-srow">
-          <view class="bf-srow-l"><text class="bf-snum">{{vm.total}}</text><text class="bf-slabel">本期收录情报</text></view>
-          <view class="bf-legend">
-            <view class="bf-lg" wx:for="{{vm.legend}}" wx:key="cat"><text class="bf-dot bf-seg-{{item.cls}}"></text>{{item.cat}} {{item.n}}</view>
-          </view>
-        </view>
-        <view class="bf-bar">
-          <view class="bf-seg bf-seg-{{item.cls}}" style="width:{{item.width}}%" wx:for="{{vm.segs}}" wx:key="cls"></view>
-        </view>
-        <view class="bf-hot" wx:if="{{vm.hot}}">热门赛道:<text class="bf-hot-b">{{vm.hot}}</text></view>
+  <view wx:if="{{vm && !cloudMessage}}" class="bf-body">
+    <view wx:if="{{vm.bullets.length}}" class="bf-key-points">
+      <view class="bf-key-title">要点速览</view>
+      <view wx:for="{{vm.bullets}}" wx:key="cat" class="bf-key-point">
+        <text class="bf-tag bf-tag-{{item.cls}}">{{item.cat}}</text>
+        <text class="bf-key-text">{{item.text}}</text>
       </view>
     </view>
-
-    <view class="bf-body">
-      <view wx:if="{{vm.bullets.length}}" class="bf-syn bf-key-points">
-        <view class="bf-syn-h3">要点速览</view>
-        <view wx:for="{{vm.bullets}}" wx:key="cat" class="bf-key-point">
-          <text class="bf-tag bf-tag-{{item.cls}}">{{item.cat}}</text>
-          <text class="bf-key-text">{{item.text}}</text>
-        </view>
+    <block wx:for="{{vm.cards}}" wx:key="cat">
+      <view class="bf-sech">
+        <text class="bf-section-name">{{item.cat}}</text>
+        <text class="bf-n">综合 {{item.count}} 条精选</text>
       </view>
-      <block wx:for="{{vm.cards}}" wx:key="cat">
-        <view class="bf-sech">
-          <text class="bf-tag bf-tag-{{item.cls}}">{{item.cat}}</text>
-          <text class="bf-n">综合 {{item.count}} 条精选</text>
-        </view>
-        <view class="bf-syn {{item.jade ? 'bf-jade' : ''}}" data-cat="{{item.cat}}" bindtap="onSynthTap">
+      <view class="bf-syn {{item.jade ? 'bf-jade' : ''}}" data-cat="{{item.cat}}" bindtap="onSynthTap">
+        <view class="bf-research-label">{{item.cat}}综合研究摘要</view>
+        <view class="bf-syn-title-row">
           <view class="bf-syn-h3">{{item.title}}</view>
-          <view class="bf-syn-p">{{item.summary}}</view>
-          <view class="bf-src">
-            <text class="bf-from">{{item.from}}</text>
-            <view class="bf-open" data-cat="{{item.cat}}" catchtap="onOpenSource">展开来源 ›</view>
-          </view>
-          <text class="bf-go">›</text>
+          <view class="bf-chevron bf-go" aria-hidden="true"></view>
         </view>
-      </block>
-      <view wx:if="{{vm.reviewWithheld}}" class="bf-tip">{{vm.reviewWithheld}}分类因人工复核暂停展示。{{operational ? '统计已按有效情报更新。' : '原收录统计保留。'}}</view>
-      <view wx:if="{{vm.unavailable}}" class="bf-tip">{{vm.unavailable}}分类暂不可展示。{{operational ? '统计按有效情报计算。' : '收录统计保留档案口径。'}}</view>
-      <view wx:for="{{pendingRecomputes}}" wx:key="*this" class="bf-open" data-cat="{{item}}" bindtap="onRecompute">重算{{item}}简报 ›</view>
-    </view>
-  </block>
+        <view class="bf-syn-p">{{item.summary}}</view>
+        <view wx:if="{{item.topics.length}}" class="bf-topics">
+          <text wx:for="{{item.topics}}" wx:for-item="topic" wx:key="*this" class="bf-topic">#{{industryDisplayNames[topic] || topic}}</text>
+        </view>
+        <view class="bf-src">
+          <text class="bf-from">{{item.from}}</text>
+          <view class="bf-open" data-cat="{{item.cat}}" catchtap="onOpenSource" aria-role="button">展开来源 ›</view>
+        </view>
+      </view>
+    </block>
+    <view wx:if="{{vm.reviewWithheld}}" class="bf-tip">{{vm.reviewWithheld}}分类因人工复核暂停展示。{{operational ? '统计已按有效情报更新。' : '原收录统计保留。'}}</view>
+    <view wx:if="{{vm.unavailable}}" class="bf-tip">{{vm.unavailable}}分类暂不可展示。{{operational ? '统计按有效情报计算。' : '收录统计保留档案口径。'}}</view>
+    <view wx:for="{{pendingRecomputes}}" wx:key="*this" class="bf-open" data-cat="{{item}}" bindtap="onRecompute">重算{{item}}简报 ›</view>
+  </view>
 
-  <view wx:if="{{showDetail}}" class="dp-mask" bindtap="closeDetail" catchtouchmove="preventTouchMove"></view>
-  <view wx:if="{{showDetail}}" class="dp-panel {{detailAnimClass}}">
-    <view class="dp-head">
-      <view class="dp-x" bindtap="closeDetail"><text>✕ 关闭</text></view>
-      <text class="dp-h2">{{dpTitle}}</text>
+  <view wx:if="{{showDetail}}" class="detail-mask" bindtap="closeDetail" catchtouchmove="preventTouchMove"></view>
+  <view wx:if="{{showDetail}}" class="detail-panel bf-detail {{detailAnimClass}} {{detailCategory === '政策' ? 'detail-important' : ''}}">
+    <view class="detail-header">
+      <view class="detail-back" bindtap="closeDetail" aria-role="button" aria-label="关闭">
+        <image class="detail-icon" src="/images/intel/detail-back.svg" mode="aspectFit" />
+      </view>
     </view>
-    <scroll-view scroll-y class="dp-scroll">
-      <view class="dp-body dp-md">
-        <block wx:for="{{dpParts}}" wx:for-item="part" wx:key="idx">
-          <text wx:if="{{part.type === 'text'}}" class="md-text {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
-          <text wx:elif="{{part.type === 'bold'}}" class="md-bold {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
-          <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
-          <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item"><text class="md-bullet">{{part.prefix}}</text><view class="md-list-text"><block wx:for="{{part.inlines}}" wx:for-item="seg" wx:for-index="segIdx" wx:key="segIdx"><text class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text></block></view></view>
-          <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
-          <text wx:elif="{{part.type === 'break'}}">\n</text>
-          <scroll-view wx:elif="{{part.type === 'table'}}" scroll-x class="md-table-scroll">
-            <view class="md-table" style="min-width: {{part.headers.length * 112}}rpx">
-              <view class="md-thead">
-                <view class="md-tr">
-                  <text class="md-th" wx:for="{{part.headers}}" wx:for-item="h" wx:key="*this">{{h}}</text>
-                </view>
-              </view>
-              <view class="md-tbody">
-                <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
-                  <text class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
-                </view>
-              </view>
-            </view>
-          </scroll-view>
-          <text wx:else>{{part.text}}</text>
-        </block>
-
-        <view wx:if="{{dpAiParts.length > 0}}" class="dp-aibox">
-          <view class="dp-ai-h">AI 分析</view>
-          <view class="dp-ai-body">
+    <scroll-view scroll-y class="detail-scroll">
+      <view class="panel-inner">
+        <text class="detail-title">{{dpTitle}}</text>
+        <view class="detail-content detail-md" user-select>
+          <block wx:for="{{dpParts}}" wx:for-item="part" wx:key="idx">
+            <include src="../../templates/detail-markdown-part.wxml" />
+          </block>
+        </view>
+        <view wx:if="{{dpAiParts.length > 0}}" class="ai-analysis-block">
+          <view class="ai-analysis-header"><text class="ai-analysis-badge">AI 分析</text></view>
+          <view class="ai-analysis-body" user-select>
             <block wx:for="{{dpAiParts}}" wx:for-item="part" wx:key="idx">
-              <text wx:if="{{part.type === 'text'}}" class="md-text {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
-              <text wx:elif="{{part.type === 'bold'}}" class="md-bold {{part.newParagraph ? 'md-paragraph-start' : ''}}">{{part.text}}</text>
-              <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
-              <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item"><text class="md-bullet">{{part.prefix}}</text><view class="md-list-text"><block wx:for="{{part.inlines}}" wx:for-item="seg" wx:for-index="segIdx" wx:key="segIdx"><text class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text></block></view></view>
-              <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
-              <text wx:elif="{{part.type === 'break'}}">\n</text>
-              <scroll-view wx:elif="{{part.type === 'table'}}" scroll-x class="md-table-scroll">
-                <view class="md-table" style="min-width: {{part.headers.length * 112}}rpx">
-                  <view class="md-thead">
-                    <view class="md-tr">
-                      <text class="md-th" wx:for="{{part.headers}}" wx:for-item="h" wx:key="*this">{{h}}</text>
-                    </view>
-                  </view>
-                  <view class="md-tbody">
-                    <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
-                      <text class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
-                    </view>
-                  </view>
-                </view>
-              </scroll-view>
-              <text wx:else>{{part.text}}</text>
+              <include src="../../templates/detail-markdown-part.wxml" />
             </block>
-            <picker mode="selector" range="{{roles}}" value="{{roleIndex}}" bindchange="onRoleChange">
-              <view class="dp-ai-role">{{dpRoleNote}} ▾</view>
-            </picker>
           </view>
+          <picker mode="selector" range="{{roles}}" value="{{roleIndex}}" bindchange="onRoleChange">
+            <view class="dp-ai-role">{{dpRoleNote}} ▾</view>
+          </picker>
         </view>
       </view>
     </scroll-view>

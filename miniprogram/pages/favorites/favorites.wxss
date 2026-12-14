@@ -1,10 +1,21 @@
-@import "../intel/intel.wxss";
+@import "../source/source.wxss";
 
-.fav-page { display: flex; flex-direction: column; height: 100vh; background: #0b2748; }
-.fav-header { flex-shrink: 0; background: #0b2748; }
-.fav-header-inner { display: flex; align-items: center; height: 80rpx; padding: 0 12rpx; }
-.fav-back { width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 44rpx; }
-.fav-title { color: #fff; font-size: 34rpx; font-weight: 600; margin-left: 4rpx; }
-.fav-scroll { flex: 1; height: 0; }
-.fav-page .empty-dolphin { width: 160rpx; height: 160rpx; }
-.empty-sub { color: rgba(255,255,255,0.68); font-size: 24rpx; margin-top: 10rpx; text-align: center; }
+.records-page { display: flex; flex-direction: column; height: 100vh; }
+.records-header { flex: none; padding-bottom: 54rpx; }
+.records-header .src-head { padding-bottom: 14rpx; }
+.records-header .src-back { min-height: 54rpx; }
+.records-search {
+  position: relative; display: flex; align-items: center; gap: 12rpx; height: 64rpx;
+  margin: 0 var(--inset); padding: 0 24rpx; border: 1rpx solid var(--line);
+  border-radius: 34rpx; background: #f8f9fa;
+}
+.records-search-icon { width: 31rpx; height: 31rpx; flex: none; }
+.records-search-input { flex: 1; min-width: 0; height: 64rpx; font-size: 26rpx; color: var(--ink); }
+.records-placeholder { color: var(--muted); }
+
+.records-scroll {
+  position: relative; flex: 1; height: 0; min-height: 0; margin-top: -34rpx;
+  border-radius: 34rpx 34rpx 0 0; background: var(--canvas); overflow: hidden;
+}
+.records-body { margin-top: 0; padding-top: 4rpx; min-height: 0; }
+.records-page .empty-sub { color: #626f7a; margin-top: 10rpx; text-align: center; font-size: 24rpx; }

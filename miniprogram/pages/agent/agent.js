@@ -13,24 +13,53 @@ const guideText = `你好，我是深蓝 👋 一分钟带你上手——
 | 板块 | 能帮你做什么 |
 |---|---|
 | 📋 情报 | 在「我的」设置角色、城市、区域、园区和行业偏好，再到「情报」查看相关资讯。 |
-| ⚡ 营销 | 点击情报旁的 ⚡ 查看已有线索，可到「营销」查看和修改。即时生成新线索需要授权。 |
-| 💬 智能体 | 在「问深蓝」随时查看离线指南。业务问答获授权后，可引用情报讨论行业动态、政策和营销机会。 |
+| ⚡ 营销 | 点击情报旁的 ⚡ 查看已有商机，也可在「营销」中查看和修改。即时发现新商机需要授权。 |
+| 💬 智能体 | 在「问深蓝」随时查看离线指南。业务问答获授权后，可引用情报讨论行业动态、政策和营销商机。 |
 
 先设置你的关注范围，再从一条感兴趣的情报开始吧。`;
 
-function replyParts(markdown) {
-  const cells = values => values.map((text, column) => ({
-    column, inlines: util.inlineParts(text)
-  }));
-  const parts = util.parts(markdown);
-  const inline = part => part?.type === 'text' || part?.type === 'bold';
-  return parts.filter((part, idx) => {
-    if (part.type !== 'break') return true;
-    if (!inline(parts[idx - 1])) return false;
-    const next = parts.slice(idx + 1).find(item => item.type !== 'break');
-    return inline(next);
-  }).map(part => part.type === 'table' ? { ...part, headers: cells(part.headers),
-    rows: part.rows.map(row => ({ ...row, cells: cells(row.cells) })) } : part);
+function replyParts(markdown, guide = false) {
+  return util.detailMarkdown(markdown).map(part => {
+    if (part.type !== 'table') return part;
+    const cells = values => part.columnIndexes.map(column => ({
+      column, inlines: util.inlineParts(values[column] || '')
+    }));
+    return {
+      ...part,
+      columnTracks: guide ? 'minmax(0, 28fr) minmax(0, 72fr)' : part.columnTracks,
+      tableMinWidth: part.columnIndexes.length <= 2 ? 0 : part.tableMinWidth,
+      headers: cells(part.headers),
+      rows: part.rows.map(row => ({ ...row, cells: cells(row.cells) }))
+    };
+  });
+}
+
+function readableStream(markdown) {
+  const lines = markdown.split('\n');
+  const tail = lines.pop();
+  const isTableLine = line => /^\s*\|/.test(line);
+  // Commit a table as a block so incoming rows cannot shift its column widths.
+  if (!tail.trim() || isTableLine(tail)) {
+    while (lines.length && isTableLine(lines.at(-1))) lines.pop();
+  }
+  if (!isTableLine(tail) && !/^\s*(?:#{1,3}(?:\s|$)|[-•]+\s*$|\d+[.、]\s*$)/.test(tail)) {
+    lines.push(tail.replace(/(\*\*[^*]+\*\*)|\*\*.*$|\*$/g, '$1'));
+  }
+  return lines.join('\n');
+}
+
+function knowledgeReference(source) {
+  const formalTitle = source.product?.name;
+  let title = formalTitle || source.title;
+  if (!formalTitle) {
+    const filename = title.match(/(?:^|[\\/])([^\\/]+)\.(?:pdf|docx?|xlsx?|pptx?|md|txt)$/i);
+    if (filename) title = filename[1].trim();
+    const moduleNumber = /^FK-K-MOD-(\d{2})$/.exec(source.id)?.[1];
+    if (moduleNumber && title.startsWith(moduleNumber + ' ')) title = title.slice(moduleNumber.length).trimStart();
+  }
+  const datedTitle = !formalTitle && /[,，]\s*(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))$/.exec(title);
+  if (datedTitle && (!source.date || source.date === datedTitle[1])) title = title.slice(0, datedTitle.index).trimEnd();
+  return { ...source, displayTitle: title, displayDate: source.date || datedTitle?.[1] || '' };
 }
 
 let history = [];
@@ -167,7 +196,7 @@ Page({
     this.guideTimer = setInterval(() => {
       offset += 5;
       if (offset >= letters.length) return this.finishGuide();
-      this.setData({ guide: { parts: util.parts(letters.slice(0, offset).join('')), typing: true } });
+      this.setData({ guide: { parts: replyParts(readableStream(letters.slice(0, offset).join('')), true), typing: true } });
     }, 35);
   },
   stopGuide() {
@@ -177,7 +206,7 @@ Page({
   finishGuide() {
     if (this.guideTimer === undefined) return;
     this.stopGuide();
-    this.setData({ guide: { parts: util.parts(guideText), typing: false } });
+    this.setData({ guide: { parts: replyParts(guideText, true), typing: false } });
     this.scrollToBottom();
   },
   cancel() {
@@ -221,11 +250,14 @@ Page({
     this.setData({ busy: true, error: '', canRetry: false, previewParts: [] });
     const turn = { question: input.question, sourceId: input.sourceId, priorId: input.priorId, quote,
       mode: input.mode || 'standard', anchor: 'ask-' + ++turnSequence };
-    let preview = '';
+    let preview = '', renderedPreview = '';
     const work = transport.run('chat', { ...input, settings: api.settings() }, chunk => {
       if (this.work !== work || work.cancelled || !this.data.pendingTurn) return;
       preview += chunk;
-      this.setData({ previewParts: replyParts(preview) });
+      const readable = readableStream(preview);
+      if (readable === renderedPreview) return;
+      renderedPreview = readable;
+      this.setData({ previewParts: replyParts(readable) });
     }, ({ historicalReplay }) => {
       if (this.work !== work || work.cancelled) return;
       turn.historicalReplay = historicalReplay;
@@ -273,8 +305,12 @@ Page({
   },
   toggleReferences(event) {
     const id = event.currentTarget.dataset.id;
-    this.setData({ messages: this.data.messages.map(message => message.id === id && visible(message)
-      ? { ...message, referencesOpen: !message.referencesOpen } : message) });
+    this.setData({ messages: this.data.messages.map(message => {
+      if (message.id !== id || !visible(message)) return message;
+      if (message.referencesOpen) return { ...message, referencesOpen: false };
+      return { ...message, referencesOpen: true,
+        bankSources: message.bankSources.map(knowledgeReference), partnerSources: message.partnerSources.map(knowledgeReference) };
+    }) });
   },
   openSource(event) { util.action(() => api.navigate('intel', event.currentTarget.dataset.id)); },
   openKnowledge(event) {

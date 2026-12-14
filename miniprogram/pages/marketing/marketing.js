@@ -10,6 +10,8 @@ const perPage = 10;
 const fields = ['title', 'targetOrg', 'targetContact', 'deadline', 'location', 'remark'];
 const emptyTodo = () => ({ title: '', targetOrg: '', targetContact: '', deadline: '', location: '', remark: '' });
 const emptyFollowUp = actionPlan => ({ title: '', remark: '', actionPlan: actionPlan || '', urgency: '' });
+const todoTitleForDisplay = item => item._id.startsWith('follow-up-') && item.title === '跟进营销线索'
+  ? '跟进营销商机' : item.title;
 const urgencyLabels = { urgent: '紧急', high: '高', normal: '关注', medium: '中', watch: '参考', low: '低' };
 const evidenceLabels = {
   borrower: '借款主体', equity_paid: '股权款到账', verified_budget: '用途预算', repayment: '偿债来源', fund_controls: '资金控制',
@@ -45,12 +47,12 @@ Page({
     cloudMessage: api.mobileDataMessage(),
     historical: api.historical, marketingReady: false, cloudConnected: false,
     brandLogo: util.legacyImage(api.historical, 'dolphin-smile.png'),
-    emptyImage: util.legacyImage(api.historical, 'dolphin-cheer.png'),
+    emptyImage: util.legacyImage(api.historical, 'dolphin-hello.png'),
     capsuleBottom: 64, activeTab: 'leads', displayLeads: [], sortedTodos: [], pagedTodos: [],
     clippedLeadText: {}, expandedLeadText: {},
     leadSearchText: '', leadPage: 1, leadTotalPages: 1, leadScrollTarget: '',
     todoSearchText: '', refreshing: false, todoPage: 1, todoTotalPages: 1, todoSourceInvalidated: false,
-    showTodoForm: false, editTodoId: '', todoForm: emptyTodo(), showEditForm: false, editLeadId: '',
+    showTodoForm: false, editTodoId: '', todoForm: emptyTodo(), todoTitleDisplay: '', showEditForm: false, editLeadId: '',
     editForm: {}, editProductMap: {}, serviceOptions: config.serviceOptions, showProductInfo: false, productInfo: {}
   },
 
@@ -126,7 +128,9 @@ Page({
       .map(leadCard);
     const today = api.today();
     const sortedTodos = allTodos
-      .filter(item => [item.title, item.targetOrg, item.targetContact].join(' ').toLowerCase().includes(todoQuery))
+      .map(item => ({ ...item, displayTitle: todoTitleForDisplay(item) }))
+      .filter(item => [item.displayTitle, item.title].some(title =>
+        [title, item.targetOrg, item.targetContact].join(' ').toLowerCase().includes(todoQuery)))
       .sort((a, b) => Number(a.completed) - Number(b.completed) ||
         (a.deadline || '9999').localeCompare(b.deadline || '9999') || a._id.localeCompare(b._id))
       .map(item => ({ ...item, targetDisplay: [item.targetOrg, item.targetContact].filter(Boolean).join(' · '), createdDateText: item.createdAt,
@@ -159,8 +163,8 @@ Page({
     util.action(() => api.adoptLead(event.currentTarget.dataset.id), result => {
       this.loadLists();
       util.toast(this.data.historical
-        ? result.outcome === 'ADOPTED' ? '已添加核实待办' : '此线索已采纳'
-        : result.outcome === 'ADOPTED' ? '已添加跟进待办' : '此线索已采纳');
+        ? result.outcome === 'ADOPTED' ? '已添加核实待办' : '此商机已采纳'
+        : result.outcome === 'ADOPTED' ? '已添加跟进待办' : '此商机已采纳');
     });
   },
   onIgnoreLead(event) {
@@ -238,25 +242,27 @@ Page({
   },
 
   onNewTodo() {
-    this.setData({ showTodoForm: true, editTodoId: '', todoForm: emptyTodo(), todoSourceInvalidated: false });
+    this.setData({ showTodoForm: true, editTodoId: '', todoForm: emptyTodo(), todoTitleDisplay: '', todoSourceInvalidated: false });
   },
   onEditTodo(event) {
     util.action(() => {
       const item = api.getTodo(event.currentTarget.dataset.id);
       const todoForm = emptyTodo();
       for (const field of fields) todoForm[field] = item[field] || '';
-      this.setData({ showTodoForm: true, editTodoId: item._id, todoForm, todoSourceInvalidated: Boolean(item.sourceInvalidated) });
+      this.setData({ showTodoForm: true, editTodoId: item._id, todoForm,
+        todoTitleDisplay: todoTitleForDisplay(item), todoSourceInvalidated: Boolean(item.sourceInvalidated) });
     });
   },
   onFormInput(event) {
     const { f } = event.currentTarget.dataset;
     if (fields.includes(f)) {
-      this.setData({ todoForm: { ...this.data.todoForm, [f]: event.detail.value } });
+      this.setData({ todoForm: { ...this.data.todoForm, [f]: event.detail.value },
+        ...(f === 'title' ? { todoTitleDisplay: event.detail.value } : {}) });
     }
   },
   onDateChange(event) { this.setData({ todoForm: { ...this.data.todoForm, deadline: event.detail.value } }); },
   onClearDeadline() { this.onDateChange({ detail: { value: '' } }); },
-  onCancelForm() { this.setData({ showTodoForm: false, editTodoId: '', todoForm: emptyTodo(), todoSourceInvalidated: false }); },
+  onCancelForm() { this.setData({ showTodoForm: false, editTodoId: '', todoForm: emptyTodo(), todoTitleDisplay: '', todoSourceInvalidated: false }); },
   onSaveTodo() {
     util.action(() => api.saveTodo({ id: this.data.editTodoId, ...this.data.todoForm }), () => {
       this.onCancelForm();

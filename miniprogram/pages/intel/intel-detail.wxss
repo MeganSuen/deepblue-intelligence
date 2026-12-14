@@ -1,0 +1,110 @@
+.detail-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 300; }
+.detail-panel { --detail-paper: #fff; --detail-line: #e2e5e7; position: fixed; top: 13%; left: 7%; right: 0; bottom: 0; background: var(--detail-paper); z-index: 301; display: flex; flex-direction: column; transform: translateX(100%); border-radius: 40rpx 0 0 0; overflow: hidden; box-sizing: border-box; box-shadow: -24rpx -16rpx 72rpx rgba(0,0,0,0.30); }
+.detail-panel.detail-important { --detail-paper: #f7f4eb; --detail-line: #e7e0d0; }
+.detail-slide-in { animation: slideIn 0.25s ease forwards; }
+.detail-slide-out { animation: slideOut 0.25s ease forwards; }
+@keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes slideOut { from { transform: translateX(0); } to { transform: translateX(100%); } }
+.detail-header { display: flex; align-items: center; justify-content: space-between; padding: 24rpx; border-bottom: 1rpx solid var(--detail-line); flex: none; }
+.detail-back {
+  display: flex; align-items: center; justify-content: center;
+  /* 保留原字形的占位及行框，避免图标改变点击区。 */
+  box-sizing: content-box; font-size: 36rpx; width: .8816em; height: 1.6em; padding: 8rpx 16rpx;
+}
+.detail-header .favorite-control {
+  display: flex; align-items: center; justify-content: center;
+  box-sizing: content-box; width: .9922em; height: 1em;
+}
+.detail-header .detail-icon { display: block; width: 36rpx; height: 36rpx; }
+.detail-back .detail-icon { width: 30rpx; height: 30rpx; }
+.detail-back:active, .detail-header .favorite-control:active { opacity: .62; }
+.detail-actions { display: flex; gap: 16rpx; }
+.detail-scroll { flex: 1; min-height: 0; padding: 0; box-sizing: border-box; }
+.detail-panel .detail-tag {
+  display: inline-block; margin-bottom: 12rpx; padding: 3rpx 12rpx; border-radius: 6rpx;
+  background: rgba(23,61,94,.07); color: #173d5e; font-size: 22rpx; font-weight: 600;
+}
+.detail-title { font-size: 35rpx; font-weight: 600; color: #182b3c; line-height: 1.44; display: block; margin-bottom: 12rpx; }
+.detail-time { font-size: 23rpx; color: #687581; margin-bottom: 22rpx; }
+.detail-content { margin-bottom: 24rpx; }
+.detail-panel .detail-text { font-size: 28rpx; color: #35424d; line-height: 1.75; }
+.detail-tools { display: flex; gap: 12rpx; padding: 16rpx 24rpx 40rpx; background: var(--detail-paper); border-top: 1rpx solid var(--detail-line); flex: none; }
+.dt-btn {
+  display: flex; flex: 1; align-items: center; justify-content: center; gap: 6rpx;
+  padding: 12rpx 8rpx; white-space: nowrap; border-radius: 8rpx;
+  background: linear-gradient(#f3f6f9, #e8eff5); box-shadow: inset 0 0 0 1rpx #d9e2e9;
+  color: #173d5e; font-size: 24rpx; line-height: 1.6; font-weight: 500;
+}
+.dt-btn:active { background: #dce7ef; }
+.detail-tool-icon { display: block; flex: none; width: 24rpx; height: 24rpx; }
+
+.detail-panel .md-text, .detail-panel .md-bold { font-size: 28rpx; color: #35424d; line-height: 1.75; }
+.detail-panel .md-bold { color: #253541; font-weight: 700; }
+.md-heading { margin: 28rpx 0 16rpx; }
+.detail-md .md-heading { margin: 24rpx 0 12rpx; }
+.md-heading text { font-weight: 700; color: #173d5e; }
+.md-h2 text { font-size: 32rpx; }
+.md-h3 text { font-size: 30rpx; }
+.md-list-item { display: flex; flex-direction: row; align-items: flex-start; margin: 6rpx 0; }
+.md-bullet { font-size: 28rpx; color: #173d5e; margin-right: 12rpx; flex-shrink: 0; line-height: 1.75; }
+.md-list-text { font-size: 28rpx; color: #35424d; line-height: 1.75; flex: 1; min-width: 0; }
+.md-hr { height: 1px; background: #e0e0e0; margin: 24rpx 0; }
+
+/* 表格间距由滚动容器外部承担，避免分离的内容边距被视口裁剪。 */
+.md-table-block { margin: 20rpx 0; }
+.md-table { width: 100%; box-sizing: border-box; background: #fff; border: 1rpx solid #d0d7de; border-radius: 8rpx; overflow: hidden; }
+.md-thead { background: #f0f4f8; }
+.md-tr { display: grid; grid-template-columns: var(--md-columns); border-bottom: 1rpx solid #d0d7de; }
+.md-tr:last-child { border-bottom: none; }
+.md-th { font-size: 24rpx; font-weight: 700; color: #173d5e; padding: 14rpx 16rpx; border-right: 1rpx solid #d0d7de; }
+.md-th:last-child { border-right: none; }
+.md-td { font-size: 24rpx; color: #35424d; padding: 12rpx 16rpx; border-right: 1rpx solid #d0d7de; overflow-wrap: anywhere; }
+.md-td:last-child { border-right: none; }
+.md-tbody .md-tr:nth-child(even) { background: #f8f9fa; }
+
+/* ====== 双层卡片容器 ====== */
+.detail-panel .panel-inner { padding: 24rpx 28rpx; margin: 0; }
+
+/* ====== AI 分析区块 ====== */
+.ai-analysis-block {
+  margin-top: 24rpx;
+  background: linear-gradient(160deg, #F7F5EF, #ECE6D8);
+  border: 1rpx solid #E3DCCB;
+  border-left: 8rpx solid #E8C77A;
+  border-radius: 12rpx;
+  padding: 20rpx 24rpx;
+}
+.ai-analysis-header {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 16rpx;
+}
+.ai-analysis-badge {
+  display: inline-block;
+  background: linear-gradient(135deg, #15457A, #0C2A4D);
+  color: #FFF;
+  font-size: 20rpx;
+  padding: 4rpx 12rpx;
+  border-radius: 6rpx;
+  font-weight: 500;
+}
+.ai-analysis-note {
+  font-size: 20rpx;
+  color: #9B8C63;
+}
+.detail-panel .ai-analysis-body .md-text { font-size: 24rpx; color: #4A4334; line-height: 1.75; }
+.detail-panel .ai-analysis-body .md-bold { font-size: 24rpx; color: #4A4334; font-weight: 700; line-height: 1.75; }
+.ai-analysis-body .md-heading text { color: #3A3320; }
+.ai-analysis-body .md-list-text { font-size: 24rpx; color: #4A4334; line-height: 1.75; }
+.ai-analysis-body .md-bullet { color: #4A4334; line-height: 1.8; }
+
+.star-off { color: #CCC; }
+.star-on { color: #F5A623; }
+.lightning { color: #E8842C; font-size: 30rpx; }
+
+.detail-panel .md-paragraph { text-indent: 2em; white-space: pre-line; }
+.detail-panel .md-paragraph + .md-paragraph { margin-top: 12rpx; }
+.detail-panel .detail-tools { padding-bottom: max(40rpx, calc(16rpx + env(safe-area-inset-bottom))); min-height: 56rpx; }
+/* The native TabBar already reserves the bottom safe area on the intelligence home. */
+.page-container .detail-panel .detail-tools { padding-bottom: 20rpx; }

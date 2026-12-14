@@ -23,7 +23,7 @@ App({
   refreshMobile() {
     const render = failed => {
       const page = getCurrentPages().slice(-1)[0];
-      if (page?.route === welcomePage) page.onMobileRefresh?.(failed);
+      if (page?.onMobileRefresh) page.onMobileRefresh(failed);
       else if (page?.data && 'cloudMessage' in page.data) page.setData({ cloudMessage: api.mobileDataMessage() });
     };
     return api.connectMobile().then(() => render(false)).catch(error => {

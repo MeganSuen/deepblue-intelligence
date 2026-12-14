@@ -1,82 +1,265 @@
-/* 深海主题登录页:深蓝渐变背景 + 白字 + 玻璃卡 + 汉白玉选中态/按钮 + 深海氛围动画 */
-/* 位置/顺序/大小不动,仅换皮肤加动画;角色 2x2 沿用纯百分比布局(鸿蒙兼容,不用 grid) */
 .welcome-page {
-  min-height: 100vh;
+  --jade: linear-gradient(173deg, #fffffc, #f5f2ea 54%, #e7e0d5 100%);
   position: relative;
   overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  padding: 180rpx 48rpx 48rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   box-sizing: border-box;
-  background: linear-gradient(168deg, #123A66 0%, #0C2A4D 48%, #06182F 100%);
+  min-height: 100vh;
+  padding: max(188rpx, 13.4vh) 48rpx max(48rpx, calc(env(safe-area-inset-bottom) + 24rpx));
+  background: radial-gradient(ellipse 75% 27% at 89% 24%, rgba(38,115,176,.37), transparent 77%),
+              radial-gradient(ellipse 67% 26% at 19% 70%, rgba(30,111,157,.25), transparent 77%),
+              radial-gradient(ellipse 58% 28% at 92% 0%, rgba(42,108,158,.36), transparent 78%),
+              linear-gradient(162deg, #0d467a 0%, #002d54 23%, #073c64 53%, #00294a 76%, #002341 100%);
 }
 
-/* 装饰层:光晕 + 网格(纯氛围,不挡点击) */
-.wp-mesh { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none;
-  background: radial-gradient(720rpx 480rpx at 78% 12%, rgba(237,234,226,.14), transparent 62%),
-              radial-gradient(840rpx 640rpx at 12% 88%, rgba(60,120,210,.20), transparent 60%); }
-.wp-grid { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; opacity: .09;
-  background-image: linear-gradient(rgba(255,255,255,.6) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(255,255,255,.6) 1px, transparent 1px);
-  background-size: 60rpx 60rpx;
-  -webkit-mask-image: radial-gradient(720rpx 720rpx at 50% 28%, #000, transparent 75%);
-  mask-image: radial-gradient(720rpx 720rpx at 50% 28%, #000, transparent 75%); }
+.wp-dolphin-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: clamp(264rpx, 20.2vh, 350rpx);
+  margin-bottom: 24rpx;
+  pointer-events: none;
+}
+/* 右下天际线沿原照片裁切，透明海流在建筑与海豚之间。 */
+.wp-skyline {
+  position: absolute;
+  top: calc(100% - 200rpx);
+  right: -29rpx;
+  width: calc(39% + 37rpx);
+  height: 220rpx;
+  overflow: hidden;
+  opacity: .60;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 29%, #000 82%, transparent);
+}
+.wp-skyline-photo {
+  position: absolute;
+  left: -79%;
+  top: -17%;
+  width: 182%;
+  filter: grayscale(1) sepia(1) hue-rotate(167deg) saturate(2.25) brightness(.86);
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, rgba(0,0,0,.75) 71%, transparent 85%);
+  clip-path: polygon(
+    0 81%, 46% 76%, 48% 67%, 50% 67%, 50.8% 48.2%, 54.2% 46%, 55% 61%,
+    56.8% 53%, 57.8% 38.2%, 61.3% 36.4%, 61.5% 62%, 63.5% 67%,
+    64.3% 54.5%, 65.5% 52.9%, 67% 55.1%, 66.6% 32%, 67% 18%, 69.2% 18.3%,
+    70.3% 40.7%, 70.9% 59.5%, 71.3% 54.9%, 73.7% 52.8%, 76% 54%,
+    77% 63.2%, 80.8% 64.4%, 81.8% 53%, 85.7% 52.2%, 87% 55%,
+    88% 66%, 89.8% 68%, 90.7% 73.3%, 92.6% 73.8%, 94.5% 69%, 96.7% 72%,
+    99% 73%, 100% 72%, 100% 91%, 0 91%
+  );
+}
+.wp-current {
+  position: absolute;
+  left: -48rpx;
+  top: calc(100% - 155rpx);
+  width: calc(100% + 96rpx);
+  height: 270rpx;
+  animation: wpCurrent 10s ease-in-out infinite;
+}
+.wp-dolphin-wrap::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 49%;
+  width: 289rpx;
+  height: 289rpx;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border: 1.5rpx solid rgba(104,189,236,.52);
+  border-top-color: rgba(140,210,246,.59);
+  border-bottom-color: rgba(88,174,225,.40);
+  border-radius: 50%;
+  box-shadow: 0 0 4rpx rgba(72,163,222,.20), inset 0 0 7rpx rgba(99,185,237,.08);
+}
+.wp-dolphin {
+  position: relative;
+  z-index: 1;
+  width: 350rpx;
+  height: 350rpx;
+  animation: wpBob 2.4s ease-in-out infinite;
+}
+.wp-sping {
+  position: absolute;
+  left: 50%;
+  top: 49%;
+  box-sizing: border-box;
+  width: 289rpx;
+  height: 289rpx;
+  border: 1rpx solid rgba(117,202,244,.25);
+  border-radius: 50%;
+  animation: wpPing 6.8s ease-out infinite;
+}
+.wp-bubble {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--size);
+  height: var(--size);
+  box-sizing: border-box;
+  border: 1rpx solid rgba(124,210,252,.46);
+  border-top-color: rgba(132,221,255,.66);
+  border-right-color: rgba(102,211,255,.72);
+  border-left-color: rgba(82,169,226,.36);
+  border-radius: 50%;
+  background: radial-gradient(ellipse 28% 29% at 73% 18%, #ebfaff, rgba(125,216,255,.65) 22%, transparent 75%),
+              radial-gradient(ellipse 40% 24% at 25% 86%, rgba(110,215,255,.76), transparent 88%),
+              radial-gradient(circle at 44% 43%, rgba(3,44,77,.79) 21%, rgba(0,66,121,.26) 55%, rgba(48,156,224,.53) 86%, rgba(130,213,250,.62));
+  box-shadow: 0 0 4rpx rgba(45,165,226,.32);
+  animation: wpRise 9s var(--delay) linear infinite;
+}
 
-/* 动画:水下光束 */
-.wp-ray { position: absolute; top: -12%; width: 160rpx; height: 150%; filter: blur(7px);
-  transform: skewX(-16deg); pointer-events: none;
-  background: linear-gradient(to bottom, rgba(170,210,250,.20), rgba(170,210,250,0));
-  animation: wpRay 4s ease-in-out infinite; }
-/* 动画:上浮气泡 */
-.wp-bubble { position: absolute; bottom: -24rpx; border-radius: 50%; pointer-events: none;
-  background: rgba(180,215,250,.5); animation: wpRise 4s linear infinite; }
+.wp-title {
+  position: relative;
+  display: block;
+  margin-bottom: 7rpx;
+  color: #fffefd;
+  text-shadow: 0 2rpx 6rpx rgba(0,27,55,.72);
+  font-size: 44rpx;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 1.4rpx;
+  text-align: center;
+}
+.wp-sub {
+  position: relative;
+  display: block;
+  margin-bottom: 28rpx;
+  color: #b5d8ee;
+  font-size: 28rpx;
+  line-height: 1.45;
+  letter-spacing: 1rpx;
+  text-align: center;
+}
+.wp-sub::before, .wp-sub::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 63rpx;
+  height: 7rpx;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, transparent, rgba(137,206,245,.67)) left center / calc(100% - 4rpx) 1rpx no-repeat,
+              linear-gradient(45deg, rgba(152,218,253,.67), rgba(105,183,233,.61)) right center / 7rpx 7rpx no-repeat;
+  clip-path: polygon(0 calc(50% - .5rpx), calc(100% - 7rpx) calc(50% - .5rpx), calc(100% - 3.5rpx) 0,
+                     100% 50%, calc(100% - 3.5rpx) 100%, calc(100% - 7rpx) calc(50% + .5rpx), 0 calc(50% + .5rpx));
+  pointer-events: none;
+}
+.wp-sub::before { right: calc(100% + 17rpx); }
+.wp-sub::after { left: calc(100% + 17rpx); transform: translateY(-50%) scaleX(-1); }
 
-/* 海豚:上下浮动 + 身后声呐波纹(不加发光圆盘) */
-.wp-dolphin-wrap { position: relative; width: 300rpx; height: 300rpx; margin-bottom: 32rpx;
-  display: flex; align-items: center; justify-content: center; z-index: 2; }
-.wp-sping { position: absolute; left: 50%; top: 50%; width: 240rpx; height: 240rpx; border-radius: 50%;
-  transform: translate(-50%,-50%); border: 1px solid rgba(237,234,226,.5);
-  animation: wpPing 2.4s ease-out infinite; pointer-events: none; }
-.wp-dolphin { width: 300rpx; height: 300rpx; position: relative; z-index: 2;
-  animation: wpBob 2.4s ease-in-out infinite; }
+.wp-form {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 27rpx 30rpx 29rpx;
+  border: 1rpx solid rgba(131,191,225,.39);
+  border-top-color: rgba(159,215,244,.59);
+  border-right-color: rgba(135,195,233,.33);
+  border-bottom-color: rgba(117,182,226,.31);
+  border-radius: 22rpx;
+  background: radial-gradient(ellipse 112% 96% at 23% -28%, rgba(80,162,220,.27), transparent 84%),
+              linear-gradient(142deg, rgba(67,134,179,.23), rgba(17,70,111,.27) 53%, rgba(4,35,65,.62));
+  box-shadow: inset 0 1rpx rgba(192,231,252,.12), 0 5rpx 20rpx rgba(0,25,51,.20);
+}
+.wp-row + .wp-row { margin-top: 24rpx; }
+.wp-label {
+  display: block;
+  margin-bottom: 10rpx;
+  color: #e7f2fb;
+  font-size: 26rpx;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.wp-input-wrap {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 88rpx;
+  padding: 0 21rpx;
+  border: 1rpx solid rgba(135,191,225,.36);
+  border-top-color: rgba(163,217,244,.53);
+  border-radius: 14rpx;
+  background: linear-gradient(167deg, #0b3355, #082b49 52%, #072742);
+  box-shadow: inset 0 2rpx 6rpx rgba(0,20,40,.40), 0 1rpx rgba(148,209,241,.12);
+}
+.wp-input-wrap:focus-within { border-color: rgba(166,205,226,.64); }
+.wp-input { width: 100%; height: 100%; color: #f8fbff; font-size: 28rpx; }
 
-.wp-title { font-size: 40rpx; font-weight: 700; color: #fff; margin-bottom: 12rpx;
-  position: relative; z-index: 2; letter-spacing: 2rpx; }
-.wp-sub { font-size: 26rpx; color: #9db4d4; margin-bottom: 48rpx;
-  position: relative; z-index: 2; letter-spacing: 4rpx; }
+.wp-roles { display: flex; gap: 14rpx; }
+.wp-role {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 92rpx;
+  border: 1rpx solid rgba(146,198,229,.44);
+  border-top-color: rgba(175,221,246,.59);
+  border-bottom-color: rgba(130,181,216,.37);
+  border-radius: 15rpx;
+  color: #f0f7fd;
+  background: linear-gradient(163deg, rgba(85,150,192,.35), rgba(62,117,157,.25) 42%, rgba(17,65,103,.40));
+  box-shadow: inset 0 1rpx rgba(208,237,255,.14), 0 2rpx 4rpx rgba(0,25,46,.18);
+  font-size: 26rpx;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.wp-role:active { background: rgba(98,165,209,.34); }
 
-/* 玻璃卡:包昵称 + 角色 */
-.wp-form { width: 100%; margin-bottom: 32rpx; box-sizing: border-box;
-  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
-  border-radius: 16rpx; padding: 30rpx; backdrop-filter: blur(6px);
-  position: relative; z-index: 2; }
-.wp-row { margin-bottom: 32rpx; width: 100%; box-sizing: border-box; }
-.wp-row:last-child { margin-bottom: 0; }
-.wp-label { font-size: 28rpx; font-weight: 600; color: #cfe0f5; margin-bottom: 12rpx; display: block; }
-.wp-input-wrap { width: 100%; padding: 20rpx 24rpx; background: rgba(0,0,0,.22);
-  border: 1px solid rgba(255,255,255,.14); border-radius: 12rpx; box-sizing: border-box; }
-.wp-input { width: 100%; font-size: 28rpx; color: #eaf1fa; }
+.wp-hint {
+  margin: 20rpx 0 23rpx;
+  color: #b6d3e8;
+  font-size: 23rpx;
+  line-height: 1.45;
+  text-align: center;
+}
+.wp-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 102rpx;
+  border: 1rpx solid rgba(158,188,202,.25);
+  border-radius: 21rpx;
+  color: #a0b5c8;
+  background: rgba(196,222,235,.065);
+  font-size: 35rpx;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+.wpr-active, .wpb-active {
+  color: #0a3559;
+  border-color: #fffdf5 #f5efe2 #e1ceaa;
+  background: var(--jade);
+  box-shadow: inset 0 1rpx rgba(255,255,255,.78), inset 0 -1rpx rgba(216,182,125,.26), 0 2rpx 6rpx rgba(0,29,53,.27);
+  font-weight: 700;
+}
+.wpr-active:active, .wpb-active:active {
+  background: linear-gradient(180deg, #f6f4ed, #e7e3d8);
+  box-shadow: inset 0 1rpx rgba(255,255,255,.55);
+}
 
-/* 角色 2x2:纯百分比(鸿蒙兼容),仅换皮肤 */
-.wp-roles { display: flex; flex-wrap: wrap; width: 100%; box-sizing: border-box; }
-.wp-role { width: 48%; margin: 0 1% 16rpx 1%; box-sizing: border-box; padding: 16rpx 0;
-  text-align: center; font-size: 28rpx; color: #cfe0f5;
-  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 12rpx; }
-.wpr-active { background: linear-gradient(135deg, #FBFAF6, #D9D4C7); color: #0C2A4D;
-  font-weight: 700; border-color: transparent; }
-.wpr-bold { font-weight: bold; }
-
-.wp-hint { font-size: 22rpx; color: #7f97b4; margin-bottom: 40rpx; position: relative; z-index: 2; }
-/* 按钮两态:默认(昵称空)暗淡禁用 / canStart 汉白玉亮 */
-.wp-btn { width: 100%; padding: 24rpx; text-align: center; font-size: 32rpx; box-sizing: border-box;
-  color: #7f97b4; background: rgba(255,255,255,.08); border-radius: 12rpx;
-  position: relative; z-index: 2; letter-spacing: 8rpx; }
-.wpb-active { background: linear-gradient(135deg, #FBFAF6, #E4DFD3); color: #0C2A4D; font-weight: 700; }
-
-/* keyframes */
-@keyframes wpRise { 0% { transform: translateY(0) translateX(0); opacity: 0; }
-  12% { opacity: .65; } 88% { opacity: .5; }
-  100% { transform: translateY(-800rpx) translateX(28rpx); opacity: 0; } }
-@keyframes wpBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-18rpx); } }
-@keyframes wpPing { 0% { transform: translate(-50%,-50%) scale(.6); opacity: .5; }
-  100% { transform: translate(-50%,-50%) scale(1.8); opacity: 0; } }
-@keyframes wpRay { 0%, 100% { opacity: .12; } 50% { opacity: .3; } }
+@keyframes wpBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12rpx); }
+}
+@keyframes wpPing {
+  0% { transform: translate(-50%, -50%) scale(1.03); opacity: 0; }
+  24% { opacity: .32; }
+  100% { transform: translate(-50%, -50%) scale(1.17); opacity: 0; }
+}
+@keyframes wpRise {
+  0% { transform: translate(0, 9rpx); opacity: 0; }
+  21% { opacity: .86; }
+  72% { opacity: .73; }
+  100% { transform: translate(13rpx, -59rpx); opacity: 0; }
+}
+@keyframes wpCurrent {
+  0%, 100% { transform: translateY(1rpx); opacity: .92; }
+  50% { transform: translateY(-3rpx); opacity: 1; }
+}

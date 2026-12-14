@@ -7,8 +7,9 @@
 <template name="reply-markdown">
   <view class="ai-md" user-select="{{selectable}}">
     <block wx:for="{{parts}}" wx:for-item="part" wx:key="idx">
-      <text wx:if="{{part.type === 'text'}}" class="md-text">{{part.text}}</text>
-      <text wx:elif="{{part.type === 'bold'}}" class="md-bold">{{part.text}}</text>
+      <view wx:if="{{part.type === 'paragraph'}}" class="md-paragraph">
+        <text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
+      </view>
       <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
       <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item">
         <text class="md-bullet">{{part.prefix}}</text>
@@ -17,32 +18,51 @@
         </view>
       </view>
       <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
-      <text wx:elif="{{part.type === 'break'}}" class="md-break">{{'\n'}}</text>
-      <scroll-view wx:elif="{{part.type === 'table'}}" scroll-x class="md-table-scroll">
-        <view class="md-table" style="min-width: {{part.headers.length * 112}}rpx">
-          <view class="md-tr md-thead">
-            <view class="md-th" wx:for="{{part.headers}}" wx:for-item="cell" wx:key="column">
-              <text wx:for="{{cell.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
+      <view wx:elif="{{part.type === 'table'}}" class="md-table-block">
+        <scroll-view scroll-x class="md-table-scroll">
+          <view class="md-table" style="min-width: {{part.tableMinWidth}}px; --md-columns: {{part.columnTracks}};">
+            <view class="md-tr md-thead">
+              <view class="md-th" wx:for="{{part.headers}}" wx:for-item="cell" wx:key="column">
+                <text wx:for="{{cell.inlines}}" wx:for-item="seg" wx:key="segIdx">{{seg.text}}</text>
+              </view>
+            </view>
+            <view class="md-tbody">
+              <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
+                <view class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="column">
+                  <text wx:for="{{cell.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
+                </view>
+              </view>
             </view>
           </view>
-          <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
-            <view class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="column">
-              <text wx:for="{{cell.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text>
-            </view>
-          </view>
-        </view>
-      </scroll-view>
+        </scroll-view>
+      </view>
     </block>
+    <text wx:if="{{typing}}" class="guide-cursor">▍</text>
+  </view>
+</template>
+<template name="knowledge-references">
+  <view class="reference-group">
+    <view class="reference-heading">{{heading}}</view>
+    <view wx:for="{{list}}" wx:key="id" wx:for-item="citation" class="reference-row">
+      <text class="reference-number">{{index + 1}}、</text>
+      <text class="reference-name" bindtap="openKnowledge" data-message="{{messageId}}" data-id="{{citation.id}}">{{citation.displayTitle || citation.title}}</text>
+      <text wx:if="{{citation.displayDate || citation.date}}" class="reference-date">{{citation.displayDate || citation.date}}</text>
+    </view>
   </view>
 </template>
 <view class="agent-page">
   <view class="page-header" style="padding-top:{{capsuleBottom}}px">
     <view class="agent-header">
-      <view class="agent-back" bindtap="onBack">←</view>
+      <view class="agent-back" bindtap="onBack" aria-role="button" aria-label="返回">
+        <image class="agent-back-icon" src="/images/intel/detail-back.svg" mode="aspectFit" aria-hidden="true"/>
+      </view>
       <image wx:if="{{brandLogo}}" class="agent-avatar" src="{{brandLogo}}" mode="aspectFit"/>
       <view class="agent-info" bindtap="toggleModePicker" aria-role="button">
         <text class="agent-name">问深蓝</text>
-        <text class="agent-mode">{{deepSelected ? '深度分析' : '标准快答'}} ▾</text>
+        <view class="agent-mode">
+          <text>{{deepSelected ? '深度分析' : '标准快答'}}</text>
+          <view class="mode-chevron {{showModePicker ? 'mode-chevron-open' : ''}}" aria-hidden="true"></view>
+        </view>
       </view>
       <view wx:if="{{messages.length || guide || quote}}" class="clear-btn" bindtap="clearChat"><text class="clear-text">清空</text></view>
     </view>
@@ -66,22 +86,8 @@
     <view wx:if="{{guide}}" class="offline-guide">
       <view class="msg-row msg-user"><view class="user-bubble">{{guideQuestion}}</view></view>
       <view class="msg-row msg-ai"><view class="ai-body guide-body">
-        <text class="guide-label">离线使用指南</text>
-        <view class="ai-text" user-select>
-          <block wx:for="{{guide.parts}}" wx:for-item="part" wx:key="idx">
-            <view wx:if="{{part.type === 'table'}}" class="guide-table">
-              <view class="guide-row guide-heading">
-                <text wx:for="{{part.headers}}" wx:for-item="header" wx:key="*this">{{header}}</text>
-              </view>
-              <view wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx" class="guide-row">
-                <text wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
-              </view>
-            </view>
-            <view wx:elif="{{part.type === 'break'}}" class="guide-break"></view>
-            <text wx:else>{{part.text}}</text>
-          </block>
-          <text wx:if="{{guide.typing}}" class="guide-cursor">▍</text>
-        </view>
+        <text class="offline-guide-label">离线使用指南</text>
+        <template is="reply-markdown" data="{{parts: guide.parts, selectable: true, typing: guide.typing}}"/>
       </view></view>
     </view>
     <block wx:for="{{messages}}" wx:key="id">
@@ -91,43 +97,38 @@
           <text wx:if="{{item.historicalReplay}}" class="guide-label">真实历史回答回放</text>
           <template is="reply-markdown" data="{{parts: item.parts, selectable: true}}"/>
           <view wx:if="{{item.citations.length}}" class="reply-references">
-            <view class="reference-toggle" bindtap="toggleReferences" data-id="{{item.id}}" aria-role="button">
-              <text class="reference-icon" aria-hidden="true">▤</text>
+            <view class="reference-toggle" bindtap="toggleReferences" data-id="{{item.id}}" aria-role="button" aria-expanded="{{item.referencesOpen}}">
+              <image class="reference-icon" src="./reference-document.svg" mode="aspectFit" aria-hidden="true"/>
               <text>参考资料（{{item.citations.length}}）</text>
               <view class="reference-chevron {{item.referencesOpen ? 'reference-expanded' : ''}}" aria-hidden="true"></view>
             </view>
             <view wx:if="{{item.referencesOpen}}" class="reference-content">
-              <view wx:for="{{item.intelSources}}" wx:key="id" wx:for-item="citation" class="intel-citation">
-                <text class="intel-citation-label">情报来源：</text>
-                <text class="intel-source-name" bindtap="openSource" data-id="{{citation.id}}">{{citation.name || citation.title}}</text>
-                <text wx:if="{{citation.date}}" class="intel-citation-date">{{citation.date}}</text>
+              <view wx:if="{{item.intelSources.length}}" class="reference-group">
+                <view class="reference-heading">情报来源</view>
+                <view wx:for="{{item.intelSources}}" wx:key="id" wx:for-item="citation" class="reference-row">
+                  <text class="reference-number">{{index + 1}}、</text>
+                  <text class="reference-name" bindtap="openSource" data-id="{{citation.id}}">{{citation.name || citation.title}}</text>
+                  <text wx:if="{{citation.date}}" class="reference-date">{{citation.date}}</text>
+                </view>
               </view>
-              <block wx:if="{{item.bankSources.length}}">
-                <view class="reference-heading">银行业务资料</view>
-                <view class="source-tags">
-                  <text wx:for="{{item.bankSources}}" wx:key="id" wx:for-item="citation" class="src-tag" bindtap="openKnowledge" data-message="{{item.id}}" data-id="{{citation.id}}">{{citation.title}}</text>
-                </view>
-              </block>
-              <block wx:if="{{item.partnerSources.length}}">
-                <view class="reference-heading">合作方资料</view>
-                <view class="source-tags">
-                  <text wx:for="{{item.partnerSources}}" wx:key="id" wx:for-item="citation" class="src-tag" bindtap="openKnowledge" data-message="{{item.id}}" data-id="{{citation.id}}">{{citation.title}}</text>
-                </view>
-              </block>
+              <template wx:if="{{item.bankSources.length}}" is="knowledge-references"
+                data="{{heading: '专业知识库', list: item.bankSources, messageId: item.id}}"/>
+              <template wx:if="{{item.partnerSources.length}}" is="knowledge-references"
+                data="{{heading: '合作方资料', list: item.partnerSources, messageId: item.id}}"/>
               <view wx:if="{{item.hasFormalProduct}}" class="reference-footnote">具体产品适用条件需结合企业实际情况核实。</view>
             </view>
           </view>
           <view class="agent-actions" wx:if="{{item.id}}">
             <button class="agent-action" bindtap="copyReply" data-id="{{item.id}}">
-              <view class="action-icon copy-icon" aria-hidden="true"></view><text>复制</text>
+              <image class="action-icon copy-icon" src="/images/intel/detail-copy.svg" mode="aspectFit" aria-hidden="true"/><text>复制</text>
             </button>
-            <button class="agent-action" bindtap="onFollowUp" data-id="{{item.id}}"
+            <button class="agent-action follow-action" bindtap="onFollowUp" data-id="{{item.id}}"
               disabled="{{!available || busy || (deepSelected && !deepReady) || replayMode || item.historicalReplay || item.contextVersion !== contextVersion}}">
-              <view class="action-icon dialogue-icon" aria-hidden="true"></view><text>追问</text>
+              <image class="action-icon" src="/images/intel/detail-message.svg" mode="aspectFit" aria-hidden="true"/><text>追问</text>
             </button>
             <button wx:if="{{item.sourceId}}" class="agent-action lead-action" bindtap="onLeadFromReply" data-id="{{item.id}}"
               disabled="{{!(dailyQuota ? leadReady : available && (!deepSelected || deepReady)) || busy || replayMode || item.historicalReplay || item.contextVersion !== contextVersion}}">
-              <view class="action-icon lightning-icon" aria-hidden="true"></view><text>发现商机</text>
+              <image class="action-icon" src="/images/intel/lightning.svg" mode="aspectFit" aria-hidden="true"/><text>发现商机</text>
             </button>
           </view>
           </view></view>
@@ -150,14 +151,17 @@
     </view>
     <view wx:if="{{error}}" class="agent-error">{{error}} <text wx:if="{{available && canRetry && (!deepSelected || deepReady)}}" class="src-tag" bindtap="retry">重试</text></view>
   </scroll-view>
-  <view wx:if="{{quote}}" class="quote-bar"><text class="quote-text">引用{{quote.label}}：{{quote.title}}</text><text class="quote-close" bindtap="clearQuote">×</text></view>
+  <view wx:if="{{quote}}" class="quote-bar">
+    <text class="quote-text">引用{{quote.label}}：{{quote.title}}</text>
+    <view class="quote-close" bindtap="clearQuote" aria-role="button" aria-label="关闭引用"></view>
+  </view>
   <view class="agent-compose">
     <view wx:if="{{dailyQuota}}" class="agent-notice">今日剩余 · 标准 {{dailyQuota.standard}} 次 · 深度 {{dailyQuota.deep}} 次</view>
     <view wx:elif="{{(deepSelected && !deepReady) || notice}}" class="agent-notice">{{(deepSelected && !deepReady) ? '深度分析尚未开放，可切换到标准快答。' : notice}}</view>
     <view wx:if="{{dailyQuota && !available && notice}}" class="agent-notice">{{notice}}</view>
     <view class="agent-compose-row">
       <textarea class="agent-input" maxlength="550" auto-height confirm-type="send" disabled="{{busy || !(deepSelected ? deepReady : standardReady)}}" value="{{draft}}"
-        placeholder="{{(deepSelected ? deepReady : standardReady) ? '输入科创金融问题' : dailyQuota && (deepSelected ? dailyQuota.deep === 0 : dailyQuota.standard === 0) ? '今日所选档位次数已用完' : '业务问答暂不可用'}}" bindinput="onInput" bindconfirm="sendMessage"/>
+        placeholder-style="color:#687581" placeholder="{{(deepSelected ? deepReady : standardReady) ? '输入科创金融问题' : dailyQuota && (deepSelected ? dailyQuota.deep === 0 : dailyQuota.standard === 0) ? '今日所选档位次数已用完' : '业务问答暂不可用'}}" bindinput="onInput" bindconfirm="sendMessage"/>
       <button wx:if="{{busy}}" class="agent-send" bindtap="cancel">取消</button>
       <button wx:else class="agent-send" disabled="{{!(deepSelected ? deepReady : standardReady) || !draft}}" bindtap="sendMessage">发送</button>
     </view>

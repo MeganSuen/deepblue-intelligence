@@ -123,6 +123,11 @@ test('mobile admin alone can demote and reflow approved briefs, while global rej
     assert.deepEqual(denied, { status: 403, error: 'OPERATOR_ACCESS_REQUIRED' });
   }
   assert.equal((await post('reader', 'business', { operation: 'getStats', session: readerSession })).status, 200);
+  for (const [operation, result] of [['browsingStats', { readCount: 0, favCount: 0 }], ['listReading', []]]) {
+    const response = await post('reader', 'business', { operation, session: readerSession });
+    assert.deepEqual(response, { status: 200, result });
+    assert.equal((await post('reader', 'business', { operation, session })).status, 401);
+  }
   assert.deepEqual((await call('getMonitorData')).result, { logs: [], latestStatus: 'empty' });
   const { 0: demoted, 1: removed } = document.featured.政策;
   const next = document.pool.政策[5];

@@ -13,13 +13,14 @@ const categories = [
 
 Page({
   data: {
+    industryDisplayNames: util.industryDisplayNames,
     cloudMessage: api.mobileDataMessage(),
     historical: api.historical, title: config.title, todayDate: api.date, capsuleBottom: 64, headerHeight: 112, scrollHeight: 480,
     brandLogo: util.legacyImage(api.historical, 'dolphin-smile.png'),
     emptyImage: util.legacyImage(api.historical, 'dolphin-hello.png'), operator: false,
     homeBriefBackground: util.legacyImage(api.historical, 'bg-1.jpg'),
     cities: config.cities, roles: config.roles, currentCity: '全国', currentRole: config.roles[0],
-    categories, activeCategory: '全部', hasUnreadIntel: false, agentAvailable: false,
+    categories, activeCategory: '全部', hasUnreadIntel: false,
     hotspots: [], activeHotspot: '', showThemeMenu: false, themeMenuTop: 112, searchText: '', intelList: [],
     currentPage: 1, totalPages: 1, jumpPage: '', filterFixed: false, isCollapsed: false,
     refreshing: false, listLoading: false, listError: '', briefVM: null, showDetail: false, detailItem: null, detailAnimClass: '',
@@ -36,10 +37,10 @@ Page({
     const cloudMessage = api.mobileDataMessage();
     this.setData({ cloudMessage });
     if (cloudMessage) return;
-    util.syncAgent(this);
     this.syncPreferences();
     const date = api.briefDate();
-    this.setData({ operator: api.operatorMode(), todayDate: date, briefVM: util.briefView(api.brief(date), {}, api.historical) });
+    this.setData({ operator: api.operatorMode(), todayDate: date, briefVM: util.briefView(api.brief(date), {}, api.historical) },
+      () => this.measureSticky());
     if (this.data.detailItem && !api.intelAvailable(this.data.detailItem._id)) this.closeDetail();
     util.syncDetailFavorite(this);
     const pending = api.consumeIntelSelection();
@@ -57,7 +58,10 @@ Page({
   },
 
   onReady() { this.measureSticky(); },
-  onResize() { this.measureSticky(); },
+  onResize() {
+    const { capsuleBottom } = util.metrics();
+    this.setData({ capsuleBottom }, () => this.measureSticky());
+  },
   onUnload() {
     this.listRequest = (this.listRequest || 0) + 1;
     if (this.searchTimer) clearTimeout(this.searchTimer);
@@ -69,11 +73,11 @@ Page({
     query.select('.top-zone').boundingClientRect();
     query.exec(results => {
       const [header, top] = results || [];
-      if (!header || !top || header.bottom <= 0 || top.height <= 0) return;
-      this.topZoneHeight = top.height;
+      if (!header || header.bottom <= 0) return;
+      this.topZoneHeight = top?.height || 0;
       this.setData({ headerHeight: header.bottom,
         scrollHeight: Math.max(0, wx.getWindowInfo().windowHeight - header.bottom),
-        filterFixed: (this.lastScroll || 0) >= top.height });
+        filterFixed: this.topZoneHeight > 0 && (this.lastScroll || 0) >= this.topZoneHeight });
     });
   },
 
@@ -160,7 +164,21 @@ Page({
     this.setData({ showThemeMenu: !this.data.showThemeMenu,
       themeMenuTop: Number.isFinite(y) && y > 0 ? Math.min(y + 12, this.data.headerHeight + this.data.scrollHeight - 120) : this.data.headerHeight });
   },
-  closeHotspotMenu() { this.setData({ showThemeMenu: false }); },
+  onHotspotBackdropTap(event) {
+    const { x, y } = event.detail || {};
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return this.setData({ showThemeMenu: false });
+    const controls = this.data.filterFixed ? '.freeze-fixed' : '.main-scroll';
+    const query = wx.createSelectorQuery().in(this);
+    query.select(controls + ' .ask-capsule').boundingClientRect();
+    query.exec(([ask]) => {
+      if (!this.data.showThemeMenu) return;
+      // 问深蓝仍是有效入口，其余遮罩区域维持点按关闭。
+      if (ask && x >= ask.left && x < ask.right && y >= Math.max(ask.top, this.data.headerHeight) && y < ask.bottom) {
+        return this.onAgentEntry();
+      }
+      this.setData({ showThemeMenu: false });
+    });
+  },
   onHotspotTap(event) {
     const industry = event.currentTarget.dataset.industry;
     if (!this.data.hotspots.some(item => item.industry === industry)) return;
@@ -178,7 +196,10 @@ Page({
   },
 
   onBriefTap() { api.navigate('brief'); },
-  onAgentEntry() { api.navigate('agent'); },
+  onAgentEntry() {
+    if (this.data.showThemeMenu) this.setData({ showThemeMenu: false });
+    return util.action(() => api.navigate('agent'));
+  },
   onDetailAsk: util.askIntel,
   onLinkedLeadTap: util.openIntelLead,
   onReviewIntel() {

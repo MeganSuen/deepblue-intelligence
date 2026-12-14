@@ -9,7 +9,6 @@
     "pages/profile/profile",
     "pages/review/review",
     "pages/favorites/favorites",
-    "pages/about/about",
     "pages/monitor/monitor"
   ],
   "window": {
@@ -19,8 +18,8 @@
     "navigationBarTitleText": "深蓝智研"
   },
   "tabBar": {
-    "color": "#999999",
-    "selectedColor": "#0F2A4A",
+    "color": "#788591",
+    "selectedColor": "#173D5E",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "white",
     "list": [

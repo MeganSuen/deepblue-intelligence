@@ -6,7 +6,7 @@ const { archiveModule } = require('../../miniprogram/utils/dataset-fingerprint')
 const { digestPattern, hash, inside, parse, readBounded, requireCondition: check } = require('../simbank/release.cjs');
 
 const readOps = new Set(['settings', 'regionChoices', 'industryThemes', 'listIntel', 'intelPage', 'intelAvailable', 'intelCopy',
-  'listFavorites', 'isFavorite', 'getStats', 'hasUnreadIntel', 'brief', 'briefSources', 'briefDate', 'marketingReady',
+  'listFavorites', 'listReading', 'browsingStats', 'isFavorite', 'getStats', 'hasUnreadIntel', 'brief', 'briefSources', 'briefDate', 'marketingReady',
   'listLeads', 'getLead', 'leadMatch', 'pendingLeadIntelIds', 'reviewList', 'reviewDetail', 'listTodos', 'getTodo']);
 const writeOps = new Set(['saveSettings', 'completeWelcome', 'toggleFavorite', 'selectBriefDate', 'editLead', 'adoptLead', 'ignoreLead',
   'saveTodo', 'completeTodo', 'deleteTodo', 'submitReview', 'excludeTheme']);

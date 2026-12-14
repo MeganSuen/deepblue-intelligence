@@ -1,13 +1,20 @@
 <view class="src-page">
-  <view class="src-topbar" style="padding-top:{{statusBarHeight}}px">
-    <view class="src-bar" style="height:{{barHeight}}px">
-      <view class="src-back" bindtap="onBack">‹ 返回简报</view>
+  <view class="src-masthead">
+    <view wx:if="{{headerPhoto}}" class="src-scenery" aria-hidden="true">
+      <image class="src-scenery-image" src="{{headerPhoto}}" mode="aspectFill" />
     </view>
-  </view>
-
-  <view class="src-head">
-    <view class="src-ttl">{{cat}} · 来源情报</view>
-    <view class="src-sub">{{sourceDate}} · {{list.length}} 条精选来源</view>
+    <view class="src-topbar" style="padding-top:{{statusBarHeight}}px">
+      <view class="src-bar" style="height:{{barHeight}}px">
+        <view class="src-back" bindtap="onBack" aria-role="button" aria-label="返回简报">
+          <image class="src-back-icon" src="/images/intel/detail-back.svg" mode="aspectFit" aria-hidden="true" />
+          <text>返回简报</text>
+        </view>
+      </view>
+    </view>
+    <view class="src-head">
+      <view class="src-ttl">{{cat}} · 来源情报</view>
+      <view class="src-sub">{{sourceDate}} · {{list.length}} 条精选来源</view>
+    </view>
   </view>
 
   <view class="src-body">
@@ -18,10 +25,9 @@
           wx:for="{{list}}" wx:key="_id"
           data-id="{{item._id}}" bindtap="onIntelTap">
 
-          <view class="bar {{item.importance === 'important' ? 'bar-red' : 'bar-blue'}}"></view>
           <view class="card-body">
             <view class="card-top">
-              <view class="dot {{item.importance === 'important' ? 'dot-red' : 'dot-blue'}}"></view>
+              <view wx:if="{{item.importance === 'important'}}" class="dot-red"></view>
               <view class="tag {{item.categoryStyle}}">{{item.category}}</view>
               <text wx:if="{{item.isNational}}" class="geo-tag">全国</text>
             </view>
@@ -35,8 +41,14 @@
               </view>
               <view class="actions">
                 <text wx:if="{{briefOperator}}" class="review-detail-link" data-id="{{item._id}}" catchtap="onDemoteBrief">仅从简报降级</text>
-                <text class="favorite-control {{item.isFavorited ? 'star-on' : 'star-off'}}" data-id="{{item._id}}" catchtap="onFavoriteTap" aria-label="{{item.isFavorited ? '取消收藏' : '收藏'}}">{{item.isFavorited ? '★' : '☆'}}</text>
-                <text class="lightning" data-id="{{item._id}}" catchtap="onLinkedLeadTap" aria-role="button" aria-label="营销线索">⚡︎</text>
+                <view class="favorite-control" data-id="{{item._id}}" catchtap="onFavoriteTap"
+                  aria-role="button" aria-label="{{item.isFavorited ? '取消收藏' : '收藏'}}">
+                  <image wx:if="{{item.isFavorited}}" class="card-action-icon" src="/images/intel/star-filled.svg" mode="aspectFit" />
+                  <image wx:else class="card-action-icon" src="/images/intel/star.svg" mode="aspectFit" />
+                </view>
+                <view class="lightning" data-id="{{item._id}}" catchtap="onLinkedLeadTap" aria-role="button" aria-label="营销商机">
+                  <image class="card-action-icon" src="/images/intel/lightning.svg" mode="aspectFit" />
+                </view>
               </view>
             </view>
           </view>

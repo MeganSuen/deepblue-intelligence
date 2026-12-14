@@ -22,7 +22,7 @@ const tokenFormat = /^[a-f0-9]{64}$/;
 const forbiddenFields = /^(?:file|path|identity|operator|admin|roleOverride|credentials|dataset)$/i;
 const mobileRoutes = new Set(['/login', '/session', '/business', '/probe', '/sync', '/start', '/poll', '/cancel', '/confirm']);
 const mobileBusiness = new Set(['bootstrap', 'bootstrapPaged', 'events', 'intelPage', 'intelDetail', 'intelCopy',
-  'listFavorites', 'getStats', 'saveSettings', 'completeWelcome', 'toggleFavorite', 'selectBriefDate', 'operationalRevision',
+  'listFavorites', 'listReading', 'browsingStats', 'getStats', 'saveSettings', 'completeWelcome', 'toggleFavorite', 'selectBriefDate', 'operationalRevision',
   'editLead', 'adoptLead', 'ignoreLead', 'saveTodo', 'completeTodo', 'deleteTodo', 'reviewList', 'reviewDetail', 'submitReview',
   'excludeTheme', 'getMonitorData', 'briefDemote', 'briefRecompute', 'leadReceipt']);
 const reviewOperations = new Set(['reviewList', 'reviewDetail', 'submitReview', 'briefDemote', 'briefRecompute', 'excludeTheme', 'getMonitorData']);

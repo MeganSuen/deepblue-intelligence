@@ -1,11 +1,19 @@
 <view wx:if="{{showDetail}}" class="detail-mask" bindtap="closeDetail" catchtouchmove="preventTouchMove"></view>
-  <view wx:if="{{showDetail}}" class="detail-panel {{detailAnimClass}}">
+  <view wx:if="{{showDetail}}" class="detail-panel {{detailAnimClass}} {{detailItem.importance === 'important' ? 'detail-important' : ''}}">
     <view class="detail-header">
-      <view class="detail-back" bindtap="closeDetail"><text>←</text></view>
+      <view class="detail-back" bindtap="closeDetail" aria-role="button" aria-label="返回">
+        <image class="detail-icon" src="/images/intel/detail-back.svg" mode="aspectFit" />
+      </view>
       <view class="detail-actions">
-        <text class="favorite-control {{detailItem.isFavorited ? 'star-on' : 'star-off'}}" data-id="{{detailItem._id}}" catchtap="onFavoriteTap" aria-label="{{detailItem.isFavorited ? '取消收藏' : '收藏'}}">{{detailItem.isFavorited ? '★' : '☆'}}</text>
-        <text class="lightning" data-id="{{detailItem._id}}" catchtap="onLinkedLeadTap"
-          aria-role="button" aria-label="{{detailHasLead ? '查看已有营销线索' : '发现营销线索'}}">⚡︎</text>
+        <view class="favorite-control" data-id="{{detailItem._id}}" catchtap="onFavoriteTap"
+          aria-role="button" aria-label="{{detailItem.isFavorited ? '取消收藏' : '收藏'}}">
+          <image wx:if="{{detailItem.isFavorited}}" class="detail-icon" src="/images/intel/star-filled.svg" mode="aspectFit" />
+          <image wx:else class="detail-icon" src="/images/intel/star.svg" mode="aspectFit" />
+        </view>
+        <view class="lightning" data-id="{{detailItem._id}}" catchtap="onLinkedLeadTap"
+          aria-role="button" aria-label="{{detailHasLead ? '查看已有营销商机' : '发现营销商机'}}">
+          <image class="detail-icon" src="/images/intel/lightning.svg" mode="aspectFit" />
+        </view>
         <text wx:if="{{operator}}" class="review-detail-link" bindtap="onReviewIntel">人工复核 ›</text>
       </view>
     </view>
@@ -17,7 +25,7 @@
           <text class="detail-time-source">{{detailItem.source}}</text>
           <text class="detail-time-date">{{detailItem.timeText}}</text>
         </view>
-        <view class="archive-detail">
+        <view wx:if="{{detailItem.subjectCompany || detailItem.district || detailItem.park || detailItem.chainHits.length || detailItem.sasacHits.length}}" class="archive-detail">
           <view wx:if="{{detailItem.subjectCompany}}">企业主体 · {{detailItem.subjectCompany}}</view>
           <view wx:if="{{detailItem.district || detailItem.park}}">{{detailItem.city}} {{detailItem.district}} {{detailItem.park}}</view>
           <view wx:if="{{detailItem.chainHits.length || detailItem.sasacHits.length}}" class="archive-associations">
@@ -29,26 +37,7 @@
         <view class="detail-content detail-md" user-select>
           <block wx:if="{{detailParts.length > 0}}">
             <block wx:for="{{detailParts}}" wx:for-item="part" wx:key="idx">
-              <view wx:if="{{part.type === 'paragraph'}}" class="md-paragraph">
-                <text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : 'md-text'}}">{{seg.text}}</text>
-              </view>
-              <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
-              <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item"><text class="md-bullet">{{part.prefix}}</text><view class="md-list-text"><text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text></view></view>
-              <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
-              <scroll-view wx:elif="{{part.type === 'table'}}" scroll-x class="md-table-scroll">
-                <view class="md-table" style="min-width: {{part.headers.length * 112}}rpx">
-                  <view class="md-thead">
-                    <view class="md-tr">
-                      <text class="md-th" wx:for="{{part.headers}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
-                    </view>
-                  </view>
-                  <view class="md-tbody">
-                    <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
-                      <text class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
-                    </view>
-                  </view>
-                </view>
-              </scroll-view>
+              <include src="./detail-markdown-part.wxml" />
             </block>
           </block>
           <text wx:else class="detail-text">{{detailItem.detail || detailItem.summary}}</text>
@@ -60,34 +49,24 @@
           </view>
           <view class="ai-analysis-body">
             <block wx:for="{{detailAiParts}}" wx:for-item="part" wx:key="idx">
-              <view wx:if="{{part.type === 'paragraph'}}" class="md-paragraph">
-                <text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : 'md-text'}}">{{seg.text}}</text>
-              </view>
-              <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
-              <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item"><text class="md-bullet">{{part.prefix}}</text><view class="md-list-text"><text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text></view></view>
-              <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
-              <scroll-view wx:elif="{{part.type === 'table'}}" scroll-x class="md-table-scroll">
-                <view class="md-table" style="min-width: {{part.headers.length * 112}}rpx">
-                  <view class="md-thead">
-                    <view class="md-tr">
-                      <text class="md-th" wx:for="{{part.headers}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
-                    </view>
-                  </view>
-                  <view class="md-tbody">
-                    <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
-                      <text class="md-td" wx:for="{{row.cells}}" wx:for-item="cell" wx:key="*this">{{cell}}</text>
-                    </view>
-                  </view>
-                </view>
-              </scroll-view>
+              <include src="./detail-markdown-part.wxml" />
             </block>
           </view>
         </view>
       </view>
     </scroll-view>
     <view class="detail-tools">
-      <view class="dt-btn" data-id="{{detailItem._id}}" data-kind="content" bindtap="onCopyIntel"><text>📋 复制全文</text></view>
-      <view wx:if="{{historical}}" class="dt-btn" data-id="{{detailItem._id}}" bindtap="onDetailAsk"><text>💬 向深蓝提问</text></view>
-      <view wx:if="{{detailItem.originalUrl}}" class="dt-btn" data-id="{{detailItem._id}}" data-kind="source" bindtap="onCopyIntel"><text>📎 复制原文链接</text></view>
+      <view class="dt-btn" data-id="{{detailItem._id}}" data-kind="content" bindtap="onCopyIntel">
+        <image class="detail-tool-icon" src="/images/intel/detail-copy.svg" mode="aspectFit" />
+        <text>复制全文</text>
+      </view>
+      <view wx:if="{{historical}}" class="dt-btn" data-id="{{detailItem._id}}" bindtap="onDetailAsk">
+        <image class="detail-tool-icon" src="/images/intel/detail-message.svg" mode="aspectFit" />
+        <text>向深蓝提问</text>
+      </view>
+      <view wx:if="{{detailItem.originalUrl}}" class="dt-btn" data-id="{{detailItem._id}}" data-kind="source" bindtap="onCopyIntel">
+        <image class="detail-tool-icon" src="/images/intel/detail-link.svg" mode="aspectFit" />
+        <text>复制原文链接</text>
+      </view>
     </view>
   </view>

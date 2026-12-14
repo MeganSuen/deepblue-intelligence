@@ -179,8 +179,9 @@ test('first-read timestamps and current favorites are account-specific across re
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'account-rollup-test-'));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   const cases = ['first', 'second'].map(_id => ({
-    _id, admission: 'APPROVED_PRIVATE', title: '合成情报', city: '全国', category: '政策',
-    publishDate: '2026-01-01', industries: [], sources: []
+    _id, admission: 'APPROVED_PRIVATE', title: '合成情报 ' + _id, city: '全国', category: '政策',
+    publishDate: '2026-01-01', industries: [], sources: [{ name: '样本通讯 ' + _id }],
+    summary: '摘要 ' + _id, detail: '正文片段 ' + _id
   }));
   const history = { digest: 'f'.repeat(64), data: { dataset: { mode: 'HISTORICAL', date: '2026-01-01',
     industryTags: [], briefs: {}, intel: cases }, operations: { priority: {}, themes: [] } } };
@@ -199,6 +200,15 @@ test('first-read timestamps and current favorites are account-specific across re
   call('intelDetail', { id: 'first' });
   call('intelDetail', { id: 'second' });
   assert.deepEqual(counts(), { readCount: 2, favCount: 1 });
+  const reading = search => call('listReading', { search });
+  assert.deepEqual(reading().map(row => row._id), ['second', 'first']);
+  assert.equal(reading()[0].isFavorited, false);
+  assert.equal(reading()[1].isFavorited, true);
+  assert.equal(reading()[0].detail, undefined);
+  for (const query of ['合成情报 SECOND', '正文片段 second', '样本通讯 second']) {
+    assert.deepEqual(reading(query).map(row => row._id), ['second']);
+  }
+  assert.deepEqual(call('browsingStats', {}), { readCount: reading().length, favCount: 1 });
   now++;
   assert.deepEqual(counts(), { readCount: 1, favCount: 1 });
   store.close();
@@ -208,6 +218,15 @@ test('first-read timestamps and current favorites are account-specific across re
   assert.deepEqual(counts(), { readCount: 1, favCount: 0 });
   assert.equal(call('previewEvents', {}).filter(row => row.operation === 'intelDetail').length, 2);
   assert.deepEqual(other.dispatch({ operation: 'getStats' }), { readCount: 0, favCount: 0 });
+  assert.deepEqual(other.dispatch({ operation: 'browsingStats' }), { readCount: 0, favCount: 0 });
+  assert.deepEqual(other.dispatch({ operation: 'listReading' }), []);
+  assert.deepEqual(reading().map(row => row._id), ['second']);
+  const review = call('reviewDetail', { id: 'second', status: 'pending' });
+  call('submitReview', { id: 'second', expectedState: 'pending', transition: 'rejected',
+    rejectReasons: ['LOW_QUALITY'], session: review.session }, 'rollup-reject-second');
+  assert.deepEqual(reading(), []);
+  assert.deepEqual(call('browsingStats', {}), { readCount: 0, favCount: 0 });
+  assert.equal(counts().readCount, 1);
 });
 
 test('the operator reads the admitted analysis sidecar while ordinary lists remain compact', t => {

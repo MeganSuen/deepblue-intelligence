@@ -94,7 +94,7 @@ page {
   justify-content: center; padding: 100rpx 48rpx;
 }
 .empty-dolphin { width: 240rpx; height: 240rpx; margin-bottom: 24rpx; }
-.empty-text { font-size: 28rpx; color: #999; text-align: center; line-height: 2; }
+.empty-text { font-size: 28rpx; color: #626f7a; text-align: center; line-height: 2; }
 
 /* ====== 海豚动画淡入淡出 ====== */
 .anim-fade { animation: fadeInOut 1.8s ease-in-out forwards; }

@@ -19,7 +19,7 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
   const historicalOperations = new Set([
     'settings', 'saveSettings', 'welcomeCompleted', 'completeWelcome', 'listIntel', 'intelPage', 'intelDetail', 'brief', 'briefSources', 'consumeIntelSelection',
     'marketingReady', 'listLeads', 'leadMatch', 'getLead', 'editLead', 'listTodos', 'adoptLead', 'ignoreLead', 'getTodo', 'saveTodo', 'completeTodo', 'deleteTodo',
-    'intelAvailable', 'listFavorites', 'isFavorite', 'toggleFavorite', 'getStats', 'excludeTheme',
+    'intelAvailable', 'listFavorites', 'listReading', 'browsingStats', 'isFavorite', 'toggleFavorite', 'getStats', 'excludeTheme',
     'intelCopy', 'regionChoices', 'industryThemes', 'priorityIndustries',
     'hasUnreadIntel', 'pendingLeadIntelIds', 'consumeLeadIntelSelection',
     'consumeAgentIntel', 'consumeAgentLead', 'agentIntelQuote', 'storeAgentLead',
@@ -30,7 +30,7 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
   const leadFields = ['title', 'remark', 'actionPlan', 'urgency'];
   const reviewOperations = new Set(['reviewList', 'reviewDetail', 'submitReview', 'excludeTheme']);
   const tabs = Object.freeze({ intel: '/pages/intel/intel', marketing: '/pages/marketing/marketing', profile: '/pages/profile/profile' });
-  const pages = Object.freeze({ brief: '/pages/brief/brief', favorites: '/pages/favorites/favorites', about: '/pages/about/about' });
+  const pages = Object.freeze({ brief: '/pages/brief/brief', favorites: '/pages/favorites/favorites' });
   let state;
   let reviewSession = 0;
 
@@ -230,14 +230,14 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
   function availableLead(id) {
     const lead = row(state.leads, id);
     if (lead.sourceInvalidated || (historical && !state.intel.some(item => item._id === lead.sourceIntelId))) {
-      refuse('此线索来源已剔除');
+      refuse('此商机来源已剔除');
     }
     return lead;
   }
 
   function pendingLead(id) {
     const lead = availableLead(id);
-    if (lead.status !== 'pending') refuse(historical ? '此历史线索已处理' : '此商机样例已处理');
+    if (lead.status !== 'pending') refuse(historical ? '此历史商机已处理' : '此商机样例已处理');
     return lead;
   }
 
@@ -256,6 +256,19 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
   function matchesSearch(item, query) {
     return [item.title, item.summary, ...item.industries, item.subjectCompany, item.district, item.park,
       item.source, ...(item.sources || []).map(source => source.name)].join(' ').toLowerCase().includes(query);
+  }
+
+  function recentReads() {
+    const now = clock().getTime();
+    const weekAgo = now - 7 * 86400000;
+    return [...state.read].filter(([, at]) => at >= weekAgo && at <= now);
+  }
+
+  function browsingRows(ids, search) {
+    const visible = new Map(state.intel.map(item => [item._id, item]));
+    const query = clean(search, 100).toLowerCase();
+    return ids.map(id => visible.get(id)).filter(item => item &&
+      (!query || matchesSearch(item, query) || (item.detail || '').toLowerCase().includes(query)));
   }
 
   function viewIntel(item) {
@@ -361,20 +374,25 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
     },
     intelAvailable: ({ id }) => state.intel.some(item => item._id === id),
     listFavorites({ search = '' }) {
-      const query = clean(search, 100).toLowerCase();
-      const visible = new Map(state.intel.map(item => [item._id, item]));
-      return [...state.favorites].reverse().map(id => visible.get(id))
-        .filter(item => item && (!query || (matchesSearch(item, query) || (item.detail || '').toLowerCase().includes(query))))
-        .map(viewIntel);
+      return browsingRows([...state.favorites].reverse(), search).map(viewIntel);
+    },
+    listReading({ search = '' }) {
+      const newest = recentReads().sort(([, a], [, b]) => b - a);
+      return browsingRows(newest.map(([id]) => id), search)
+        .map(({ _id, category, city, importance, title, summary, source, publishDate }) => ({
+          _id, category, city, importance, title, summary, source, publishDate,
+          isRead: true, isFavorited: state.favorites.has(_id)
+        }));
+    },
+    browsingStats() {
+      return {
+        readCount: browsingRows(recentReads().map(([id]) => id), '').length,
+        favCount: browsingRows([...state.favorites], '').length
+      };
     },
     isFavorite: ({ id }) => state.favorites.has(id),
     getStats() {
-      const now = clock().getTime();
-      const weekAgo = now - 7 * 86400000;
-      return {
-        readCount: [...state.read.values()].filter(at => at >= weekAgo && at <= now).length,
-        favCount: state.favorites.size
-      };
+      return { readCount: recentReads().length, favCount: state.favorites.size };
     },
     toggleFavorite({ id }) {
       row(state.intel, id);
@@ -445,11 +463,11 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
       const id = state.pendingAgentLead;
       state.pendingAgentLead = null;
       const lead = state.leads.find(item => item._id === id && item.status === 'pending' && !item.sourceInvalidated);
-      return lead ? { leadId: id, _id: lead.sourceIntelId, title: lead.title, label: '营销线索' } : null;
+      return lead ? { leadId: id, _id: lead.sourceIntelId, title: lead.title, label: '营销商机' } : null;
     },
     storeAgentLead(lead) {
       if (!historical || !agent.takeConfirmation(lead) || !/^live-[a-f0-9]{64}$/.test(lead._id) ||
-          lead.knowledge?.package_id !== 'shanghai-tech-bank') refuse('此线索未通过本地确认');
+          lead.knowledge?.package_id !== 'shanghai-tech-bank') refuse('此商机未通过本地确认');
       row(state.intel, lead.sourceIntelId);
       const same = state.leads.some(item => item._id === lead._id || item.sourceIntelId === lead.sourceIntelId);
       if (same) return;
@@ -577,6 +595,9 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
     }
     if (typeof page === 'string' && selection === undefined && date === undefined &&
         Object.prototype.hasOwnProperty.call(pages, page)) return wx.navigateTo({ url: pages[page] });
+    if (page === 'favorites' && selection === 'reading' && date === undefined) {
+      return wx.navigateTo({ url: pages.favorites + '?mode=reading' });
+    }
     if (page === 'review' && date === undefined) {
       requireOperator();
       const query = selection === undefined ? '' : '?id=' + encodeURIComponent(row(state.intel, selection)._id);
@@ -602,7 +623,7 @@ function createBusiness({ dataset, agent, storedEnrichment, storedLegacyMarketin
     }
     if (page === 'intel') state.pendingIntel = selection === undefined ? null : row(state.intel, selection)._id;
     if (page === 'marketing') {
-      if (selection !== undefined && !pendingLeadIntelIds().includes(selection)) refuse('暂无可查看的关联营销线索');
+      if (selection !== undefined && !pendingLeadIntelIds().includes(selection)) refuse('暂无可查看的关联营销商机');
       state.pendingLeadIntel = selection ?? null;
     }
     return wx.switchTab({ url: tabs[page] });

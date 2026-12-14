@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 270" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="far">
+      <stop stop-color="#238bcd" stop-opacity=".12"/>
+      <stop offset=".22" stop-color="#238bcd" stop-opacity=".55"/>
+      <stop offset=".47" stop-color="#0d64a7" stop-opacity=".20"/>
+      <stop offset=".73" stop-color="#338fc5" stop-opacity=".44"/>
+      <stop offset="1" stop-color="#3188c4" stop-opacity=".22"/>
+    </linearGradient>
+    <linearGradient id="flow">
+      <stop stop-color="#135e93" stop-opacity=".08"/>
+      <stop offset=".19" stop-color="#1d8ed4" stop-opacity=".28"/>
+      <stop offset=".43" stop-color="#53bff9" stop-opacity=".54"/>
+      <stop offset=".65" stop-color="#2e9be3" stop-opacity=".26"/>
+      <stop offset=".84" stop-color="#57bdf5" stop-opacity=".57"/>
+      <stop offset="1" stop-color="#246ea8" stop-opacity=".32"/>
+    </linearGradient>
+    <linearGradient id="middle">
+      <stop stop-color="#1670a9" stop-opacity=".16"/>
+      <stop offset=".22" stop-color="#3283b6" stop-opacity=".15"/>
+      <stop offset=".41" stop-color="#7ed9ff" stop-opacity=".80"/>
+      <stop offset=".57" stop-color="#399bda" stop-opacity=".38"/>
+      <stop offset=".81" stop-color="#8fddff" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#3ba3e4" stop-opacity=".43"/>
+    </linearGradient>
+    <linearGradient id="surface">
+      <stop stop-color="#146eab" stop-opacity=".14"/>
+      <stop offset=".25" stop-color="#52b3eb" stop-opacity=".45"/>
+      <stop offset=".55" stop-color="#59c8ff" stop-opacity=".67"/>
+      <stop offset=".76" stop-color="#42a9e8" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#2f95d3" stop-opacity=".09"/>
+    </linearGradient>
+    <linearGradient id="crest">
+      <stop stop-color="#3089c2" stop-opacity=".2"/>
+      <stop offset=".11" stop-color="#329ee1" stop-opacity=".51"/>
+      <stop offset=".21" stop-color="#8cdbff" stop-opacity=".84"/>
+      <stop offset=".34" stop-color="#458fd1" stop-opacity=".30"/>
+      <stop offset=".51" stop-color="#4dafe3" stop-opacity=".23"/>
+      <stop offset=".72" stop-color="#368ec6" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#4ba9e4" stop-opacity=".44"/>
+    </linearGradient>
+    <filter id="wash" x="-.15" y="-.65" width="1.3" height="2.3">
+      <feGaussianBlur stdDeviation="5.4"/>
+    </filter>
+    <filter id="sheen" x="-.15" y="-.6" width="1.3" height="2.2">
+      <feGaussianBlur stdDeviation="1.8"/>
+    </filter>
+  </defs>
+
+  <!-- Far crest rises from the left. Its lower edge dissipates into the water. -->
+  <path d="M-12 89C65 24 143 1 212 30C279 52 322 102 421 123C541 151 643 122 762 81L762 107C649 151 552 160 415 142C308 127 275 82 195 49C107 15 35 77-12 121Z"
+        fill="url(#far)" filter="url(#wash)"/>
+  <path d="M-8 84C62 27 136 -1 212 27C281 52 314 107 421 124C529 146 672 124 758 80"
+        fill="none" stroke="url(#crest)" stroke-width="1.35"/>
+  <path d="M-12 100C86 38 143 9 210 31C271 49 329 120 426 129C531 143 673 135 758 85"
+        fill="none" stroke="url(#crest)" stroke-width=".75" opacity=".82"/>
+  <path d="M-12 127C68 70 133 39 189 44S285 76 315 91S395 131 464 132"
+        fill="none" stroke="url(#crest)" stroke-width=".8" opacity=".60"/>
+
+  <!-- Middle stream folds at the tail and meets the waterline under the skyline. -->
+  <path d="M-10 127C65 120 117 105 164 91C250 65 266 93 327 124C402 167 470 151 529 137C600 120 689 131 762 74L762 109C688 149 623 137 549 155C466 175 397 185 325 151C257 119 225 93 166 105C108 116 60 144-10 138Z"
+        fill="url(#flow)" filter="url(#wash)"/>
+  <path d="M-8 127C55 124 112 106 166 93C242 71 269 90 333 128C397 166 469 151 529 137C596 122 688 127 758 77"
+        fill="none" stroke="url(#middle)" stroke-width="7" filter="url(#sheen)" opacity=".8"/>
+  <path d="M-8 127C55 124 112 106 166 93C242 71 269 90 333 128C397 166 469 151 529 137C596 122 688 127 758 77"
+        fill="none" stroke="url(#middle)" stroke-width="1.45"/>
+  <path d="M-8 138C62 136 115 110 181 97C259 82 282 110 348 140C419 172 486 156 550 143C611 131 684 134 758 86"
+        fill="none" stroke="url(#middle)" stroke-width=".85" opacity=".66"/>
+  <path d="M-9 157C70 146 114 122 173 114C242 101 280 119 332 142C398 172 489 166 557 152C636 135 692 138 757 96"
+        fill="none" stroke="url(#surface)" stroke-width=".8" opacity=".69"/>
+
+  <!-- Foreground turns back under the title, with a softer open edge. -->
+  <path d="M-14 183C84 121 159 141 231 143C302 143 357 108 422 131C505 159 558 147 615 142C668 137 710 144 765 145L765 175C690 161 656 151 614 159C564 167 513 183 429 155C351 130 303 163 235 159C158 150 89 149-14 198Z"
+        fill="url(#flow)" filter="url(#wash)" opacity=".55"/>
+  <path d="M-8 183C76 135 154 140 232 144C306 147 356 110 423 132C505 159 554 153 615 142C671 133 713 142 758 143"
+        fill="none" stroke="url(#surface)" stroke-width="6" filter="url(#sheen)" opacity=".85"/>
+  <path d="M-8 183C76 135 154 140 232 144C306 147 356 110 423 132C505 159 554 153 615 142C671 133 713 142 758 143"
+        fill="none" stroke="url(#surface)" stroke-width="1.25"/>
+  <path d="M-8 190C82 145 163 149 232 152C316 155 361 122 422 139C501 161 548 165 625 147C671 137 715 146 758 148"
+        fill="none" stroke="url(#surface)" stroke-width=".75" opacity=".70"/>
+  <path d="M-8 208C120 152 191 167 268 170C345 173 398 149 472 168C590 197 630 180 758 256"
+        fill="none" stroke="url(#surface)" stroke-width="1" opacity=".45"/>
+  <path d="M509 173C590 185 642 164 759 238M551 179C629 165 697 197 758 215"
+        fill="none" stroke="url(#crest)" stroke-width=".8" opacity=".47"/>
+</svg>

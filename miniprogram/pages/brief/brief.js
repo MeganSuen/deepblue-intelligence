@@ -4,17 +4,44 @@ const api = require('../../utils/api');
 const config = require('../../utils/config');
 const util = require('../../utils/util');
 
+const genericTopics = new Set([...config.categories, '其他', '其它', '其他行业', '未分类', '未知', '综合', '通用', '全部', '无', '-', 'n/a']);
+
+function featuredTopics(card, sources) {
+  const briefText = (card.title + '\n' + card.summary).normalize('NFKC').toLowerCase();
+  const topics = new Map();
+  for (const source of sources) {
+    const seen = new Set();
+    for (const value of source.industries || []) {
+      if (typeof value !== 'string') continue;
+      const label = value.trim();
+      const key = label.normalize('NFKC').toLowerCase();
+      if (!key || genericTopics.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      const existing = topics.get(key);
+      if (existing) existing.count++;
+      else topics.set(key, { label, count: 1, inBrief: briefText.includes(key) });
+    }
+  }
+  return [...topics.values()]
+    .filter(topic => topic.inBrief || topic.count > 1)
+    .sort((a, b) => Number(b.inBrief) - Number(a.inBrief) || b.count - a.count)
+    .slice(0, 3)
+    .map(topic => topic.label);
+}
+
 Page({
   data: {
+    industryDisplayNames: util.industryDisplayNames,
     cloudMessage: api.mobileDataMessage(),
     historical: api.historical, statusBarHeight: 20, barHeight: 44, vm: null, role: config.roles[0], roles: config.roles, roleIndex: 0,
     dates: api.briefDates, dateIndex: api.briefDates.indexOf(api.date), operational: false, pendingRecomputes: [],
-    showDetail: false, detailAnimClass: '', dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: ''
+    showDetail: false, detailAnimClass: '', detailCategory: '', dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: ''
   },
 
   onLoad() {
     const { statusBarHeight, capsuleBottom } = util.metrics();
-    this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight });
+    this.setData({ statusBarHeight, barHeight: capsuleBottom - statusBarHeight,
+      headerPhoto: util.legacyImage(api.historical, 'bg-1.jpg') });
     this.showDate(api.briefDate());
     this.syncRole();
   },
@@ -25,8 +52,9 @@ Page({
     const operational = api.isOperationalBrief(date);
     const pendingRecomputes = operational && api.operatorMode() && api.canManageBrief(date) ?
       [...new Set([...(this.brief.reviewWithheld || []), ...(this.brief.unavailable || [])])] : [];
-    this.setData({ dateIndex: this.data.dates.indexOf(date), vm: util.briefView(this.brief, sources, api.historical),
-      operational, pendingRecomputes });
+    const vm = util.briefView(this.brief, sources, api.historical);
+    vm.cards = vm.cards.map(card => ({ ...card, topics: featuredTopics(card, sources[card.cat]) }));
+    this.setData({ dateIndex: this.data.dates.indexOf(date), vm, operational, pendingRecomputes });
   },
 
   onDateChange(event) {
@@ -46,7 +74,7 @@ Page({
   syncRole() {
     const role = api.settings().role;
     this.setData({ role, roleIndex: config.roles.indexOf(role) });
-    if (this.detailCategory) this.showCard(this.detailCategory);
+    if (this.data.detailCategory) this.showCard(this.data.detailCategory);
   },
 
   onRoleChange(event) {
@@ -61,15 +89,13 @@ Page({
     if (!this.brief || !config.categories.includes(category)) return;
     const card = api.brief(this.brief.date).synthCards[category];
     if (!card) { this.closeDetail(); return; }
-    this.detailCategory = category;
     const role = this.data.role;
-    this.setData({ showDetail: true, detailAnimClass: 'dp-slide-in',
-      dpTitle: card.title, dpParts: util.parts(card.detail), dpAiParts: util.parts(card.aiAnalysis[role]),
+    this.setData({ showDetail: true, detailAnimClass: 'detail-slide-in', detailCategory: category,
+      dpTitle: card.title, dpParts: util.detailMarkdown(card.detail || ''), dpAiParts: util.detailMarkdown(card.aiAnalysis[role] || ''),
       dpRoleNote: role + ' · AI 分析' });
   },
   closeDetail() {
-    this.detailCategory = null;
-    this.setData({ showDetail: false, dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: '' });
+    this.setData({ showDetail: false, detailCategory: '', dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: '' });
   },
   preventTouchMove() {},
   onRecompute(event) {

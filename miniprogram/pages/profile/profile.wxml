@@ -1,61 +1,45 @@
 <view class="page-container">
     <view class="page-header" style="padding-top:{{capsuleBottom}}px">
-      <view class="header-inner"><view class="header-left" bindlongpress="openOperatorPanel"><image wx:if="{{brandLogo}}" class="header-logo" src="{{brandLogo}}" mode="aspectFit" /><text class="header-title">我的设置</text></view></view>
+      <view wx:if="{{headerPhoto}}" class="profile-scenery" aria-hidden="true">
+        <image src="{{headerPhoto}}" mode="aspectFill" />
+      </view>
+      <image class="profile-current" src="/pages/welcome/currents.svg" mode="scaleToFill" aria-hidden="true" />
+      <view class="header-inner">
+        <view class="header-left" bindlongpress="openOperatorPanel">
+          <image wx:if="{{brandLogo}}" class="header-logo" src="{{brandLogo}}" mode="aspectFit" />
+          <text class="header-title">我的设置</text>
+        </view>
+      </view>
     </view>
 
-    <scroll-view scroll-y="{{!locationPicker && !showIndustryPicker}}" enhanced show-scrollbar="{{false}}" class="main-scroll" style="padding-top:{{headerHeight}}px">
-      <view class="stat-card">
-        <view class="sc-item" bindtap="openFavorites">
-          <image wx:if="{{starIcon}}" class="sc-icon" src="{{starIcon}}" mode="aspectFit" />
-          <text wx:else class="sc-symbol sc-star">☆</text>
-          <text class="sc-label">收藏列表</text>
-        </view>
-        <view class="sc-div"></view>
-        <view class="sc-item" bindtap="openAbout">
-          <image wx:if="{{aboutIcon}}" class="sc-icon" src="{{aboutIcon}}" mode="aspectFit" />
-          <text wx:else class="sc-symbol">ⓘ</text>
-          <text class="sc-label">关于说明</text>
-        </view>
-      </view>
-      <view class="setting-group">
-        <view class="setting-row">
-          <text class="sr-label">本周阅读</text><text class="sr-val">{{weekRead === null ? statsPlaceholder : weekRead + ' 条'}}</text>
-        </view>
-        <view class="setting-row">
-          <text class="sr-label">收藏数量</text><text class="sr-val">{{favoriteCount === null ? statsPlaceholder : favoriteCount + ' 条'}}</text>
-        </view>
-        <view class="setting-row">
-          <text class="sr-label">今日剩余问答</text><text class="sr-val">{{quota ? '标准 ' + quota.standard + ' · 深度 ' + quota.deep : statsPlaceholder}}</text>
-        </view>
-      </view>
+    <scroll-view scroll-y="{{!locationPicker && !showIndustryPicker}}" enhanced show-scrollbar="{{false}}" class="main-scroll">
+      <view class="sec-title">个性化设置</view>
       <view wx:if="{{cloudMessage}}" class="cloud-data-status">{{cloudMessage}}</view>
-      <block wx:else>
-      <text class="sec-title">个性化设置</text>
-      <view class="setting-group">
+      <view wx:else class="setting-group">
         <view class="setting-row" bindtap="openNickname">
           <text class="sr-label">昵称</text>
-          <view class="sr-val"><text>{{nickname || '未设置'}}</text><text class="sr-arrow">›</text></view>
+          <view class="sr-val"><text class="sr-value-text">{{nickname || '未设置'}}</text><view class="sr-arrow" aria-hidden="true" /></view>
         </view>
         <view class="setting-row" bindtap="openRole">
           <text class="sr-label">我的角色</text>
-          <view class="sr-val"><text class="sr-value-text">{{currentRole}}</text><text class="sr-arrow">›</text></view>
+          <view class="sr-val"><text class="sr-value-text">{{currentRole}}</text><view class="sr-arrow" aria-hidden="true" /></view>
         </view>
         <view class="setting-row" bindtap="openCity">
           <text class="sr-label">所在城市</text>
-          <view class="sr-val"><text class="sr-value-text">{{currentCity}}</text><text class="sr-arrow">›</text></view>
+          <view class="sr-val"><text class="sr-value-text">{{currentCity}}</text><view class="sr-arrow" aria-hidden="true" /></view>
         </view>
         <view class="setting-row" bindtap="openDistrict">
           <text class="sr-label">所在区域</text>
-          <view class="sr-val"><text class="sr-value-text">{{district || '未选择'}}</text><text class="sr-arrow">›</text></view>
+          <view class="sr-val"><text class="sr-value-text">{{district || '未选择'}}</text><view class="sr-arrow" aria-hidden="true" /></view>
         </view>
         <view class="setting-row" bindtap="openIndustry">
           <text class="sr-label">关注行业</text>
           <view class="sr-val">
             <view wx:if="{{selectedIndustries.length}}" class="industry-tags">
-              <text class="industry-mini-tag" wx:for="{{selectedIndustries}}" wx:key="*this">{{item}}</text>
+              <text class="industry-mini-tag" wx:for="{{selectedIndustries}}" wx:key="*this">{{industryDisplayNames[item] || item}}</text>
             </view>
             <text wx:else class="sr-value-text">未选择</text>
-            <text class="sr-arrow">›</text>
+            <view class="sr-arrow" aria-hidden="true" />
           </view>
         </view>
         <view class="setting-row" bindtap="openPark">
@@ -65,29 +49,53 @@
               <text class="industry-mini-tag" wx:for="{{selectedParks}}" wx:key="*this">{{item}}</text>
             </view>
             <text wx:else class="sr-value-text">未选择</text>
-            <text class="sr-arrow">›</text>
+            <view class="sr-arrow" aria-hidden="true" />
           </view>
         </view>
       </view>
-      <text wx:if="{{operator}}" class="sec-title">运营管理</text>
-      <view wx:if="{{operator}}" class="setting-group">
+      <view class="sec-title">浏览记录</view>
+      <view class="setting-group">
+        <view class="setting-row" bindtap="openReading" aria-role="button">
+          <text class="sr-label">本周阅读</text>
+          <view class="sr-val">
+            <text class="{{weekRead === null || cloudMessage ? 'sr-value-text' : 'sr-count'}}">{{weekRead === null || cloudMessage ? statsPlaceholder : weekRead + ' 条'}}</text>
+            <view class="sr-arrow" aria-hidden="true" />
+          </view>
+        </view>
+        <view class="setting-row" bindtap="openFavorites" aria-role="button">
+          <text class="sr-label">我的收藏</text>
+          <view class="sr-val">
+            <text class="{{favoriteCount === null || cloudMessage ? 'sr-value-text' : 'sr-count'}}">{{favoriteCount === null || cloudMessage ? statsPlaceholder : favoriteCount + ' 条'}}</text>
+            <view class="sr-arrow" aria-hidden="true" />
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{operator && !cloudMessage}}" class="sec-title">运营管理</view>
+      <view wx:if="{{operator && !cloudMessage}}" class="setting-group">
         <view wx:if="{{priorityIndustries.length}}" class="setting-row" style="display:block">
           <text class="sr-label">历史重点产业权重</text>
           <view class="priority-note">影响情报推荐，同条情报仅取最高权重。</view>
           <view class="priority-tags">
-            <text wx:for="{{priorityIndustries}}" wx:key="industry" class="industry-mini-tag">{{item.industry}} +{{item.weight}}</text>
+            <text wx:for="{{priorityIndustries}}" wx:key="industry" class="industry-mini-tag">{{industryDisplayNames[item.industry] || item.industry}} +{{item.weight}}</text>
           </view>
         </view>
         <view class="setting-row" bindtap="openReview">
           <text class="sr-label">人工情报复核</text>
-          <text class="sr-arrow">›</text>
+          <view class="sr-arrow" aria-hidden="true" />
         </view>
         <view wx:if="{{monitorAvailable}}" class="setting-row" bindtap="openMonitor">
-          <text class="sr-label">系统监控</text><text class="sr-arrow">›</text>
+          <text class="sr-label">系统监控</text><view class="sr-arrow" aria-hidden="true" />
         </view>
       </view>
-      </block>
-      <view class="safe-bottom"></view>
+      <view class="sec-title">关于说明</view>
+      <view class="setting-group about-content">
+        <view class="about-title">深蓝智研｜科创金融资讯与商机助手</view>
+        <view class="about-paragraph">面向银行总行管理层、研究员及营销团队，聚合科创金融政策、同业动态与产业情报，提供个性化资讯推荐、分角色研究简报、专业问答及商机发现与跟进支持。</view>
+        <view class="about-note-title">特别说明</view>
+        <view class="about-paragraph">上海科技银行（模拟）为虚构银行。当前情报为{{historical ? '历史存档' : '合成示例'}}，智能问答及新商机发现须在有效授权下使用。相关分析及金融服务建议仅供业务参考，商机需经人工确认，不作为授信审批依据。</view>
+        <view class="about-paragraph">{{aboutCloud ? '收藏、偏好及跟进事项保存在已授权的云端账户中。' : '收藏、偏好及跟进事项仅在本次本地体验期间保留。'}}</view>
+      </view>
     </scroll-view>
 
     <view wx:if="{{showOperatorPanel}}" class="mask" bindtap="closeOperatorPanel">
@@ -99,15 +107,15 @@
         </view>
       </view>
     </view>
-    <view wx:if="{{showNicknamePicker}}" class="mask" bindtap="closePicker">
+    <view wx:if="{{showNicknamePicker}}" class="mask preference-mask" bindtap="closePicker">
       <view class="sheet" catchtap="stopPropagation">
         <text class="sheet-title">设置昵称</text>
-        <input class="nickname-input" value="{{nicknameInput}}" maxlength="20" placeholder="输入昵称（最多20字）" bindinput="onNicknameInput" bindconfirm="saveNickname" />
+        <input class="nickname-input" value="{{nicknameInput}}" maxlength="20" placeholder="输入昵称（最多20字）" placeholder-class="nickname-placeholder" bindinput="onNicknameInput" bindconfirm="saveNickname" />
         <view class="nickname-save-btn" bindtap="saveNickname">保存</view>
       </view>
     </view>
 
-    <view wx:if="{{locationPicker === 'city'}}" class="mask" bindtap="closePicker">
+    <view wx:if="{{locationPicker === 'city'}}" class="mask preference-mask" bindtap="closePicker">
       <view class="sheet" catchtap="stopPropagation">
         <text class="sheet-title">选择所在城市</text>
         <scroll-view scroll-y show-scrollbar="{{false}}" class="location-options">
@@ -119,7 +127,7 @@
       </view>
     </view>
 
-    <view wx:if="{{locationPicker === 'district'}}" class="mask" bindtap="closePicker">
+    <view wx:if="{{locationPicker === 'district'}}" class="mask preference-mask" bindtap="closePicker">
       <view class="sheet" catchtap="stopPropagation">
         <text class="sheet-title">选择所在区域 · {{currentCity}}（{{districts.length}} 个）</text>
         <scroll-view scroll-y show-scrollbar="{{false}}" class="location-options">
@@ -132,25 +140,25 @@
       </view>
     </view>
 
-    <view wx:if="{{locationPicker === 'park'}}" class="mask" bindtap="closePicker">
-      <view class="sheet" catchtap="stopPropagation">
-        <text class="sheet-title">关注园区 · {{district}}（{{parkOptions.length}} 个）</text>
+    <view wx:if="{{locationPicker === 'park'}}" class="mask preference-mask" bindtap="savePark">
+      <view class="sheet preference-compact" catchtap="stopPropagation">
+        <view class="preference-heading">
+          <text class="sheet-title">关注园区 · {{district}}（{{parkOptions.length}} 个）</text>
+          <text class="preference-clear" catchtap="clearParks">清空</text>
+        </view>
         <scroll-view scroll-y show-scrollbar="{{false}}" class="location-options {{parkOptions.length > 6 ? 'park-options-tall' : ''}}">
           <view class="grid-options location-grid park-grid">
             <view wx:for="{{parkOptions}}" wx:key="*this" class="grid-item {{draftParkMap[item] ? 'grid-active' : ''}}"
-              data-v="{{item}}" bindtap="togglePark">{{item}}</view>
+              data-v="{{item}}" bindtap="togglePark">
+              <text class="park-label {{item.length > 11 ? 'park-label-long' : ''}}">{{item}}</text>
+            </view>
           </view>
         </scroll-view>
-        <view class="ind-actions">
-          <view class="ind-secondary" bindtap="clearParks">清空</view>
-          <view class="ind-secondary" bindtap="closePicker">取消</view>
-          <view class="ind-confirm" bindtap="savePark">确定（{{draftParks.length}}）</view>
-        </view>
       </view>
     </view>
 
-    <view wx:if="{{showRolePicker}}" class="mask" bindtap="closePicker">
-      <view class="sheet" catchtap="stopPropagation">
+    <view wx:if="{{showRolePicker}}" class="mask preference-mask" bindtap="closePicker">
+      <view class="sheet preference-compact" catchtap="stopPropagation">
         <text class="sheet-title">选择角色</text>
         <view class="list-options">
           <view class="list-opt {{currentRole === item ? 'list-opt-active' : ''}} {{item === '所有角色' ? 'list-opt-bold' : ''}}" wx:for="{{roles}}" wx:key="*this" data-v="{{item}}" bindtap="selectRole">{{item}}</view>
@@ -158,22 +166,20 @@
       </view>
     </view>
 
-    <view wx:if="{{showIndustryPicker}}" class="mask" bindtap="closePicker">
-      <view class="sheet sheet-tall" catchtap="stopPropagation">
-        <text class="sheet-title">关注行业（已选 {{draftIndustries.length}} / {{industryLimit}}）</text>
+    <view wx:if="{{showIndustryPicker}}" class="mask preference-mask" bindtap="saveIndustry">
+      <view class="sheet sheet-tall preference-compact" catchtap="stopPropagation">
+        <view class="preference-heading">
+          <text class="sheet-title">关注行业（已选 {{draftIndustries.length}} / {{industryLimit}}）</text>
+          <text class="preference-clear" catchtap="clearIndustries">清空</text>
+        </view>
         <scroll-view scroll-y class="ind-scroll">
           <block wx:for="{{industryGroups}}" wx:for-item="group" wx:key="name">
-            <text class="grp-title">{{group.name}}</text>
+            <view class="grp-title">{{group.name}}</view>
             <view class="grid-options">
-              <view class="grid-item {{draftIndustryMap[item] ? 'grid-active' : ''}}" wx:for="{{group.values}}" wx:key="*this" data-v="{{item}}" bindtap="toggleIndustry">{{item}}</view>
+              <view class="grid-item {{draftIndustryMap[item] ? 'grid-active' : ''}}" wx:for="{{group.values}}" wx:key="*this" data-v="{{item}}" bindtap="toggleIndustry">{{industryDisplayNames[item] || item}}</view>
             </view>
           </block>
         </scroll-view>
-        <view class="ind-actions">
-          <view class="ind-secondary" bindtap="clearIndustries">清空</view>
-          <view class="ind-secondary" bindtap="closePicker">取消</view>
-          <view class="ind-confirm" bindtap="saveIndustry">确定</view>
-        </view>
       </view>
     </view>
 </view>
