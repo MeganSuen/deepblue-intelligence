@@ -230,11 +230,22 @@ const conversationalWords = /^(?:接下来|那么|其中|这一点|具体而言|
 const broadTerms = new Set(('政策 金融 业务 影响 相关 情况 信息 支持 发展 管理 机制 措施 要求 条件 ' +
   '方案 服务 企业 行业 产业 科技 分析 评估 判断 建议 背景 机会 风险 方向 要点 主要 重点 继续 ' +
   '具体 内容 需要 核实 对比 比较 补充 一般 当前 资料 材料 解读 解读分析 科技金融 金融业务 政策支持 ' +
-  '最新 发布 公布 方面 进展 对此 它们 为什么 还有 下一步 沟通 核验 适用对象 and the what how please').split(' '));
+  '最新 发布 公布 方面 进展 对此 它们 为什么 还有 下一步 沟通 核验 适用对象 资金 用于 and the what how please').split(' '));
 
 function topicWords(value) {
   return (value.normalize('NFKC').toLowerCase().replace(conversationalWords, ' ')
     .match(/[a-z0-9]{2,}|[\u3400-\u9fff]{2,}/gu) || []).filter(word => !broadTerms.has(word));
+}
+
+function dependsOnContext(question) {
+  const prompt = question
+    .replace(/^(?:[这那该][家个条项份]?(?:企业|公司|项目|交易|政策|产品|情报)|对此|其中|上述)[，,\s]*/u, '')
+    .replace(/^(?:接下来|下一步|后续)[，,\s]*/u, '');
+  const terms = topicWords(prompt);
+  // General actions and assessments rely on a subject from context. Even a short
+  // explicit topic can define a separate question or a new direction for a quoted article.
+  return !terms.length || (terms.length === 1 &&
+    /^(?:(?:跟进|推进|对接)(?:安排|顺序)?|(?:主要|具体)?风险(?:点)?|(?:产品|服务)?适配|适用条件|办理顺序)$/u.test(terms[0]));
 }
 
 function topicScore(words, value) {
@@ -297,21 +308,23 @@ function chatExcerpt(text, primary, question, titleRelevant) {
   return [...selected].sort((a, b) => a - b).map(index => lines[index]).join('\n');
 }
 
-function chatKnowledge(hits, primary, question, comparison) {
+function chatKnowledge(hits, primary, question) {
   const candidates = [];
   const byId = new Set();
   for (const hit of hits) {
     if (byId.has(hit.chunk_id) || !safe(hit.title) || !safe(hit.text)) continue;
     const titleScore = topicScore(primary, hit.title);
-    const excerpt = chatExcerpt(hit.text, primary, question, titleScore > 0);
+    const requestedTitle = topicScore(question, hit.title);
+    const excerpt = chatExcerpt(hit.text, primary, question, Boolean(titleScore || requestedTitle));
     if (!excerpt) continue;
     const anchored = titleScore * 3 + topicScore(primary, excerpt);
-    const requested = topicScore(question, hit.title + ' ' + excerpt);
-    if (!anchored && !(comparison && requested)) continue;
-    candidates.push({ hit: { ...hit, text: excerpt }, score: anchored + requested });
+    const requested = requestedTitle * 3 + topicScore(question, excerpt);
+    if (!anchored && !requested) continue;
+    candidates.push({ hit: { ...hit, text: excerpt }, requested: Boolean(requested), score: anchored + requested });
     byId.add(hit.chunk_id);
   }
-  return candidates.sort((a, b) => b.score - a.score || (b.hit.score || 0) - (a.hit.score || 0))
+  return candidates.sort((a, b) => Number(b.requested) - Number(a.requested) || b.score - a.score ||
+    (b.hit.score || 0) - (a.hit.score || 0))
     .map(row => row.hit);
 }
 
@@ -450,14 +463,15 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
   const searchKnowledge = query => search(openPack(), query);
   async function run({ kind, sourceId, question, settings, prior, replyToPrior, rejected, signal, reportUsage, emit, mode, quotedLead, grant }) {
     if (!generate) throw new Error('MODEL_NOT_AUTHORIZED');
-    const priorTopic = kind === 'chat' && prior?.chatContext;
-    const questionTerms = kind === 'chat' ? topicWords(limit(question, 180)) : [];
+    const chatQuery = kind === 'chat' ? limit(question, 180) : '';
+    const priorContext = kind === 'chat' && prior?.chatContext;
+    const contextual = kind === 'chat' && Boolean(sourceId || priorContext) && dependsOnContext(chatQuery);
     if (kind === 'chat') {
-      const continuation = priorTopic && (!sourceId || sourceId === priorTopic.sourceId) &&
-        (Boolean(sourceId) || !questionTerms.length || replyToPrior ||
-          topicScore(topicWords(priorTopic.topic), limit(question, 180)));
+      const continuation = priorContext && (!sourceId || sourceId === priorContext.sourceId) &&
+        (Boolean(sourceId) || contextual || replyToPrior ||
+          topicScore(topicWords(priorContext.topic + ' ' + (priorContext.focus || '')), chatQuery));
       prior = continuation ? prior : null;
-      if (continuation && !sourceId) sourceId = priorTopic.sourceId;
+      if (continuation && !sourceId) sourceId = priorContext.sourceId;
     }
     const selected = sourceId && byId.get(sourceId);
     if (sourceId && (!selected || rejected.has(sourceId))) throw new Error('SOURCE_UNAVAILABLE');
@@ -479,6 +493,9 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
     const selectedTopic = selected && [limit(fields.title, 90), limit(fields.summary, 80)].filter(safe).join(' ');
     const topic = kind === 'chat' ? selectedTopic || prior?.chatContext.topic || query : '';
     const topicTerms = topicWords(topic);
+    const focus = contextual ? prior?.chatContext.focus || '' : chatQuery;
+    const focusTerms = topicWords(focus);
+    const questionTerms = contextual ? [] : focusTerms;
     const comparison = kind === 'chat' && /比较|对比|相比|补充|相关.*(?:政策|背景)|(?:政策|背景).*包括/u.test(fullQuery);
     const rows = scenario || kind === 'lead' ? [selected] : searchIntel(visible, topicTerms, questionTerms, prefs, selected, comparison);
     const pack = openPack();
@@ -486,16 +503,17 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
     const stagedLead = ordinaryLead && grant?.leadPipeline === true;
     // Use the server-validated question to clarify the service sought, with room for the article title.
     const consultationQuestion = ordinaryLead ? limit(prior?.question, 90) : '';
-    const searchParts = selected ? [limit(fields.title, 80), questionTerms.length ? limit(query, 59) : '',
-      limit(fields.summary, 38)] : prior ? [limit(topic, 118), questionTerms.length ? limit(query, 60) : ''] : [query];
+    const searchParts = selected
+      ? [limit(fields.title, 80), focusTerms.length ? limit(focus, 59) : '', limit(fields.summary, 38)]
+      : prior ? [limit(topic, 118), focusTerms.length && focus !== topic ? limit(focus, 60) : ''] : [query];
     const knowledgeQuery = kind === 'chat' && !scenario ? searchParts.filter(safe).join(' ')
       : consultationQuestion ? (consultationQuestion + ' ' + query).slice(0, 180) : query;
     const refs = scenario ? scenario.references.map(ref => {
       const hit = search(pack, ref.query).find(row => row.chunk_id === ref.id && row.text.includes(ref.text));
       if (!hit || !safe(ref.text)) throw new Error('EVIDENCE_UNAVAILABLE');
       return { ...hit, text: ref.text };
-    }) : kind === 'chat' ? (topicTerms.length
-      ? chatKnowledge(search(pack, knowledgeQuery, { chat: true }), topicTerms, questionTerms, comparison)
+    }) : kind === 'chat' ? (topicTerms.length || focusTerms.length
+      ? chatKnowledge(search(pack, knowledgeQuery, { chat: true }), topicTerms, focusTerms)
       : []) : search(pack, knowledgeQuery).filter(hit => safe(hit.text));
     if (!rows.length && !refs.length) {
       if (kind !== 'chat') throw new Error('EVIDENCE_UNAVAILABLE');
@@ -572,7 +590,7 @@ function createWorkflow({ pack: localPack, openPack = () => localPack, dataset, 
         name: [...new Set((row.sources || []).map(source => source.name).filter(Boolean))].slice(0, 2).join('、') }]));
       const rendered = renderAnswer(answer, { ...answerContext, sourceInfo });
       // Keep visibility checks bound to every article in the request, even if the reply omits it.
-      return { ...rendered, sources, chatContext: { sourceId: sourceId || '', topic }, ...internal };
+      return { ...rendered, sources, chatContext: { sourceId: sourceId || '', topic, focus }, ...internal };
     }
 
     let draft = readLeadDraft(answer, stagedLead);
