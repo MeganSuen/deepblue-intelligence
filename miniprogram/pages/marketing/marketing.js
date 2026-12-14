@@ -45,7 +45,7 @@ Page({
     cloudMessage: api.mobileDataMessage(),
     historical: api.historical, marketingReady: false, cloudConnected: false,
     brandLogo: util.legacyImage(api.historical, 'dolphin-smile.png'),
-    emptyImage: util.legacyImage(api.historical, 'dolphin-cheer.png'),
+    emptyImage: util.legacyImage(api.historical, 'dolphin-hello.png'),
     capsuleBottom: 64, activeTab: 'leads', displayLeads: [], sortedTodos: [], pagedTodos: [],
     clippedLeadText: {}, expandedLeadText: {},
     leadSearchText: '', leadPage: 1, leadTotalPages: 1, leadScrollTarget: '',

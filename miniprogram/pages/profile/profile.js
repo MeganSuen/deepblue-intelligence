@@ -6,6 +6,7 @@ const util = require('../../utils/util');
 
 Page({
   data: {
+    industryDisplayNames: util.industryDisplayNames,
     cloudMessage: api.mobileDataMessage(),
     operator: false, showOperatorPanel: false, nickname: '', nicknameInput: '', showNicknamePicker: false,
     weekRead: null, favoriteCount: null, statsPlaceholder: '读取中…', monitorAvailable: false,

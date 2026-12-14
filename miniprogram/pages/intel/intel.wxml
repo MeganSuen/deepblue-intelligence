@@ -43,9 +43,9 @@
     <view wx:if="{{showThemeMenu}}" class="theme-menu-mask" bindtap="onHotspotBackdropTap"></view>
     <view wx:if="{{showThemeMenu}}" class="theme-menu" style="top:{{themeMenuTop}}px">
       <view class="theme-box">
-        <view wx:for="{{hotspots}}" wx:key="industry" class="theme-subtab {{activeHotspot === item.industry ? 'theme-subtab-on' : ''}}"
+        <view wx:for="{{hotspots}}" wx:key="industry" class="theme-subtab preference-option {{activeHotspot === item.industry ? 'preference-option-selected' : ''}}"
           data-industry="{{item.industry}}" bindtap="onHotspotTap">
-          <view class="theme-bar"></view><text class="theme-txt">{{item.label}}</text>
+          <view class="theme-bar"></view><text class="theme-txt">{{industryDisplayNames[item.industry] || item.label}}</text>
         </view>
       </view>
     </view>
@@ -158,19 +158,21 @@
 
       </block>
     </scroll-view>
-    <view wx:if="{{showCityPicker}}" class="mask" bindtap="closeCityPicker">
+    <view wx:if="{{showCityPicker}}" class="mask preference-mask" bindtap="closeCityPicker">
       <view class="sheet" catchtap="stopPropagation">
         <text class="sheet-title">选择城市</text>
-        <view class="grid-options">
-          <view class="grid-item {{currentCity === item ? 'grid-active' : ''}}"
-            wx:for="{{cities}}" wx:key="*this"
-            data-city="{{item}}" bindtap="onCitySelect">{{item}}</view>
-        </view>
+        <scroll-view scroll-y show-scrollbar="{{false}}" class="location-options">
+          <view class="grid-options location-grid">
+            <view class="grid-item {{currentCity === item ? 'grid-active' : ''}}"
+              wx:for="{{cities}}" wx:key="*this"
+              data-city="{{item}}" bindtap="onCitySelect">{{item}}</view>
+          </view>
+        </scroll-view>
       </view>
     </view>
 
-    <view wx:if="{{showRolePicker}}" class="mask" bindtap="closeRolePicker">
-      <view class="sheet" catchtap="stopPropagation">
+    <view wx:if="{{showRolePicker}}" class="mask preference-mask" bindtap="closeRolePicker">
+      <view class="sheet preference-compact" catchtap="stopPropagation">
         <text class="sheet-title">选择角色</text>
         <view class="list-options">
           <view class="list-opt {{currentRole === item ? 'list-opt-active' : ''}} {{item === '所有角色' ? 'list-opt-bold' : ''}}"

@@ -31,10 +31,11 @@ function featuredTopics(card, sources) {
 
 Page({
   data: {
+    industryDisplayNames: util.industryDisplayNames,
     cloudMessage: api.mobileDataMessage(),
     historical: api.historical, statusBarHeight: 20, barHeight: 44, vm: null, role: config.roles[0], roles: config.roles, roleIndex: 0,
     dates: api.briefDates, dateIndex: api.briefDates.indexOf(api.date), operational: false, pendingRecomputes: [],
-    showDetail: false, detailAnimClass: '', dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: ''
+    showDetail: false, detailAnimClass: '', detailCategory: '', dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: ''
   },
 
   onLoad() {
@@ -73,7 +74,7 @@ Page({
   syncRole() {
     const role = api.settings().role;
     this.setData({ role, roleIndex: config.roles.indexOf(role) });
-    if (this.detailCategory) this.showCard(this.detailCategory);
+    if (this.data.detailCategory) this.showCard(this.data.detailCategory);
   },
 
   onRoleChange(event) {
@@ -88,15 +89,13 @@ Page({
     if (!this.brief || !config.categories.includes(category)) return;
     const card = api.brief(this.brief.date).synthCards[category];
     if (!card) { this.closeDetail(); return; }
-    this.detailCategory = category;
     const role = this.data.role;
-    this.setData({ showDetail: true, detailAnimClass: 'dp-slide-in',
-      dpTitle: card.title, dpParts: util.parts(card.detail), dpAiParts: util.parts(card.aiAnalysis[role]),
+    this.setData({ showDetail: true, detailAnimClass: 'detail-slide-in', detailCategory: category,
+      dpTitle: card.title, dpParts: util.detailMarkdown(card.detail || ''), dpAiParts: util.detailMarkdown(card.aiAnalysis[role] || ''),
       dpRoleNote: role + ' · AI 分析' });
   },
   closeDetail() {
-    this.detailCategory = null;
-    this.setData({ showDetail: false, dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: '' });
+    this.setData({ showDetail: false, detailCategory: '', dpTitle: '', dpParts: [], dpAiParts: [], dpRoleNote: '' });
   },
   preventTouchMove() {},
   onRecompute(event) {

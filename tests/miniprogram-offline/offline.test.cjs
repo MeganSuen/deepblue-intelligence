@@ -153,16 +153,21 @@ function harness(datasetOverride, marketingOverride, clock = Date, enrichmentOve
 function plain(value) { return JSON.parse(JSON.stringify(value)); }
 function tap(data = {}) { return { currentTarget: { dataset: data } }; }
 function input(value, data) { return { ...tap(data), detail: { value } }; }
-function partText(parts) { return parts.map(part => part.text).filter(Boolean).join(' '); }
+function partText(parts) { return parts.map(part => part.text ?? part.inlines?.map(segment => segment.text).join('')).filter(Boolean).join(' '); }
 function lastCall(h, kind) { return h.calls.filter(call => call.kind === kind).at(-1); }
+
+function expandTemplate(filename) {
+  return read(filename).replace(/<include\s+src="([^"]+)"\s*\/>/g, (tag, include) => {
+    const target = path.normalize(path.join(path.dirname(filename), include));
+    assert(['templates/intel-detail.wxml', 'templates/detail-markdown-part.wxml'].includes(target));
+    checkAsset(path.join(mini, filename), include);
+    return expandTemplate(target);
+  });
+}
 
 function inspectTemplate(name, definition) {
   const filename = 'pages/' + name + '/' + name + '.wxml';
-  const value = read(filename).replace(/<include\s+src="([^"]+)"\s*\/>/g, (tag, include) => {
-    assert.equal(include, '../../templates/intel-detail.wxml');
-    checkAsset(path.join(mini, filename), include);
-    return read('templates/intel-detail.wxml');
-  }).replace(/<!--[\s\S]*?-->/g, '');
+  const value = expandTemplate(filename).replace(/<!--[\s\S]*?-->/g, '');
   const stack = [];
   let count = 0;
   for (const [, closing, element, attrs] of value.matchAll(/<(\/?)([a-z][\w-]*)\b((?:[^<>'"]|"[^"]*"|'[^']*')*)>/g)) {
@@ -307,7 +312,7 @@ test('home and sticky controls share the same tabs, with an unread indicator tie
   assert.deepEqual(home.data.categories.map(tab => tab.label), ['最新', '要闻', '政策', '同业', '行业']);
   assert.match(template, /<text class="brief-title">每日科创金融简报<\/text>/);
   const brief = read('pages/brief/brief.wxml');
-  assert.match(brief, /<text class="bf-h1">每日科创金融讯息<\/text>/);
+  assert.match(brief, /<text class="bf-h1">每日科创金融简报<\/text>/);
   assert.doesNotMatch(brief, /DAILY BRIEF/);
   assert.equal(home.data.hasUnreadIntel, true);
   home.onMainScroll({ detail: { scrollTop: 240 } });
@@ -803,7 +808,10 @@ test('clear, hide, back and unload settle the guide timer without carrying draft
 });
 
 test('brief shows three synthetic categories and switches the role analysis in the same card', () => {
-  const h = harness();
+  const fixtures = require('../../miniprogram/demo-data/fixtures');
+  const brief = plain(fixtures.brief);
+  brief.synthCards.政策.detail += '\n\n| 项目 | 金额 |\n| --- | --- |\n| 合成计划 | 120万元 |';
+  const h = harness({ ...fixtures, brief, mode: 'SYNTHETIC' });
   h.page('intel').onBriefTap();
   const page = h.page('brief');
   assert.deepEqual(page.data.vm.cards.map(card => card.cat), ['政策', '同业', '行业']);
@@ -811,6 +819,11 @@ test('brief shows three synthetic categories and switches the role analysis in t
   const first = partText(page.data.dpAiParts);
   assert.equal(page.data.showDetail, true);
   assert.match(page.data.dpRoleNote, /总行管理层/);
+  assert.equal(page.data.detailCategory, '政策');
+  const table = page.data.dpParts.find(part => part.type === 'table');
+  assert.deepEqual(plain(table.columnIndexes), [0, 1]);
+  assert.deepEqual(plain(table.rows[0].cells), ['合成计划', '120万元']);
+  assert(table.tableMinWidth > 0);
   page.onRoleChange(input('1'));
   assert.equal(page.data.role, '研究员');
   assert.notEqual(partText(page.data.dpAiParts), first);
@@ -1397,7 +1410,7 @@ test('workspace code allows only the bounded local and phone transports and excl
   const unconnected = /\/pages\/(?:approval|webview|feedback|about)\/|\b(?:onAskAgent|onAskDeepblue|onSaveTap|onDemoShare|onApplyAccess|onReApply)\b|管理员|真实模型配额|重算简报|生成新商机/;
   const code = fs.readdirSync(mini, { recursive: true }).filter(rel =>
     ![activeDataset, activeMarketing, activeEnrichment, legacyMarketing, productDetails, agentAccess].includes(path.join(mini, rel)) && /\.(?:js|json|wxml|wxss)$/.test(rel));
-  assert.equal(code.length, 63);
+  assert.equal(code.length, 65);
   assert(code.includes('pages/intel/intel-detail.wxss'));
   assert(code.includes('demo-data/dataset.js'));
   assert(code.includes('utils/intel-ranking.js'));

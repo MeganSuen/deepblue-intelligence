@@ -230,8 +230,6 @@
 /* 弹窗 */
 .sheet-title { color: #0F2A4A; }
 .sheet-title::after { content: ''; display: block; width: 64rpx; height: 4rpx; background: #E8C77A; border-radius: 4rpx; margin: 12rpx auto 0; }
-.empty-text { color: #9db4d4; }
-.leads-scroll .empty-text, .todos-scroll .empty-text { color: var(--market-muted); }
 .list-status { color: #9db4d4 !important; }
 
 .clear-deadline { display: block; color: #1e5090; font-size: 24rpx; margin: -8rpx 0 16rpx; }

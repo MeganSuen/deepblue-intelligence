@@ -36,7 +36,7 @@
           <text class="sr-label">关注行业</text>
           <view class="sr-val">
             <view wx:if="{{selectedIndustries.length}}" class="industry-tags">
-              <text class="industry-mini-tag" wx:for="{{selectedIndustries}}" wx:key="*this">{{item}}</text>
+              <text class="industry-mini-tag" wx:for="{{selectedIndustries}}" wx:key="*this">{{industryDisplayNames[item] || item}}</text>
             </view>
             <text wx:else class="sr-value-text">未选择</text>
             <view class="sr-arrow" aria-hidden="true" />
@@ -77,7 +77,7 @@
           <text class="sr-label">历史重点产业权重</text>
           <view class="priority-note">影响情报推荐，同条情报仅取最高权重。</view>
           <view class="priority-tags">
-            <text wx:for="{{priorityIndustries}}" wx:key="industry" class="industry-mini-tag">{{item.industry}} +{{item.weight}}</text>
+            <text wx:for="{{priorityIndustries}}" wx:key="industry" class="industry-mini-tag">{{industryDisplayNames[item.industry] || item.industry}} +{{item.weight}}</text>
           </view>
         </view>
         <view class="setting-row" bindtap="openReview">
@@ -176,7 +176,7 @@
           <block wx:for="{{industryGroups}}" wx:for-item="group" wx:key="name">
             <view class="grp-title">{{group.name}}</view>
             <view class="grid-options">
-              <view class="grid-item {{draftIndustryMap[item] ? 'grid-active' : ''}}" wx:for="{{group.values}}" wx:key="*this" data-v="{{item}}" bindtap="toggleIndustry">{{item === '绿色氢能与核聚变能' ? '可控核聚变' : item}}</view>
+              <view class="grid-item {{draftIndustryMap[item] ? 'grid-active' : ''}}" wx:for="{{group.values}}" wx:key="*this" data-v="{{item}}" bindtap="toggleIndustry">{{industryDisplayNames[item] || item}}</view>
             </view>
           </block>
         </scroll-view>

@@ -37,28 +37,7 @@
         <view class="detail-content detail-md" user-select>
           <block wx:if="{{detailParts.length > 0}}">
             <block wx:for="{{detailParts}}" wx:for-item="part" wx:key="idx">
-              <view wx:if="{{part.type === 'paragraph'}}" class="md-paragraph">
-                <text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : 'md-text'}}">{{seg.text}}</text>
-              </view>
-              <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
-              <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item"><text class="md-bullet">{{part.prefix}}</text><view class="md-list-text"><text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text></view></view>
-              <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
-              <view wx:elif="{{part.type === 'table'}}" class="md-table-block">
-                <scroll-view scroll-x class="md-table-scroll">
-                  <view class="md-table" style="min-width: {{part.tableMinWidth}}px; --md-columns: {{part.columnTracks}};">
-                    <view class="md-thead">
-                      <view class="md-tr">
-                        <text class="md-th" wx:for="{{part.columnIndexes}}" wx:for-item="column" wx:key="*this">{{part.headers[column]}}</text>
-                      </view>
-                    </view>
-                    <view class="md-tbody">
-                      <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
-                        <text class="md-td" wx:for="{{part.columnIndexes}}" wx:for-item="column" wx:key="*this">{{row.cells[column]}}</text>
-                      </view>
-                    </view>
-                  </view>
-                </scroll-view>
-              </view>
+              <include src="./detail-markdown-part.wxml" />
             </block>
           </block>
           <text wx:else class="detail-text">{{detailItem.detail || detailItem.summary}}</text>
@@ -70,28 +49,7 @@
           </view>
           <view class="ai-analysis-body">
             <block wx:for="{{detailAiParts}}" wx:for-item="part" wx:key="idx">
-              <view wx:if="{{part.type === 'paragraph'}}" class="md-paragraph">
-                <text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : 'md-text'}}">{{seg.text}}</text>
-              </view>
-              <view wx:elif="{{part.type === 'heading'}}" class="md-heading md-h{{part.level}}"><text>{{part.text}}</text></view>
-              <view wx:elif="{{part.type === 'list-item'}}" class="md-list-item"><text class="md-bullet">{{part.prefix}}</text><view class="md-list-text"><text wx:for="{{part.inlines}}" wx:for-item="seg" wx:key="segIdx" class="{{seg.bold ? 'md-bold' : ''}}">{{seg.text}}</text></view></view>
-              <view wx:elif="{{part.type === 'hr'}}" class="md-hr"></view>
-              <view wx:elif="{{part.type === 'table'}}" class="md-table-block">
-                <scroll-view scroll-x class="md-table-scroll">
-                  <view class="md-table" style="min-width: {{part.tableMinWidth}}px; --md-columns: {{part.columnTracks}};">
-                    <view class="md-thead">
-                      <view class="md-tr">
-                        <text class="md-th" wx:for="{{part.columnIndexes}}" wx:for-item="column" wx:key="*this">{{part.headers[column]}}</text>
-                      </view>
-                    </view>
-                    <view class="md-tbody">
-                      <view class="md-tr" wx:for="{{part.rows}}" wx:for-item="row" wx:key="idx">
-                        <text class="md-td" wx:for="{{part.columnIndexes}}" wx:for-item="column" wx:key="*this">{{row.cells[column]}}</text>
-                      </view>
-                    </view>
-                  </view>
-                </scroll-view>
-              </view>
+              <include src="./detail-markdown-part.wxml" />
             </block>
           </view>
         </view>

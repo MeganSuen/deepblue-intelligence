@@ -18,6 +18,4 @@
   border-radius: 34rpx 34rpx 0 0; background: var(--canvas); overflow: hidden;
 }
 .records-body { margin-top: 0; padding-top: 4rpx; min-height: 0; }
-.records-page .empty-dolphin { width: 160rpx; height: 160rpx; }
-.records-page .empty-text, .records-page .empty-sub { color: var(--muted); }
-.records-page .empty-sub { margin-top: 10rpx; text-align: center; font-size: 24rpx; }
+.records-page .empty-sub { color: #626f7a; margin-top: 10rpx; text-align: center; font-size: 24rpx; }

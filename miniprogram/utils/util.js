@@ -5,6 +5,8 @@ const api = require('./api');
 const agent = require('./agent-transport');
 const agentLeads = require('./agent-leads');
 
+const industryDisplayNames = Object.freeze({ 绿色氢能与核聚变能: '可控核聚变' });
+
 function metrics() {
   const info = wx.getWindowInfo();
   const statusBarHeight = info.statusBarHeight || 20;
@@ -143,7 +145,7 @@ function briefView(brief, sources = {}, historical = false) {
       text: brief.synthCards[cat].title || brief.briefBullets[cat] })).filter(item => item.text),
     bullets: visible.filter(cat => brief.briefBullets[cat])
       .map(cat => ({ cat, cls: config.categoryTone[cat], text: brief.briefBullets[cat] })),
-    hot: hotTracks.map(track => track.name + ' ' + track.count).join(' · '),
+    hot: hotTracks.map(track => (industryDisplayNames[track.name] || track.name) + ' ' + track.count).join(' · '),
     cards: visible.map(cat => {
       const names = [...new Set((sources[cat] || []).map(item => item.source))];
       const count = brief.featured[cat].length;
@@ -302,4 +304,4 @@ function _parseTable(tableLines) {
 }
 
 module.exports = { metrics, toast, action, card, detail, parts, inlineParts, detailMarkdown, briefView, legacyImage, syncDetailFavorite, copyIntel,
-  syncAgent, askIntel, openIntelLead };
+  syncAgent, askIntel, openIntelLead, industryDisplayNames };

@@ -1,0 +1,47 @@
+/* 首页与个性化设置共用的选择弹层与选项材质。 */
+.preference-mask { background: rgba(3, 13, 25, .55); }
+.preference-mask .sheet {
+  background: #143653;
+  border-radius: 24rpx 24rpx 0 0;
+  box-shadow: inset 0 2rpx rgba(166, 205, 226, .4), 0 -14rpx 38rpx rgba(2, 11, 24, .32);
+}
+.preference-mask .sheet-title { color: #fff; }
+.preference-mask .preference-compact { padding-bottom: 24rpx; }
+.preference-mask .list-options { display: flex; gap: 8rpx; }
+.preference-mask .list-opt { flex: 1 1 0; min-width: 0; justify-content: center; white-space: nowrap; }
+.preference-mask .grid-item,
+.preference-mask .list-opt,
+.preference-option {
+  color: #dceaf5;
+  background: linear-gradient(180deg, #28516e, #1b3b56);
+  border: 1rpx solid rgba(153, 201, 230, .32);
+  border-radius: 12rpx;
+  box-shadow: inset 0 1rpx rgba(199, 230, 248, .28);
+}
+/* 与欢迎页角色选中态及开始使用按钮采用同一套白玉材质。 */
+.preference-mask .grid-active,
+.preference-mask .list-opt-active,
+.preference-mask .nickname-save-btn,
+.preference-option-selected {
+  color: #0a3559;
+  background: linear-gradient(173deg, #fffffc, #f5f2ea 54%, #e7e0d5 100%);
+  border: 1rpx solid;
+  border-color: #fffdf5 #f5efe2 #e1ceaa;
+  border-radius: 12rpx;
+  box-shadow: inset 0 1rpx rgba(255, 255, 255, .78), inset 0 -1rpx rgba(216, 182, 125, .26), 0 2rpx 6rpx rgba(0, 29, 53, .27);
+  font-weight: 700;
+}
+.preference-mask .grid-active:active,
+.preference-mask .list-opt-active:active,
+.preference-mask .nickname-save-btn:active,
+.preference-option-selected:active {
+  background: linear-gradient(180deg, #f6f4ed, #e7e3d8);
+  box-shadow: inset 0 1rpx rgba(255, 255, 255, .55);
+}
+
+.location-options { max-height: 42vh; }
+.location-grid .grid-item {
+  min-height: 68rpx; padding: 10rpx 6rpx; line-height: 1.35;
+  display: flex; align-items: center; justify-content: center;
+  white-space: normal; overflow-wrap: anywhere;
+}

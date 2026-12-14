@@ -13,6 +13,7 @@ const categories = [
 
 Page({
   data: {
+    industryDisplayNames: util.industryDisplayNames,
     cloudMessage: api.mobileDataMessage(),
     historical: api.historical, title: config.title, todayDate: api.date, capsuleBottom: 64, headerHeight: 112, scrollHeight: 480,
     brandLogo: util.legacyImage(api.historical, 'dolphin-smile.png'),
