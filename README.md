@@ -1,62 +1,163 @@
-# Tech-Finance-Intelligence-Agent
+**中文** · [English](README.en.md)
 
-深蓝智研 · 科创金融资讯与商机助手
+# 深蓝智研｜科创金融资讯与商机助手
 
-## 项目简介
+**帮助银行科创金融团队读懂政策、同业和产业变化，并把有依据的判断带入研究与跟进。**
 
-面向银行科技金融业务场景的 AI 情报工作流项目。
+深蓝智研是一款移动端智能情报与商机助手。它将分散的公开科技金融政策、银行同业动态和科技产业信息，整理成贴合角色、有来源依据、可以继续研究并由人工推进的金融情报。
 
-项目旨在将政策研究、同业银行研究、科技产业分析与金融业务启示相结合，探索具有专业判断、证据关联和人工复核机制的智能情报产品。
+银行团队需要判断哪些变化值得关注，会影响哪些客户或渠道，可能涉及哪些金融与非金融服务，以及采取行动前还要核实什么。深蓝智研把这些判断放回阅读、研究与经营的实际工作中。
 
-计划建设范围包括：
+<p align="center">
+  <a href="docs/assets/readme/product/welcome-and-intelligence.png"><img src="docs/assets/readme/product/welcome-and-intelligence.png" width="70%" alt="深蓝智研真机欢迎页和情报首页，含三类角色选择和每日科创金融简报"></a>
+</p>
 
-- 科技金融专业情报筛选与分析
-- Daily Brief 多角色简报
-- 科技金融商机判断与行动建议
-- AI 工作流质量控制及离线测试
+*真机欢迎页与情报首页。欢迎页昵称已匿名化。*
 
-## 项目状态
+## 为什么做深蓝智研
 
-当前处于独立工程初始化及资产精选迁移阶段。
+- 政策、产业和同业信息散落在不同来源，持续筛选要耗费大量时间。
+- 一条通用资讯往往交代了发生什么，银行人员还要自行判断它对经营意味着什么。
+- 总行管理层、研究员和营销团队看的是同一批事件，各自关心的细节与判断尺度不同。
+- 研究发现很容易停在阅读记录里。要转成商机与跟进任务，还需要来源、适用条件和下一步核实事项。
 
-本仓已包含 R1 核心科技金融情报、R3 多角色 Daily Brief、R4 商机判断与行动任务，以及人工情报复核和简报局部更新的离线工作流，均使用合成样例通过离线测试。
+| 使用角色 | 关注重点 |
+| --- | --- |
+| 总行管理层 | 政策方向、行业布局、同业竞争、科技金融业务策略和经营资源配置 |
+| 研究员 | 政策对象及适用条件、产业链、技术商业化进程、同业产品机制和案例 |
+| 营销团队 | 企业经营信号、潜在客户和渠道、资金及非金融服务需求、产品适配与跟进任务 |
 
-原生微信小程序从主工程读取本地初始化的数据模块。全新检出后，在工程根目录运行一次 `node scripts/prepare-history-preview.cjs --synthetic`，即可使用公开合成样例。已有私有历史数据的主工程可直接打开和编译。历史数据模块由离线转换程序生成并被 Git 忽略。实时工作流接线及模型金融内容质量验收待完成。
+三个角色共享同一专业情报基础。角色、地区、行业、园区偏好和简报视角决定信息的组织方式。
 
-历史模式的区园选项来自独立归档的 2026-08-14 字典。初次准备私有模拟器时运行 `node scripts/prepare-city-parks.cjs <Recovered-Assets 目录>`。输出 `local-city-parks.simulator.json` 在小程序源码目录之外并受 Git 忽略。在微信开发者工具 AppService 控制台用 `wx.setStorageSync('deepblue:city-parks:2026-08-14', 投影对象)` 导入该 JSON 对象，再普通编译。日常打开无需再次导入。清理模拟器数据后可用现有投影再次导入。公开合成模式无需字典，设置页无需 Agent 服务。
+## 01 开始使用与个性化设置
 
-可在「我的」从 19 个核心行业中选择最多 5 个关注行业。情报首页按重要性、关注行业、角色、地域及数据集时效排序。偏好仅在本次运行中有效，历史简报保留原统计和来源顺序。
+首次进入可选择角色。之后在「我的设置」选择城市、所在区域、关注园区，并从 **19 个核心行业中关注最多 5 个**。系统结合角色、地域、行业与园区匹配安排情报重点，简报可按角色切换研判视角。
 
-历史数据可通过独立的 Git 忽略模块补充原文链接、企业、区园信息和历史字典标签。档案中的重点产业权重在现有推荐评分上追加单条最高权重，独立产业热点沿用档案的热点排除标记。私有补充使用初始化器的 \`--enrich\` 模式，需提供三份导出文件及其 SHA-256 和已有历史模块的 SHA-256。该模式只生成补充模块。
+<p align="center">
+  <a href="docs/assets/readme/product/personalized-workspace.png"><img src="docs/assets/readme/product/personalized-workspace.png" width="100%" alt="我的设置、行业选择及园区选择三张真机界面"></a>
+</p>
 
-本地营销页可展示绑定历史数据版本的 SimBank 待核线索，并将其采纳为本次运行内的核实待办。私有投影与历史数据分别受 Git 忽略，合成初始化会准备空营销模块。历史匹配属于事后研判，采纳只记录人工核实安排。
+*从左到右为我的设置、行业选择、园区选择。设置页同时提供本周阅读与收藏入口。*
 
-营销工作台可查看有来源依据且获准展示的历史建议和历史处理状态。原建议、SimBank 匹配与人工跟进分开记录。同一经营事件的已确认重复建议共享一次采纳。手工待办和人工跟进仅保留在当前会话。历史建议由 \`scripts/prepare-legacy-marketing.cjs\` 依据带指纹的档案及准入决定生成到 Git 忽略的本地模块。
+## 02 阅读个性化科技金融情报
 
-人工情报复核可从「我的」或情报详情打开。剔除会暂停相关简报分类、停用营销线索，并保留已采纳待办及来源失效标记。复核仅在本次运行内有效，原始数据和简报统计保留。
+首页提供「最新」「要闻」「政策」「同业」「行业」和产业热点入口。需要持续追踪方向时，可打开热点下拉。进入情报详情后可查看原标题、来源、日期、正文和 Markdown 表格，宽表可横向浏览。
 
-后续演示将使用经审查的公开资料或合成样例，不连接真实银行生产系统。
+深蓝智研提炼报道事实与关键信息，并单独呈现 AI 分析。例如，同业报道的产品机制与覆盖对象可供横向研究。政策情报可帮助团队从项目资格、供应链位置、验收与回款判断潜在服务机会。
 
-## Overview
+<p align="center">
+  <a href="docs/assets/readme/product/professional-intelligence-analysis.png"><img src="docs/assets/readme/product/professional-intelligence-analysis.png" width="70%" alt="两条不同情报的真机详情，分别呈现同业产品表格和政策情报 AI 分析"></a>
+</p>
 
-An AI intelligence workflow project for technology finance and banking, focusing on policy research, peer banking practices, industry intelligence, and business opportunity identification.
+*左图为同业情报详情。右图基于另一条政策情报的真实界面整理专业业务案例，保留「AI 分析 · 仅供参考」标识。*
 
-The planned workflow emphasizes evidence-grounded analysis, human review, and reproducible offline testing.
+## 03 阅读每日科创金融简报
 
-## Development Status
+简报适合在细读前把握重点。先查看所选角色的要点速览与政策、同业、行业综合研究，再通过「展开来源」追到精选情报及出处。三种视角围绕同一批材料组织不同的研究重点。
 
-This repository includes the R1 financial intelligence workflow, the R3 multi-role Daily Brief, R4 opportunity assessment and follow-up tasks, and human intelligence review with partial brief updates. These workflows have passed offline tests using synthetic fixtures.
+<p align="center">
+  <a href="docs/assets/readme/product/daily-brief-and-sources.png"><img src="docs/assets/readme/product/daily-brief-and-sources.png" width="100%" alt="同一期科创金融简报的概览、综合研究和同业来源情报三个真机画面"></a>
+</p>
 
-The native WeChat Mini Program loads a locally initialized dataset in the main project. On a fresh checkout, run `node scripts/prepare-history-preview.cjs --synthetic` once to initialize the public fixtures. The main project compiles directly once a dataset is initialized. A separate initializer mode converts private historical exports to the Git-ignored dataset. Live workflow integration and model content quality evaluation are pending.
+*2026 年 7 月 20 日的历史简报，收录 236 条，其中政策 48 条、同业 16 条、行业 172 条。右图为该期同业来源情报。*
 
-The intelligence feed ranks matching items by importance, up to five interests selected from 19 core industries, business role, city, and recency within the dataset. Preferences last for the current session. Historical briefs retain their original totals and source order.
+## 04 问深蓝：专业研究与银行业务咨询
 
-A separate Git-ignored module restores source links, company and locality metadata, and historical dictionary matches. In historical mode, the local simulator reads district and park options from a separately imported private archive projection outside the package. The feed applies the highest matching archived priority weight per item. Featured industry topics apply their own archive exclusion flag. The initializer's \`--enrich\` mode takes the three exports and their SHA-256 fingerprints, plus the existing historical module's SHA-256. It writes only the enrichment module.
+可从「问深蓝」直接提问，也可先引用一条情报，再围绕同一事件自然续问。标准快答适合聚焦一个问题，深度分析适合串联政策条件、产业背景和服务路径。回答可依据检索到的专业材料流式生成，界面保留敏感信息提示。
 
-Local marketing shows SimBank matches pending verification when a private projection matches the historical dataset version. Adopting a lead creates a session-only verification task. The public initializer supplies an empty marketing module alongside the synthetic dataset. Historical matches are retrospective assessments.
+### 案例 · 临港 OPC 政策如何转成银行的跟进问题
 
-The marketing workspace can show source-backed, admitted historical advice and archive dispositions. Historical advice, SimBank matches, and manual follow-up are stored separately. Confirmed variants of the same opportunity share one adoption. Manual tasks and edits last for the current session. The legacy initializer requires fingerprinted archive and admission inputs and writes a Git-ignored local module.
+用户引用临港 OPC（超级个体）政策情报，询问银行有什么机会。园区与孵化器可以成为批量触达科创客群的渠道。银行可先了解经营账户、收付结算与政策咨询等需求，再依据经营主体、商业化进度、资金用途和独立偿债能力判断融资适配。
 
-Open local intelligence review from Profile or an intelligence detail. Rejection hides affected brief categories and marketing leads, and flags adopted tasks for renewed verification. Reviews last for the current session and preserve the original data and brief totals.
+<p align="center">
+  <a href="docs/assets/readme/product/ask-deepblue-research.png"><img src="docs/assets/readme/product/ask-deepblue-research.png" width="100%" alt="问深蓝初始界面、引用临港 OPC 情报后的生成中界面，以及政策条款表格"></a>
+</p>
 
-The planned demonstration does not connect to real banking production systems.
+*基于真实产品界面的专业业务案例展示。原问题、引用情报与政策表格保留，分析文字经过编辑。*
+
+## 05 专业知识库与参考资料
+
+深蓝智研通过只读适配器接入独立的 SimBank 知识库。问答结合所引用的情报主题和用户明确提出的业务问题检索相关片段，在有限上下文内优先保留核心事实及适用条件。应用在内部保留知识实体、片段身份及来源关系，并以折叠分组展示实际送入模型的参考材料。
+
+<p align="center">
+  <a href="docs/assets/readme/product/banking-analysis-and-knowledge.png"><img src="docs/assets/readme/product/banking-analysis-and-knowledge.png" width="70%" alt="问深蓝的银行业务研判与参考资料分组，展示已核实新闻来源、公开政策和模拟银行文档"></a>
+</p>
+
+*基于真实产品界面的专业业务案例展示。右图的参考资料经过整理，含两篇可核实的报道、一份公开政策和三份模拟银行材料。该组资料用于展示案例。*
+
+原始出处见 [中华网转载报道](https://news.china.com/socialgd/10000169/20260717/49617748.html)、[新民晚报报道](https://paper.xinmin.cn/html/xmwb/2026-06-03/3/239462.html)与[临港管委会政策原文](https://www.lingang.gov.cn/erroritem/2026-03-26/33C15782-22F4-7C16-B767-365C6D4EC692.pdf)。
+
+实际使用中，参考资料反映回答所用的输入材料。对具体结论，仍需回看原文和适用条件，判断哪些材料支撑该结论。实际体验中仍可能出现部分同名知识条目重复展示。
+
+## 06 发现营销商机
+
+从情报详情或问深蓝回答后都可发起商机发现。AI 先从已准入原文提取经营信号，程序核验事实依据。信号支持正式评估时，SimBank 用确定性规则匹配候选并分组。AI 再结合事实和匹配结果组织经营建议，交由人员采纳、修改或忽略。
+
+<p align="center">
+  <a href="docs/assets/readme/product/opportunity-to-action.png"><img src="docs/assets/readme/product/opportunity-to-action.png" width="70%" alt="真机营销商机界面与明确标注的双待办设计示意图"></a>
+</p>
+
+*左图为真机营销商机，右图为营销待办界面及合成任务示意。*
+
+帷幄 Whale 卡片来自 C3 轮 **4,000 万美元**融资报道，报道所列 C 轮累计融资超 **1 亿美元**。页面给出外部股权投资协同贷款和现金管理与账户权限等方向。推进时先确认客户意愿与真实资金缺口，按银行流水核实资金是否到账，再核验约束与独立偿债能力。产品匹配是待核候选，客户需求、产品资格和审批仍需单独确认。机器人案例中的保险协作标明为**合作机构咨询**。
+
+## 07 营销待办与人工推进
+
+采纳有价值的商机可进入营销待办。团队也可新建待办，编辑对象、推进内容和期限，在跟进后完成或删除。已有来源关联的任务可回溯原情报，核查后续动作对应的事实。上图右侧两张合成任务卡片展示了如何写出可核实的跟进事项。
+
+## 08 浏览记录与持续使用
+
+「本周阅读」汇总近 **7 天内首次阅读**且当前仍有效的情报。「我的收藏」保留全部有效收藏。两处都可返回情报详情，入口见前面的个性化设置截图。配合已保存的角色与偏好，团队能沿着「阅读 → 研究 → 商机 → 行动 → 再次跟进」继续工作。
+
+## 专业工作流与工程实现
+
+```mermaid
+flowchart TD
+    A["公开信息来源"] --> B["来源与价值甄别、分类"]
+    B --> C["事实提取、专业写卡、质量检查"]
+    C --> D["去重、存储与有效情报"]
+    D --> E["个性化情报与多角色简报"]
+    E --> Q["问深蓝：阅读中引用或直接提问"]
+    K["SimBank 独立知识库，只读"] -->|主题检索| Q
+    D -->|情报中的商机入口| O["商机原文事实与经营信号提取、核验"]
+    Q -->|回答后的商机入口| O
+    O --> M["确定性规则匹配及机会分组"]
+    K -->|正式规则与适用条件| M
+    M --> S["AI 经营建议与待核条件"]
+    S --> H["人工确认与营销待办"]
+```
+
+- **把报道转成专业输入。** 先检查来源和相关性，再按政策、同业、产业分别提取事实、写卡和质检。保留来源、时间、角色及业务限定；去重和事件链处理关注的是同一事项，融资公告与到账、技术验证与量产仍各自核实。
+- **把知识、判断与决定分开。** Python 检索与规则匹配通过只读适配器消费独立知识库，Node.js 管理证据与模型工作流。知识检索支持解释，确定性规则决定匹配候选和机会分组，模型给出经营思路及待核事项，后续由人工决定。
+- **让移动体验具备完整状态。** 原生微信小程序使用 JavaScript、WXML、WXSS，Node.js 负责流式应答、身份与会话校验、调用及费用边界。SQLite 持久化偏好、阅读、收藏、商机和待办等业务事件。人工复核、合成夹具、离线回归与代表性金融案例共同覆盖关键路径。
+
+| 目录 | 职责 |
+| --- | --- |
+| `miniprogram/` | 原生微信界面、偏好与情报排序、业务交互 |
+| `scripts/agent/` | Node.js 服务、知识证据组装、问答流式响应、商机、会话和业务持久化 |
+| `scripts/simbank/` | 只读知识适配与 Python 检索、匹配及机会分组调用 |
+| `server/crawl-recovery/` | 情报筛选、分析写卡、质检、去重和简报流程 |
+| `tests/` | 合成数据、隔离回归、流程与代表性金融案例验证 |
+
+## 如何运行
+
+**授权的私人微信体验。** 经授权的微信预览与配套云端服务支持情报、简报、实际问答与商机、阅读收藏及后续待办。本页真机图取自该体验，示意素材已单独标注。
+
+**仓库中的合成演示。** 使用 **Node.js 24** 和微信开发者工具。在独立的干净检出目录中，从仓库根目录初始化一次，然后在微信开发者工具导入该根目录并普通编译，使用模拟器查看。
+
+```sh
+node scripts/prepare-history-preview.cjs --synthetic
+```
+
+合成演示可体验情报、简报、设置及交互流程；真实模型问答和专业匹配使用获准的运行环境。仓库内的离线入口可单独运行，无需安装 npm 依赖：
+
+```sh
+node --test tests/miniprogram-offline/*.test.cjs
+node tests/crawl-workflow/run-offline.cjs
+```
+
+以上入口已按仓库源码核对；独立干净检出的完整复验保留为发布前事项。
+
+## 使用边界
+
+上海科技银行（模拟）为虚构银行。历史情报与运行中发生的新采集分开处理，自动采集与简报定时任务目前关闭，真实手动采集和当日简报生成仍待专项联验。知识检索及模型输出用于辅助人工判断。私人运行与合成复现各有授权范围，商业知识库、私人数据及真实凭据不随仓库分发。许可证与素材公开范围由 Owner 另行确认；仓库当前供 Private 审阅。
