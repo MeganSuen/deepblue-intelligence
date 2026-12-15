@@ -1,167 +1,167 @@
-**中文** · [English](README.en.md)
+**English** · [简体中文](README.zh-CN.md)
 
 <p align="left">
-  <img src="docs/assets/readme/readme-hero-zh.png" width="281" height="83" alt="深蓝智研｜科创金融资讯与商机助手（微笑海豚吉祥物）">
+  <img src="docs/assets/readme/readme-hero-en.png" width="675" height="83" alt="DeepBlue Intelligence | AI-powered Intelligence &amp; Opportunity Assistant for Technology Banking (smiling dolphin mascot)">
 </p>
 
 <p align="left">
-  <img src="docs/assets/readme/readme-badges-zh.png" width="340" height="23" alt="微信小程序、Node.js 24、Python、SQLite、RAG">
+  <img src="docs/assets/readme/readme-badges.png" width="866" height="50" alt="WeChat Mini Program, Node.js 24 Agent, Python Retrieval, SQLite Event Store, Streaming Markdown, Rule-based Matching, Technology Banking, 7 Domain Dictionaries">
 </p>
 
-**从科技产业洞察到金融商机发现，让每一条有价值的情报服务于银行科创金融经营。**
+**From technology-sector insight to business opportunities, DeepBlue helps banks put valuable intelligence to work in technology finance.**
 
-科技金融的经营难点，在于科技企业的价值与融资需求往往先于财务报表显现，蕴藏在成果转化、技术突破、股权融资、订单获取、产能扩张等关键节点之中。如何从海量信息中识别潜力赛道、挖掘优质客群、拓展科创生态渠道、借鉴同业创新打法，并将研究成果转化为实际业务机会，是银行科创金融团队面临的共同课题。
+In technology banking, a company’s potential and financing needs often emerge before they show up in its financial statements. The signals are in milestones like commercializing research, achieving technical breakthroughs, raising equity, winning orders and expanding capacity. Banking teams need to sift through large volumes of information to spot promising segments, identify potential clients, build relationships across innovation ecosystems, learn from peer banks and turn research into business opportunities.
 
-深蓝智研是一款专为银行科创金融团队打造的移动端AI智能体（AI Agent），围绕政策、同业、产业三大情报维度，为总行管理层、产业研究员和一线营销团队提供差异化的个性化情报推送、专业简报与深度研究问答。融合科创金融专业知识库与确定性业务规则，从产业动态中识别企业经营信号和潜在服务需求，匹配金融产品与非金融服务场景，形成有事实依据、有适用条件、有推进建议的营销商机，支持一键纳入营销待办，贯通**情报获取—专业研判—商机挖掘—营销跟进**的业务链路。
+DeepBlue Intelligence is a mobile AI agent for technology banking teams. It covers policy, peer-bank activity and industry developments, with personalized feeds, specialist briefs and in-depth research Q&A for head office leaders, industry analysts and front-line relationship teams. It combines a technology finance knowledge base with deterministic business rules to identify operating signals and potential service needs, match them with financial products and non-financial services, and produce opportunities with supporting facts, applicable conditions and suggested next steps. Teams can add an opportunity to their follow-up list in one click, connecting **intelligence gathering → professional analysis → opportunity discovery → relationship follow-up**.
 
 <p align="center">
-  <a href="docs/assets/readme/product/welcome-and-intelligence.png"><img src="docs/assets/readme/product/welcome-and-intelligence.png" width="70%" alt="深蓝智研真机欢迎页和情报首页，含三类角色选择和每日科创金融简报"></a>
+  <a href="docs/assets/readme/product/welcome-and-intelligence.png"><img src="docs/assets/readme/product/welcome-and-intelligence.png" width="70%" alt="DeepBlue welcome screen with role selection alongside the intelligence feed and daily brief"></a>
 </p>
 
-*真机欢迎页与情报首页。欢迎页昵称已匿名化。*
+*Welcome screen and intelligence feed from the WeChat Mini Program. The nickname is anonymized.*
 
-## 为什么做深蓝智研
+## Why DeepBlue
 
-- 政策、产业和同业信息散落在不同来源，持续筛选要耗费大量时间。
-- 一条通用资讯往往交代了发生什么，银行人员还要自行判断它对经营意味着什么。
-- 总行管理层、研究员和营销团队看的是同一批事件，各自关心的细节与判断尺度不同。
-- 研究发现很容易停在阅读记录里。要转成商机与跟进任务，还需要来源、适用条件和下一步核实事项。
+- Policy, industry and peer-bank updates are spread across many sources. Screening them consistently takes time.
+- A news report describes an event. Its implications for a banking team usually require further work.
+- Head-office leaders, analysts and relationship managers work from the same events and need different kinds of judgment.
+- Insights can get lost between reading, expert consultation, opportunity discovery and follow-up.
 
-| 使用角色 | 关注重点 |
+| Role | What they look for |
 | --- | --- |
-| 总行管理层 | 政策方向、行业布局、同业竞争、科技金融业务策略和经营资源配置 |
-| 研究员 | 政策对象及适用条件、产业链、技术商业化进程、同业产品机制和案例 |
-| 营销团队 | 企业经营信号、潜在客户和渠道、资金及非金融服务需求、产品适配与跟进任务 |
+| Head Office Management | Policy direction, industry priorities, peer competition, technology banking strategy and resource allocation |
+| Research Analysts | Policy coverage and conditions, technology value chains, commercialization, peer-bank product mechanisms and cases |
+| Relationship Managers & Business Development Teams | Operating signals, prospective customers and channels, funding and non-financial service needs, product fit and follow-up tasks |
 
-三个角色共享同一专业情报基础。角色、地区、行业、园区偏好和简报视角决定信息的组织方式。
+The three roles share the same intelligence base. Role, locality, industry and park preferences shape the feed, and the brief offers role-specific perspectives.
 
-## 工作流概览
-
-<p align="center">
-  <a href="docs/assets/readme/deepblue-workflow-zh.png"><img src="docs/assets/readme/deepblue-workflow-zh.png" width="100%" alt="深蓝智研工作流：情报生产与个性化推送、问答研究、商机跟进和工程保障"></a>
-</p>
-
-## 01 开始使用与个性化设置
-
-首次进入可选择角色。之后在「我的设置」选择城市、所在区域、关注园区，并从 **19 个核心行业中关注最多 5 个**。系统结合角色、地域、行业与园区匹配安排情报重点，简报可按角色切换研判视角。
+## Workflow overview
 
 <p align="center">
-  <a href="docs/assets/readme/product/personalized-workspace.png"><img src="docs/assets/readme/product/personalized-workspace.png" width="100%" alt="我的设置、行业选择及园区选择三张真机界面"></a>
+  <a href="docs/assets/readme/deepblue-workflow-en.png"><img src="docs/assets/readme/deepblue-workflow-en.png" width="100%" alt="DeepBlue workflow: intelligence production and feed ranking, Q&A research, opportunity follow-up and engineering controls"></a>
 </p>
 
-*从左到右为我的设置、行业选择、园区选择。设置页同时提供本周阅读与收藏入口。*
+## 01 Getting started and setting preferences
 
-## 02 阅读个性化科技金融情报
-
-首页提供「最新」「要闻」「政策」「同业」「行业」和产业热点入口。需要持续追踪方向时，可打开热点下拉。进入情报详情后可查看原标题、来源、日期、正文和 Markdown 表格，宽表可横向浏览。
-
-情报流结合银行人员的角色、地域与行业偏好、确证字典命中等信号排序。[查看推送算法与字典分工](#个性化推送算法)。
-
-深蓝智研提炼报道事实与关键信息，并单独呈现 AI 分析。例如，同业报道的产品机制与覆盖对象可供横向研究。政策情报可帮助团队从项目资格、供应链位置、验收与回款判断潜在服务机会。
+Choose a role on the welcome screen. In My Settings, select a city, district and relevant industrial parks, then follow **up to five of 19 core industries**. DeepBlue uses these preferences to prioritize the feed. The brief can be viewed from different roles’ perspectives.
 
 <p align="center">
-  <a href="docs/assets/readme/product/professional-intelligence-analysis.png"><img src="docs/assets/readme/product/professional-intelligence-analysis.png" width="70%" alt="两条不同情报的真机详情，分别呈现同业产品表格和政策情报 AI 分析"></a>
+  <a href="docs/assets/readme/product/personalized-workspace.png"><img src="docs/assets/readme/product/personalized-workspace.png" width="100%" alt="Three real screens showing My Settings, industry selection and industrial park selection"></a>
 </p>
 
-*左图为同业情报详情。右图基于另一条政策情报的真实界面整理专业业务案例，保留「AI 分析 · 仅供参考」标识。*
+*My Settings, industry selection and industrial park selection, from left to right. My Settings also gives access to recent reading and favorites.*
 
-## 03 阅读每日科创金融简报
+## 02 Reading personalized intelligence
 
-简报适合在细读前把握重点。先查看所选角色的要点速览与政策、同业、行业综合研究，再通过「展开来源」追到精选情报及出处。三种视角围绕同一批材料组织不同的研究重点。
+Browse the latest items, major news, policy, peer banks, industry and featured topics. Use the featured-topic menu to follow an area, or open an item to inspect its original title, sources, date, article text and Markdown tables. Wide tables support horizontal scrolling.
+
+The feed ranks stories using role, location and industry preferences, verified dictionary matches and other signals. [See the ranking model and how it uses the dictionaries](#personalized-feed-ranking).
+
+DeepBlue organizes reported facts around banking questions and displays AI analysis in a separate card. A peer-bank story can help compare how products work and whom they serve. A policy story can help assess a potential service opportunity by looking at project eligibility, the company’s position in the supply chain, acceptance milestones and actual payments.
 
 <p align="center">
-  <a href="docs/assets/readme/product/daily-brief-and-sources.png"><img src="docs/assets/readme/product/daily-brief-and-sources.png" width="100%" alt="同一期科创金融简报的概览、综合研究和同业来源情报三个真机画面"></a>
+  <a href="docs/assets/readme/product/professional-intelligence-analysis.png"><img src="docs/assets/readme/product/professional-intelligence-analysis.png" width="70%" alt="Two different intelligence stories showing a peer-bank product table and a separate AI analysis card"></a>
 </p>
 
-*2026 年 7 月 20 日的历史简报，收录 236 条，其中政策 48 条、同业 16 条、行业 172 条。右图为该期同业来源情报。*
+*The left screen shows a peer-bank story. The right screen uses another policy story’s real interface for an edited business case and retains the app’s “AI analysis · for reference only” label.*
 
-## 04 问深蓝：专业研究与银行业务咨询
+## 03 Reading the Daily Technology Banking Brief
 
-可从「问深蓝」直接提问，也可先引用一条情报，再围绕同一事件自然续问。标准快答适合聚焦一个问题，深度分析适合串联政策条件、产业背景和服务路径。回答可依据检索到的专业材料流式生成，界面保留敏感信息提示。
-
-### 案例 · 临港 OPC 政策如何转成银行的跟进问题
-
-用户引用临港 OPC（超级个体）政策情报，询问银行有什么机会。园区与孵化器可以成为批量触达科创客群的渠道。银行可先了解经营账户、收付结算与政策咨询等需求，再依据经营主体、商业化进度、资金用途和独立偿债能力判断融资适配。
+Choose a role, read the highlights and the policy, peer-bank and industry syntheses, then open the selected source stories. Each perspective organizes the same material around a different set of research priorities.
 
 <p align="center">
-  <a href="docs/assets/readme/product/ask-deepblue-research.png"><img src="docs/assets/readme/product/ask-deepblue-research.png" width="100%" alt="问深蓝初始界面、引用临港 OPC 情报后的生成中界面，以及政策条款表格"></a>
+  <a href="docs/assets/readme/product/daily-brief-and-sources.png"><img src="docs/assets/readme/product/daily-brief-and-sources.png" width="100%" alt="Three real screens showing a brief overview, research syntheses and the selected peer-bank stories"></a>
 </p>
 
-*基于真实产品界面的专业业务案例展示。原问题、引用情报与政策表格保留，分析文字经过编辑。*
+*The historical issue dated July 20, 2026 covered 236 items: 48 policy, 16 peer-bank and 172 industry stories. The right screen shows the issue’s selected peer-bank stories.*
 
-## 05 专业知识库与参考资料
+## 04 Ask DeepBlue: research and banking questions
 
-深蓝智研通过只读适配器接入独立的 SimBank 知识库。问答结合所引用的情报主题和用户明确提出的业务问题检索相关片段，在有限上下文内优先保留核心事实及适用条件。应用在内部保留知识实体、片段身份及来源关系，并以折叠分组展示实际送入模型的参考材料。
+Start with a question or quote an intelligence item and follow up about the same event. Standard mode suits focused questions. Deep mode can explore policy conditions, industry context and service options together. DeepBlue streams the answer as it is generated and keeps the sensitive-input reminder visible.
+
+### Case study · Where could banking services help entrepreneurs in Lingang?
+
+The user quotes an intelligence item about Lingang’s OPC policy for one-person businesses and asks where a bank could help. Industrial parks and incubators can help banks reach groups of technology entrepreneurs. Banks can start by assessing operating-account, payment and policy-advisory needs. They can evaluate financing based on the business entity, stage of commercialization, use of funds and independent repayment capacity.
 
 <p align="center">
-  <a href="docs/assets/readme/product/banking-analysis-and-knowledge.png"><img src="docs/assets/readme/product/banking-analysis-and-knowledge.png" width="70%" alt="问深蓝的银行业务研判与参考资料分组，展示已核实新闻来源、公开政策和模拟银行文档"></a>
+  <a href="docs/assets/readme/product/ask-deepblue-research.png"><img src="docs/assets/readme/product/ask-deepblue-research.png" width="100%" alt="Ask DeepBlue start screen, a streamed answer to a question about Lingang’s OPC policy, and the policy terms table"></a>
 </p>
 
-*基于真实产品界面的专业业务案例展示。右图的参考资料经过整理，含两篇可核实的报道、一份公开政策和三份模拟银行材料。该组资料用于展示案例。*
+*Edited banking case shown in the real interface. The original question, quoted story and policy table are retained.*
 
-原始出处见 [中华网转载报道](https://news.china.com/socialgd/10000169/20260717/49617748.html)、[新民晚报报道](https://paper.xinmin.cn/html/xmwb/2026-06-03/3/239462.html)与[临港管委会政策原文](https://www.lingang.gov.cn/erroritem/2026-03-26/33C15782-22F4-7C16-B767-365C6D4EC692.pdf)。
+## 05 Professional knowledge and reference materials
 
-实际使用中，参考资料反映回答所用的输入材料。对具体结论，仍需回看原文和适用条件，判断哪些材料支撑该结论。实际体验中仍可能出现部分同名知识条目重复展示。
-
-## 06 发现营销商机
-
-从情报详情或问深蓝回答后都可发起商机发现。AI 先从已准入原文提取经营信号，程序核验事实依据。信号支持正式评估时，SimBank 用确定性规则匹配候选并分组。AI 再结合事实和匹配结果组织经营建议，交由人员采纳、修改或忽略。
+DeepBlue connects to the independent SimBank knowledge base through a read-only adapter. It searches using both the quoted story’s subject and the user’s specific business question, then prioritizes facts and applicable conditions within a bounded context. The app tracks knowledge entities, passages and source relationships, and groups the materials sent to the model in a collapsible reference panel.
 
 <p align="center">
-  <a href="docs/assets/readme/product/opportunity-to-action.png"><img src="docs/assets/readme/product/opportunity-to-action.png" width="70%" alt="真机营销商机界面与明确标注的双待办设计示意图"></a>
+  <a href="docs/assets/readme/product/banking-analysis-and-knowledge.png"><img src="docs/assets/readme/product/banking-analysis-and-knowledge.png" width="70%" alt="Banking assessment and a grouped reference panel with verified news sources, a public policy document and simulated bank materials"></a>
 </p>
 
-*左图为真机营销商机，右图为营销待办界面及合成任务示意。*
+*Edited banking case shown in the real interface. The right-hand panel contains two verifiable news reports, one public policy document and three simulated bank materials assembled for this case.*
 
-帷幄 Whale 卡片来自 C3 轮 **4,000 万美元**融资报道，报道所列 C 轮累计融资超 **1 亿美元**。页面给出外部股权投资协同贷款和现金管理与账户权限等方向。推进时先确认客户意愿与真实资金缺口，按银行流水核实资金是否到账，再核验约束与独立偿债能力。产品匹配是待核候选，客户需求、产品资格和审批仍需单独确认。机器人案例中的保险协作标明为**合作机构咨询**。
+See the original [China.com republication](https://news.china.com/socialgd/10000169/20260717/49617748.html), [Xinmin Evening News report](https://paper.xinmin.cn/html/xmwb/2026-06-03/3/239462.html) and [Lingang administrative committee policy](https://www.lingang.gov.cn/erroritem/2026-03-26/33C15782-22F4-7C16-B767-365C6D4EC692.pdf).
 
-## 07 营销待办与人工推进
+During live use, the panel shows the materials supplied to the model. To assess a claim, check the underlying texts and applicable conditions to determine which sources support it. Some knowledge entries with the same title can still appear more than once.
 
-采纳有价值的商机可进入营销待办。团队也可新建待办，编辑对象、推进内容和期限，在跟进后完成或删除。已有来源关联的任务可回溯原情报，核查后续动作对应的事实。上图右侧两张合成任务卡片展示了如何写出可核实的跟进事项。
+## 06 Discovering business opportunities
 
-## 08 浏览记录与持续使用
-
-「本周阅读」汇总近 **7 天内首次阅读**且当前仍有效的情报。「我的收藏」保留全部有效收藏。两处都可返回情报详情，入口见前面的个性化设置截图。配合已保存的角色与偏好，团队能沿着「阅读 → 研究 → 商机 → 行动 → 再次跟进」继续工作。
-
-## 个性化推送算法
+Start from a story detail or from an Ask DeepBlue answer. AI extracts operating signals from eligible source material, and the system verifies their factual basis. If the signals support formal assessment, SimBank uses deterministic rules to match and group candidates. AI then brings the facts and matching results together in suggestions that staff can adopt, edit or dismiss.
 
 <p align="center">
-  <a href="docs/assets/readme/deepblue-recommendation-zh.png"><img src="docs/assets/readme/deepblue-recommendation-zh.png" width="100%" alt="个性化推送算法：候选集合、七套字典、评分公式与角色权重矩阵"></a>
+  <a href="docs/assets/readme/product/opportunity-to-action.png"><img src="docs/assets/readme/product/opportunity-to-action.png" width="70%" alt="Real marketing opportunities screen alongside an explicitly labeled illustration of two synthetic follow-up tasks"></a>
 </p>
 
-## 工程实现
+*The left screen shows actual opportunities. The right screen illustrates the follow-up workspace with two synthetic tasks.*
 
-- **把报道转成专业输入。** 先检查来源和相关性，再按政策、同业、产业分别提取事实、写卡和质检。保留来源、时间、角色及业务限定；去重和事件链处理关注的是同一事项，融资公告与到账、技术验证与量产仍各自核实。
-- **把知识、判断与决定分开。** Python 检索与规则匹配通过只读适配器消费独立知识库，Node.js 管理证据与模型工作流。知识检索支持解释，确定性规则决定匹配候选和机会分组，模型给出经营思路及待核事项，后续由人工决定。
-- **让移动体验具备完整状态。** 原生微信小程序使用 JavaScript、WXML、WXSS，Node.js 负责流式应答、身份与会话校验、调用及费用边界。SQLite 持久化偏好、阅读、收藏、商机和待办等业务事件。人工复核、合成夹具、离线回归与代表性金融案例共同覆盖关键路径。
+The Whale card is based on a reported **US$40 million Series C3 round**. The report puts cumulative Series C financing above **US$100 million**. The card lists lending linked to external equity investment and cash management with account permissions as directions to assess. Follow-up starts by checking customer interest and the actual funding gap. Staff then verify receipt of funds against bank statements, review restrictions and assess independent repayment capacity. Staff still need to verify demand, eligibility and approval for each matched candidate. The robotics case identifies the insurance collaboration as **consultation with a partner organization**.
 
-| 目录 | 职责 |
+## 07 Turning a lead into a human-owned task
+
+Adopting an opportunity can create a follow-up task. Staff can also create tasks, edit the target, next steps and due date, and then complete or delete them. When a task points to a source story, staff can return to it to check the facts behind the next action. The two synthetic tasks above illustrate how to write verifiable follow-up actions.
+
+## 08 Returning to the research
+
+“This Week’s Reading” includes currently valid stories first opened in the **last seven days**. Favorites retain all valid saved stories. Both lists lead back to a story’s details and are accessible from My Settings. Together with saved preferences, they support a continuous cycle of **reading → research → opportunity → action → follow-up**.
+
+## Personalized feed ranking
+
+<p align="center">
+  <a href="docs/assets/readme/deepblue-recommendation-en.png"><img src="docs/assets/readme/deepblue-recommendation-en.png" width="100%" alt="Personalized feed ranking: candidate selection, seven dictionaries, scoring function and role weight matrix"></a>
+</p>
+
+## Engineering
+
+- **Turn reporting into professional inputs.** Check sources and relevance first, then extract facts, write cards and apply quality checks for policy, peer-bank and industry intelligence. Preserve sources, dates, actor roles and important conditions. Deduplication follows the underlying event, while distinctions such as announcement versus receipt of funds and technical validation versus production stay visible.
+- **Separate knowledge, assessment and decisions.** A read-only adapter uses the independent knowledge base’s Python search and matching tools, while Node.js orchestrates evidence and model workflows. Retrieval helps explain the context. Deterministic rules govern formal candidates and grouping. AI suggests actions and checks for a person to evaluate.
+- **Keep the mobile workflow stateful.** The native WeChat Mini Program uses JavaScript, WXML and WXSS. Node.js handles streaming responses, identity and sessions, and usage and cost limits. SQLite stores business events for preferences, reading, favorites, opportunities and tasks. Human review, synthetic fixtures, offline regression and representative banking cases cover key paths.
+
+| Directory | Responsibility |
 | --- | --- |
-| `miniprogram/` | 原生微信界面、偏好与情报排序、业务交互 |
-| `scripts/agent/` | Node.js 服务、知识证据组装、问答流式响应、商机、会话和业务持久化 |
-| `scripts/simbank/` | 只读知识适配与 Python 检索、匹配及机会分组调用 |
-| `server/crawl-recovery/` | 情报筛选、分析写卡、质检、去重和简报流程 |
-| `tests/` | 合成数据、隔离回归、流程与代表性金融案例验证 |
+| `miniprogram/` | Native WeChat interface, preferences, intelligence ranking and business interactions |
+| `scripts/agent/` | Node.js service, evidence assembly, streamed Q&A, opportunities, sessions and business persistence |
+| `scripts/simbank/` | Read-only knowledge adapter and Python search, matching and grouping calls |
+| `server/crawl-recovery/` | Intelligence screening, card generation, quality checks, deduplication and briefs |
+| `tests/` | Synthetic fixtures, isolated regression, workflow tests and representative financial cases |
 
-## 如何运行
+## Running the project
 
-**授权的私人微信体验。** 经授权的微信预览与配套云端服务支持情报、简报、实际问答与商机、阅读收藏及后续待办。本页真机图取自该体验，示意素材已单独标注。
+**Authorized private WeChat experience.** The authorized WeChat preview connects to a deployed cloud service for intelligence, briefs, live Q&A and opportunity discovery, reading and favorites, and follow-up tasks. The real screenshots come from this environment. Captions identify edited case-study screens and the illustrative follow-up tasks.
 
-**仓库中的合成演示。** 使用 **Node.js 24** 和微信开发者工具。在独立的干净检出目录中，从仓库根目录初始化一次，然后在微信开发者工具导入该根目录并普通编译，使用模拟器查看。
+**Synthetic repository demo.** Use **Node.js 24** and WeChat DevTools. In a separate clean checkout, initialize the fixtures once from the repository root. Import that root into WeChat DevTools and run an ordinary simulator build.
 
 ```sh
 node scripts/prepare-history-preview.cjs --synthetic
 ```
 
-合成演示可体验情报、简报、设置及交互流程；真实模型问答和专业匹配使用获准的运行环境。仓库内的离线入口可单独运行，无需安装 npm 依赖：
+The fixtures let you explore the feed, briefs, settings and interface workflows. Live model answers and professional matching use an authorized runtime. The repository also provides offline checks with no npm installation step:
 
 ```sh
 node --test tests/miniprogram-offline/*.test.cjs
 node tests/crawl-workflow/run-offline.cjs
 ```
 
-以上入口已按仓库源码核对；独立干净检出的完整复验保留为发布前事项。
+These entry points were checked against the repository. Full verification in an independent clean checkout remains a pre-release task.
 
-## 使用边界
+## Scope and limitations
 
-上海科技银行（模拟）为虚构银行。历史情报与运行中发生的新采集分开处理，自动采集与简报定时任务目前关闭，真实手动采集和当日简报生成仍待专项联验。知识检索及模型输出用于辅助人工判断。私人运行与合成复现各有授权范围，商业知识库、私人数据及真实凭据不随仓库分发。许可证与素材公开范围由 Owner 另行确认；仓库当前供 Private 审阅。
+Shanghai Technology Bank (Simulated) is fictional. Historical intelligence is kept separate from newly collected data. Automated collection and scheduled briefs are currently off. Live manual collection and generation of a new daily brief still require dedicated end-to-end verification. Knowledge retrieval and model outputs support human judgment. The private runtime and the synthetic demo have different authorization scopes. The commercial knowledge base, private data and live credentials are excluded from distribution. The owner will decide the license and which materials can be made public. The repository is currently private for review.
