@@ -5,7 +5,7 @@
 </p>
 
 <p align="left">
-  <img src="docs/assets/readme/readme-badges.png" width="866" height="50" alt="WeChat Mini Program, Node.js 24 Agent, Python Retrieval, SQLite Event Store, Streaming Markdown, Rule-based Matching, Technology Banking, 7 Domain Dictionaries">
+  <img src="docs/assets/readme/readme-badges.png" width="832" height="50" alt="Node.js 24, Evidence-Grounded RAG, Deterministic Feed Ranking, Rule-Based Product Matching, SQLite · Event Replay, Technology Banking, 7 Domain Dictionaries, Human-in-the-Loop">
 </p>
 
 **From technology-sector insight to business opportunities, DeepBlue helps banks put valuable intelligence to work in technology finance.**
