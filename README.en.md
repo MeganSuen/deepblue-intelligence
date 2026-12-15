@@ -1,6 +1,12 @@
 [中文](README.md) · **English**
 
-# DeepBlue Intelligence — AI-powered Intelligence & Opportunity Assistant for Technology Banking
+<img align="left" src="docs/assets/readme/dolphin-smile.png" width="108" height="108" alt="DeepBlue Intelligence’s smiling dolphin mascot">
+
+# DeepBlue Intelligence
+
+**AI-powered Intelligence & Opportunity Assistant for Technology Banking**
+
+<br clear="left">
 
 **Understand what policy, industry and peer-bank developments mean for technology banking, then turn sound research into practical follow-up.**
 
@@ -29,6 +35,12 @@ Bankers need to know why an event matters, which customers or channels it may af
 
 The three roles share the same intelligence base. Role, locality, industry and park preferences shape the feed, and the brief offers role-specific perspectives.
 
+## Workflow overview
+
+<p align="center">
+  <a href="docs/assets/readme/deepblue-workflow-en.png"><img src="docs/assets/readme/deepblue-workflow-en.png" width="100%" alt="DeepBlue workflow: intelligence production and feed ranking, Q&A research, opportunity follow-up and engineering controls"></a>
+</p>
+
 ## 01 Getting started and setting preferences
 
 Choose a role on the welcome screen. In My Settings, select a city, district and relevant industrial parks, then follow **up to five of 19 core industries**. DeepBlue uses these preferences to prioritize the feed. The brief can be viewed from different roles’ perspectives.
@@ -42,6 +54,8 @@ Choose a role on the welcome screen. In My Settings, select a city, district and
 ## 02 Reading personalized intelligence
 
 Browse the latest items, major news, policy, peer banks, industry and featured topics. Use the featured-topic menu to follow an area, or open an item to inspect its original title, sources, date, article text and Markdown tables. Wide tables support horizontal scrolling.
+
+The feed ranks stories using role, location and industry preferences, verified dictionary matches and other signals. [See the ranking model and how it uses the dictionaries](#personalized-feed-ranking).
 
 DeepBlue organizes reported facts around banking questions and displays AI analysis in a separate card. A peer-bank story can help compare how products work and whom they serve. A policy story can help assess a potential service opportunity by looking at project eligibility, the company’s position in the supply chain, acceptance milestones and actual payments.
 
@@ -109,24 +123,50 @@ Adopting an opportunity can create a follow-up task. Staff can also create tasks
 
 “This Week’s Reading” includes currently valid stories first opened in the **last seven days**. Favorites retain all valid saved stories. Both lists lead back to a story’s details and are accessible from My Settings. Together with saved preferences, they support a continuous cycle of **reading → research → opportunity → action → follow-up**.
 
-## Banking workflow and engineering
+## Personalized feed ranking
 
-```mermaid
-flowchart TD
-    A["Public information sources"] --> B["Source and relevance screening, classification"]
-    B --> C["Fact extraction, intelligence cards and quality checks"]
-    C --> D["Deduplication, storage and admitted intelligence"]
-    D --> E["Personalized feed and multi-role briefs"]
-    E -->|Quote a story| Q["Ask DeepBlue"]
-    U["Standalone question"] --> Q
-    K["Independent SimBank knowledge base, read-only"] -->|Topic retrieval| Q
-    D -->|From a story| O["Extract and verify opportunity facts and operating signals"]
-    Q -->|From an answer| O
-    O --> M["Deterministic rule matching and opportunity grouping"]
-    K -->|Rules and applicable conditions| M
-    M --> S["AI business suggestions and checks to make"]
-    S --> H["Human confirmation and follow-up tasks"]
-```
+### Candidate set
+
+The user profile `u` comes from explicit settings: head office, research or business development, plus the user’s city, district, park and followed industries. The system starts with visible, valid stories and applies category, sector, topic and keyword filters. The geographic pool includes the selected city and nationwide stories. Nationwide mode covers all regions.
+
+### Weighted scoring
+
+> **Scoring function** `S(i, u) = 100 + ⟨w, φ(i, u)⟩`
+>
+> `φ = (R, I, P, G, T, B, D, O)ᵀ` and `w = (1, 1, 1, 1, 1, 1, 1, −1)ᵀ`. Here, `i` denotes a candidate story.
+
+| Feature | Rule |
+| --- | --- |
+| `R` Role × category | Look up the role and story category in the matrix below. |
+| `I` Industry fit | Add 20 for each matching followed industry, up to three. |
+| `P` Sector priority | Use the highest priority among matched sectors, with a floor of 0. |
+| `G` Geographic fit | Check for a park tag (+25), a park match in the story text (+15), the district (+18), then the city or nationwide scope (+6). Use the first applicable case, or 0 if none applies. |
+| `T` Time decay | `max(−20, 28 − 1.8 × Δd × α)`. Δd is the age in days relative to the latest effective date. α is 0.6 for important stories and 1 for ordinary stories. |
+| `B` Importance | Add 10 for important stories. Otherwise, use 0. |
+| `D` Verified tags | Add 12 for a state link and 10 for a value-chain leader. Each tag type counts once. |
+| `O` Scope penalty | Deduct 40 for ordinary stories outside the role’s regions. Otherwise, use 0. |
+
+| Role | Policy | Peer banks | Industry |
+| --- | ---: | ---: | ---: |
+| Head Office | +20 | +20 | −10 |
+| Research | +5 | 0 | +20 |
+| Business Development | +5 | +5 | +15 |
+
+### Where the seven dictionaries contribute
+
+| Dictionary | Purpose | Stage |
+| --- | --- | --- |
+| Trusted Domains | Normalize domains and match trusted sources | Source screening |
+| City–District–Park | Map city, district and park preferences | Geographic matching |
+| Key Industrial Parks | Disambiguate park names within a city | Tag review |
+| Company–Park Links | Verify company-to-park links in Shanghai | Affiliation checks |
+| Value Chain Leaders | Verify the principal entity in the story | Score `D` |
+| State-linked Firms | Verify the principal entity’s state link | Score `D` |
+| Investor Directory | Check institutional aliases and deal roles | Context verification |
+
+`D` counts only source-verified, unambiguous matches.
+
+## Engineering
 
 - **Turn reporting into professional inputs.** Check sources and relevance first, then extract facts, write cards and apply quality checks for policy, peer-bank and industry intelligence. Preserve sources, dates, actor roles and important conditions. Deduplication follows the underlying event, while distinctions such as announcement versus receipt of funds and technical validation versus production stay visible.
 - **Separate knowledge, assessment and decisions.** A read-only adapter uses the independent knowledge base’s Python search and matching tools, while Node.js orchestrates evidence and model workflows. Retrieval helps explain the context. Deterministic rules govern formal candidates and grouping. AI suggests actions and checks for a person to evaluate.
