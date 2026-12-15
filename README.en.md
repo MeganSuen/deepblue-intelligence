@@ -1,18 +1,18 @@
 [中文](README.md) · **English**
 
-<img align="left" src="docs/assets/readme/dolphin-smile.png" width="108" height="108" alt="DeepBlue Intelligence’s smiling dolphin mascot">
+<p align="left">
+  <img src="docs/assets/readme/readme-hero-en.png" width="675" height="83" alt="DeepBlue Intelligence | AI-powered Intelligence &amp; Opportunity Assistant for Technology Banking (smiling dolphin mascot)">
+</p>
 
-# DeepBlue Intelligence
+<p align="left">
+  <img src="docs/assets/readme/readme-badges-en.png" width="406" height="23" alt="WeChat Mini Program, Node.js 24, Python, SQLite, RAG">
+</p>
 
-**AI-powered Intelligence & Opportunity Assistant for Technology Banking**
+**From technology-sector insight to business opportunities, DeepBlue helps banks put valuable intelligence to work in technology finance.**
 
-<br clear="left">
+In technology banking, a company’s potential and financing needs often emerge before they show up in its financial statements. The signals are in milestones like commercializing research, achieving technical breakthroughs, raising equity, winning orders and expanding capacity. Banking teams need to sift through large volumes of information to spot promising segments, identify potential clients, build relationships across innovation ecosystems, learn from peer banks and turn research into business opportunities.
 
-**Understand what policy, industry and peer-bank developments mean for technology banking, then turn sound research into practical follow-up.**
-
-DeepBlue Intelligence is a mobile-first intelligence and opportunity assistant for technology banking teams. It brings together public policy developments, peer-bank practices and technology industry intelligence, turning fragmented information into role-relevant insights, evidence-grounded analysis and opportunities for human follow-up.
-
-Bankers need to know why an event matters, which customers or channels it may affect, where financial or non-financial services could help, and what to verify before acting. DeepBlue brings those questions into the same workflow as reading and research.
+DeepBlue Intelligence is a mobile AI agent for technology banking teams. It covers policy, peer-bank activity and industry developments, with personalized feeds, specialist briefs and in-depth research Q&A for head office leaders, industry analysts and front-line relationship teams. It combines a technology finance knowledge base with deterministic business rules to identify operating signals and potential service needs, match them with financial products and non-financial services, and produce opportunities with supporting facts, applicable conditions and suggested next steps. Teams can add an opportunity to their follow-up list in one click, connecting **intelligence gathering → professional analysis → opportunity discovery → relationship follow-up**.
 
 <p align="center">
   <a href="docs/assets/readme/product/welcome-and-intelligence.png"><img src="docs/assets/readme/product/welcome-and-intelligence.png" width="70%" alt="DeepBlue welcome screen with role selection alongside the intelligence feed and daily brief"></a>
@@ -125,46 +125,9 @@ Adopting an opportunity can create a follow-up task. Staff can also create tasks
 
 ## Personalized feed ranking
 
-### Candidate set
-
-The user profile `u` comes from explicit settings: head office, research or business development, plus the user’s city, district, park and followed industries. The system starts with visible, valid stories and applies category, sector, topic and keyword filters. The geographic pool includes the selected city and nationwide stories. Nationwide mode covers all regions.
-
-### Weighted scoring
-
-> **Scoring function** `S(i, u) = 100 + ⟨w, φ(i, u)⟩`
->
-> `φ = (R, I, P, G, T, B, D, O)ᵀ` and `w = (1, 1, 1, 1, 1, 1, 1, −1)ᵀ`. Here, `i` denotes a candidate story.
-
-| Feature | Rule |
-| --- | --- |
-| `R` Role × category | Look up the role and story category in the matrix below. |
-| `I` Industry fit | Add 20 for each matching followed industry, up to three. |
-| `P` Sector priority | Use the highest priority among matched sectors, with a floor of 0. |
-| `G` Geographic fit | Check for a park tag (+25), a park match in the story text (+15), the district (+18), then the city or nationwide scope (+6). Use the first applicable case, or 0 if none applies. |
-| `T` Time decay | `max(−20, 28 − 1.8 × Δd × α)`. Δd is the age in days relative to the latest effective date. α is 0.6 for important stories and 1 for ordinary stories. |
-| `B` Importance | Add 10 for important stories. Otherwise, use 0. |
-| `D` Verified tags | Add 12 for a state link and 10 for a value-chain leader. Each tag type counts once. |
-| `O` Scope penalty | Deduct 40 for ordinary stories outside the role’s regions. Otherwise, use 0. |
-
-| Role | Policy | Peer banks | Industry |
-| --- | ---: | ---: | ---: |
-| Head Office | +20 | +20 | −10 |
-| Research | +5 | 0 | +20 |
-| Business Development | +5 | +5 | +15 |
-
-### Where the seven dictionaries contribute
-
-| Dictionary | Purpose | Stage |
-| --- | --- | --- |
-| Trusted Domains | Normalize domains and match trusted sources | Source screening |
-| City–District–Park | Map city, district and park preferences | Geographic matching |
-| Key Industrial Parks | Disambiguate park names within a city | Tag review |
-| Company–Park Links | Verify company-to-park links in Shanghai | Affiliation checks |
-| Value Chain Leaders | Verify the principal entity in the story | Score `D` |
-| State-linked Firms | Verify the principal entity’s state link | Score `D` |
-| Investor Directory | Check institutional aliases and deal roles | Context verification |
-
-`D` counts only source-verified, unambiguous matches.
+<p align="center">
+  <a href="docs/assets/readme/deepblue-recommendation-en.png"><img src="docs/assets/readme/deepblue-recommendation-en.png" width="100%" alt="Personalized feed ranking: candidate selection, seven dictionaries, scoring function and role weight matrix"></a>
+</p>
 
 ## Engineering
 
